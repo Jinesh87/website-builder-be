@@ -817,6 +817,8 @@ export function pagePublicCatalog(
     : DEFAULT_SHOP_LIST_PAGE_SIZE;
 
   let rows = products.flatMap((product) => publicListings(product));
+  const group = (query.group ?? "").trim().toLowerCase();
+  if (group) rows = rows.filter((row) => (row.product.categoryGroup ?? "").toLowerCase() === group);
   if (category !== "All") {
     rows = rows.filter((row) => row.product.categoryName.toLowerCase() === category.toLowerCase());
   }

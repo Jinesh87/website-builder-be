@@ -1374,7 +1374,10 @@ export type BlogPostItem = {
 };
 
 export type ProductsData = {
-  design?: "classic-grid" | "editorial" | "compact" | "showcase" | "featured-grid";
+  /** "aisle": a side menu of category groups, then one block per category (heading, note, product cards). */
+  design?: "classic-grid" | "editorial" | "compact" | "showcase" | "featured-grid" | "aisle";
+  /** "aisle": text after each category note on its badge. */
+  noteSuffix?: string;
   /** Product card look. "fresh" = grocery cards (tag, description, price with an Add button). */
   cardStyle?: "standard" | "fresh";
   /** "featured-grid" without picks: only products in these categories (by name). */

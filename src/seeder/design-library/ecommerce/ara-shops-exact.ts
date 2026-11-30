@@ -432,15 +432,14 @@ const shop: TemplatePage = {
   pageType: "CUSTOM",
   showInNav: true,
   sections: [
+    // ARA's aisle page: category groups down the side, a block per category with its delivery note.
+    // "See all" on a home tile group opens /shop?group=<group>; a category link opens /shop?cat=<name>.
     section("products", {
-      design: "showcase",
+      design: "aisle",
       cardStyle: "fresh",
-      title: "Fresh meat & ready to eat",
-      subtitle: "Search by name or pick a category.",
+      title: "Shop",
+      noteSuffix: " delivery",
       layout: "grid-4",
-      showSearch: true,
-      showCategoryFilter: true,
-      showSort: true,
       detailBase: "/product",
       emptyMessage: "Fresh stock is on its way.",
     }),

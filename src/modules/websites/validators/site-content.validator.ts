@@ -1709,7 +1709,8 @@ const SECTION_DATA: Record<SectionType, Joi.ObjectSchema> = {
       .required(),
   }),
   products: Joi.object({
-    design: Joi.string().valid("classic-grid", "editorial", "compact", "showcase", "featured-grid").optional(),
+    design: Joi.string().valid("classic-grid", "editorial", "compact", "showcase", "featured-grid", "aisle").optional(),
+    noteSuffix: optionalText(30).description('"aisle": text after each category note on its badge, e.g. " delivery"'),
     cardStyle: Joi.string()
       .valid("standard", "fresh")
       .optional()

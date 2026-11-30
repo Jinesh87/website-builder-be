@@ -72,13 +72,21 @@ export class ShopPublicCatalogService {
     const needle = (query.search ?? "").trim();
     const wanted = (query.category ?? "").trim();
     const category = wanted && wanted.toLowerCase() !== "all" ? wanted : null;
+    const group = (query.group ?? "").trim() || null;
     const contains = (value: string) => ({ contains: value, mode: "insensitive" as const });
 
     // The database narrows by category and search first. Its search is a little wider than a card's
     // (any variant matching keeps the product), and pagePublicCatalog then trims to exact cards.
     const where: Prisma.ProductWhereInput = {
       ...listedWhere(websiteId),
-      ...(category ? { category: { name: { equals: category, mode: "insensitive" } } } : {}),
+      ...(category || group
+        ? {
+            category: {
+              ...(category ? { name: { equals: category, mode: "insensitive" as const } } : {}),
+              ...(group ? { group: { equals: group, mode: "insensitive" as const } } : {}),
+            },
+          }
+        : {}),
       ...(needle
         ? {
             OR: [
@@ -113,8 +121,8 @@ export class ShopPublicCatalogService {
       }),
       prisma.shopCategory.findMany({
         where: { websiteId, products: { some: { listed: true } } },
-        orderBy: { name: "asc" },
-        select: { name: true },
+        orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+        select: { name: true, group: true, note: true },
       }),
     ]);
 
@@ -148,7 +156,11 @@ export class ShopPublicCatalogService {
       return [{ ...product, variants: pageProduct.variants.flatMap((variant) => byId.get(variant.id) ?? []) }];
     });
 
-    return { products, list: { ...paged.list, category: resolvedCategory, categories } };
+    const categoryInfo = categoryRows.map((row) => ({ name: row.name, group: row.group, note: row.note }));
+    const resolvedGroup = group
+      ? (categoryInfo.find((row) => row.group?.toLowerCase() === group.toLowerCase())?.group ?? group)
+      : "";
+    return { products, list: { ...paged.list, category: resolvedCategory, categories, group: resolvedGroup, categoryInfo } };
   }
 }
 

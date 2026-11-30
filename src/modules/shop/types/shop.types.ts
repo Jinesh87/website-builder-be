@@ -102,6 +102,8 @@ export type ShopProductPage = {
 export type PublicShopListQuery = {
   search?: string;
   category?: string;
+  /** Category shelf group (Shop → Category), e.g. "Ready to eat". */
+  group?: string;
   sort?: string;
   page?: number;
   pageSize?: number;
@@ -115,6 +117,10 @@ export type PublicShopList = {
   pageSize: number;
   total: number;
   categories: string[];
+  /** Selected shelf group ("" = none). */
+  group?: string;
+  /** Categories with products, in site order, with their shelf group and tile note. */
+  categoryInfo?: { name: string; group: string | null; note: string | null }[];
 };
 
 export type ShopVariantView = {

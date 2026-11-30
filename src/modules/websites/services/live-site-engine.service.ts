@@ -536,6 +536,7 @@ Sitemap: ${domain}/sitemap.xml
     const listParams = new URLSearchParams();
     if (listQuery.search) listParams.set("q", listQuery.search);
     if (listQuery.category) listParams.set("cat", listQuery.category);
+    if (listQuery.group) listParams.set("group", listQuery.group);
     if (listQuery.sort && listQuery.sort !== "featured") listParams.set("sort", listQuery.sort);
     if (listQuery.page && listQuery.page > 1) listParams.set("page", String(listQuery.page));
     if (listQuery.pageSize && listQuery.pageSize !== 12) listParams.set("per", String(listQuery.pageSize));
@@ -614,7 +615,12 @@ Sitemap: ${domain}/sitemap.xml
       return { html: notFoundHtml, statusCode: 404, contentType: "text/html; charset=utf-8", cachedAt: Date.now() };
     }
     const isList = !resolved.productSlug && targetPage.sections.some((section) => section.type === "products");
-    const paged = isList && shopSettings ? await shopPublicCatalogService.listPage(website.id, listQuery, shopSettings) : null;
+    // Aisle pages list a whole shelf group, so they read a bigger page unless the address picks one.
+    const aisle = targetPage.sections.some(
+      (section) => section.type === "products" && (section.data as { design?: string }).design === "aisle",
+    );
+    const effectiveQuery = aisle && !listQuery.pageSize ? { ...listQuery, pageSize: 48 } : listQuery;
+    const paged = isList && shopSettings ? await shopPublicCatalogService.listPage(website.id, effectiveQuery, shopSettings) : null;
     const detailFallback =
       !resolved.productSlug && !paged && shopSettings && targetPage.sections.some((section) => section.type === "product_detail")
         ? await shopPublicCatalogService.first(website.id, shopSettings)
