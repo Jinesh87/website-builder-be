@@ -31,6 +31,8 @@ model Website {
   shopCodEnabled        Boolean             @default(false)
   /// Delivery slot setup ({ enabled, daysAhead, cutoffMinutes, slots: [{ time, label?, enabled? }] }). Null = slots off.
   shopDeliverySlots     Json?
+  /// Areas the shop delivers to ([{ name, pincode? }]); shown in the site's "Deliver to" picker. Empty = picker off.
+  shopDeliveryAreas     Json                @default("[]")
   /// Default address: <subdomain>.<platform domain>. Lowercase DNS label.
   subdomain       String                @unique @db.VarChar(63)
 

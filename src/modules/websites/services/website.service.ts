@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { parseDeliverySlots, type DeliverySlotsConfig } from "../../shop/utils/shop-delivery-slots.js";
+import { readDeliveryAreas } from "../../shop/utils/shop-delivery-areas.js";
 import { UserRole } from "../../../common/constants/roles.js";
 import { BuilderType, DomainStatus, PageType, PublishStatus, WebsiteStatus } from "../../../common/constants/website.js";
 import { AppError } from "../../../common/errors/AppError.js";
@@ -210,6 +211,7 @@ function toSummary(website: WebsiteWithSummary, billingEnabled: boolean, reminde
     shopGstPercent: website.shopGstPercent ?? 0,
     shopPriceIncludesGst: website.shopPriceIncludesGst !== false,
     shopCodEnabled: website.shopCodEnabled ?? false,
+    shopDeliveryAreas: readDeliveryAreas(website.shopDeliveryAreas),
     shopDeliverySlots: readDeliverySlotSetup(website.shopDeliverySlots),
     hostingAttention: hosting
       ? {
@@ -813,6 +815,9 @@ export class WebsiteService {
           ...(shopDefaults?.deliverySlots
             ? { shopDeliverySlots: shopDefaults.deliverySlots as unknown as Prisma.InputJsonValue }
             : {}),
+          ...(shopDefaults?.deliveryAreas?.length
+            ? { shopDeliveryAreas: shopDefaults.deliveryAreas as unknown as Prisma.InputJsonValue }
+            : {}),
           ...(shopDefaults?.categories?.length
             ? {
                 shopCategories: {
@@ -913,6 +918,11 @@ export class WebsiteService {
     }
     if (input.shopCodEnabled !== undefined) {
       data.shopCodEnabled = input.shopCodEnabled;
+    }
+    if (input.shopDeliveryAreas !== undefined) {
+      data.shopDeliveryAreas = input.shopDeliveryAreas
+        .map((area) => ({ name: area.name.trim(), ...(area.pincode?.trim() ? { pincode: area.pincode.trim() } : {}) }))
+        .filter((area) => area.name) as Prisma.InputJsonValue;
     }
     if (input.shopDeliverySlots !== undefined) {
       data.shopDeliverySlots =

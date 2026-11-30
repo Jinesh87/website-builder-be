@@ -3,6 +3,7 @@ import type { GenerationStatus, HostingStatus } from "../../../generated/prisma/
 import type { FooterData, HeaderData, Section, ThemeSettings } from "./site-content.types.js";
 import type { GenerationView } from "./website-generation.types.js";
 import type { DeliverySlotsConfig } from "../../shop/utils/shop-delivery-slots.js";
+import type { ShopDeliveryArea } from "../../shop/utils/shop-delivery-areas.js";
 
 /** Compact hosting state for client dashboard / list alerts. */
 export type WebsiteHostingAttention = {
@@ -46,6 +47,8 @@ export type WebsiteSummary = {
   shopReturnGuidelines: string[];
   /** Online shoppers may pick Cash on Delivery. */
   shopCodEnabled: boolean;
+  /** Areas offered in the site's "Deliver to" picker. */
+  shopDeliveryAreas: ShopDeliveryArea[];
   /** Delivery slot setup; null when never set. */
   shopDeliverySlots: DeliverySlotsConfig | null;
   /** Default GST percent (0–100) for products without their own override. */
@@ -147,6 +150,7 @@ export type UpdateWebsiteInput = WebsiteInfoInput & {
   shopGstPercent?: number;
   shopPriceIncludesGst?: boolean;
   shopCodEnabled?: boolean;
+  shopDeliveryAreas?: ShopDeliveryArea[];
   /** Pass null to clear the slot setup. */
   shopDeliverySlots?: DeliverySlotsConfig | null;
 };

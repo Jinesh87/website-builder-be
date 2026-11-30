@@ -161,6 +161,18 @@ export const updateWebsiteSchema = Joi.object({
   }),
   shopPriceIncludesGst: Joi.boolean().optional(),
   shopCodEnabled: Joi.boolean().optional(),
+  shopDeliveryAreas: Joi.array()
+    .items(
+      Joi.object({
+        name: Joi.string().trim().min(1).max(80).required().messages({ "string.empty": "Enter the area name" }),
+        pincode: Joi.string().trim().pattern(/^\d{6}$/).allow("").optional().messages({
+          "string.pattern.base": "PIN code must be 6 digits",
+        }),
+      }),
+    )
+    .max(100)
+    .optional()
+    .messages({ "array.max": "Add at most 100 delivery areas" }),
   shopDeliverySlots: Joi.object({
     enabled: Joi.boolean().required(),
     daysAhead: Joi.number().integer().min(1).max(7).required(),

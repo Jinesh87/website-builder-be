@@ -14,6 +14,8 @@ import type { DeliverySlotsConfig } from "../../modules/shop/utils/shop-delivery
 export type TemplateShopDefaults = {
   codEnabled?: boolean;
   deliverySlots?: DeliverySlotsConfig;
+  /** Areas for the "Deliver to" picker. */
+  deliveryAreas?: { name: string; pincode?: string }[];
   /** Shop categories created with the website (name, shelf group, tile note, order). */
   categories?: { name: string; group?: string; note?: string; sortOrder?: number }[];
 };
