@@ -60,6 +60,37 @@ export class ShopPublicCatalogService {
   }
 
   /**
+   * Products for one homepage strip limited to a shelf group (or, when the shop has no such group yet,
+   * to category names), A–Z, up to `limit` — read on their own so the strip is never cut short by the
+   * page's main list.
+   */
+  async forRow(
+    websiteId: string,
+    row: { group?: string; categories?: string[] },
+    limit: number,
+    shop: PublicShopSettings,
+  ): Promise<PublicShopProduct[]> {
+    const group = row.group?.trim() ?? "";
+    const names = (row.categories ?? []).map((name) => name.trim()).filter(Boolean);
+    const grouped =
+      group.length > 0 &&
+      (await prisma.shopCategory.count({ where: { websiteId, group: { equals: group, mode: "insensitive" } } })) > 0;
+    if (!grouped && names.length === 0) return [];
+    const rows = await prisma.product.findMany({
+      where: {
+        ...listedWhere(websiteId),
+        category: grouped
+          ? { group: { equals: group, mode: "insensitive" } }
+          : { OR: names.map((name) => ({ name: { equals: name, mode: "insensitive" as const } })) },
+      },
+      include: productInclude,
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+      take: Math.min(Math.max(limit, 1), 24),
+    });
+    return rows.map((product) => toPublicProduct(product, shop));
+  }
+
+  /**
    * One page of the shop list with its search, category and sort. Cards are worked out from a light
    * read of the matching products (no photos or descriptions), and full details are loaded only for
    * the products on the requested page.
