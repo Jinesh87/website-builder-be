@@ -45,6 +45,8 @@ export type ShopOrderSummary = {
   deliverySlotLabel?: string | null;
   /** Public order-tracking token (returned after checkout when available). */
   trackToken?: string | null;
+  /** First few items with a photo, for the order list. */
+  thumbs?: { name: string; quantity: number; imageUrl: string | null }[];
   trackUrl?: string | null;
 };
 

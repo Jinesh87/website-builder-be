@@ -1,4 +1,5 @@
 import { AppError } from "../../../common/errors/AppError.js";
+import { mediaUrl } from "../../media/services/media.service.js";
 import { UserStatus } from "../../../common/constants/roles.js";
 import { prisma } from "../../../config/prisma.js";
 import { logger } from "../../../config/logger.js";
@@ -327,7 +328,7 @@ export class ShopCheckoutService {
         orderBy: { createdAt: "desc" },
         take: 100,
         include: {
-          items: { select: { productId: true } },
+          items: { select: { productId: true, variantId: true, productName: true, quantity: true } },
           events: { select: { status: true, createdAt: true }, orderBy: { createdAt: "asc" } },
         },
       }),
@@ -347,6 +348,30 @@ export class ShopCheckoutService {
           })
         : [];
     const productById = new Map(products.map((product) => [product.id, product]));
+    const productPhotos = new Map(
+      (productIds.length > 0
+        ? await prisma.product.findMany({ where: { id: { in: productIds }, websiteId }, select: { id: true, images: true } })
+        : []
+      ).map((product) => [product.id, product.images]),
+    );
+    const variantIds = [...new Set(rows.flatMap((row) => row.items.map((item) => item.variantId).filter(Boolean)))] as string[];
+    const variants =
+      variantIds.length > 0
+        ? await prisma.productVariant.findMany({ where: { id: { in: variantIds } }, select: { id: true, images: true } })
+        : [];
+    const variantImages = new Map(variants.map((variant) => [variant.id, variant.images]));
+    const photoOf = (images: unknown): string | null => {
+      const first = Array.isArray(images) ? (images[0] as { mediaId?: unknown } | undefined) : undefined;
+      return typeof first?.mediaId === "string" && first.mediaId ? mediaUrl(first.mediaId) : null;
+    };
+    const itemsOf = (row: (typeof rows)[number]) =>
+      row.items.slice(0, 4).map((item) => ({
+        name: item.productName,
+        quantity: item.quantity,
+        imageUrl:
+          (item.variantId ? photoOf(variantImages.get(item.variantId)) : null) ??
+          (item.productId ? photoOf(productPhotos.get(item.productId)) : null),
+      }));
     return rows.map((row) => {
       const lineProducts = row.items.map((item) => (item.productId ? productById.get(item.productId) ?? null : null));
       const summary = toOrderSummary(
@@ -360,7 +385,8 @@ export class ShopCheckoutService {
           lineProducts,
         }),
       );
-      return withTrackToken ? { ...summary, trackToken: row.publicAccessToken } : summary;
+      const withItems = { ...summary, thumbs: itemsOf(row) };
+      return withTrackToken ? { ...withItems, trackToken: row.publicAccessToken } : withItems;
     });
   }
 
