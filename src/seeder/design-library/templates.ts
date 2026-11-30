@@ -11,7 +11,12 @@ import { PORTFOLIO_TEMPLATES } from "./portfolio/index.js";
 import type { DeliverySlotsConfig } from "../../modules/shop/utils/shop-delivery-slots.js";
 
 /** Shop settings a website made from this template starts with (the owner can change them later). */
-export type TemplateShopDefaults = { codEnabled?: boolean; deliverySlots?: DeliverySlotsConfig };
+export type TemplateShopDefaults = {
+  codEnabled?: boolean;
+  deliverySlots?: DeliverySlotsConfig;
+  /** Shop categories created with the website (name, shelf group, tile note, order). */
+  categories?: { name: string; group?: string; note?: string; sortOrder?: number }[];
+};
 
 export type WebsiteTemplateSeed = {
   key: string;

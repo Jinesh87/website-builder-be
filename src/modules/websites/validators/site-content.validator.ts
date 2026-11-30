@@ -1727,6 +1727,12 @@ const SECTION_DATA: Record<SectionType, Joi.ObjectSchema> = {
       .max(12)
       .optional()
       .description('"featured-grid" without picks: list only products in these category names'),
+    categoryGroup: Joi.string()
+      .trim()
+      .max(60)
+      .allow("")
+      .optional()
+      .description('"featured-grid" without picks: list only products whose category is in this group (falls back to categories)'),
     cardButton: Joi.string().valid("single", "cart-buy").optional(),
     picks: Joi.array()
       .items(Joi.object({ productId: Joi.string().trim().max(64).allow("").required(), badge: optionalText(16) }))

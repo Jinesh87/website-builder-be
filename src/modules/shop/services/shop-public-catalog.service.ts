@@ -107,7 +107,7 @@ export class ShopPublicCatalogService {
           returnDays: true,
           // Only a search reads the description.
           description: Boolean(needle),
-          category: { select: { name: true } },
+          category: { select: { name: true, group: true } },
           variants: { orderBy: { sortOrder: "asc" }, select: { id: true, name: true, pricePaise: true, quantity: true, sortOrder: true } },
         },
       }),

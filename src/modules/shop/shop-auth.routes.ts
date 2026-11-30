@@ -200,6 +200,13 @@ shopAuthRouter.delete(
   ensureShopGuestSession,
   shopAuthController.removeGuestWishlist,
 );
+// Public: the shop categories in site order (category tiles and menus).
+shopAuthRouter.get(
+  "/categories",
+  websiteParams,
+  rateLimit({ name: "shop-public-categories", max: 120, windowSeconds: MINUTE }),
+  shopAuthController.publicCategories,
+);
 // Public: Cash on Delivery and delivery slots on offer right now (checkout form, "next delivery" banners).
 shopAuthRouter.get(
   "/checkout/options",

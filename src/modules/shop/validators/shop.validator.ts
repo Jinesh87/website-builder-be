@@ -6,6 +6,14 @@ export const shopCategorySchema = Joi.object({
     "string.empty": "Enter a category name",
     "string.max": "Category name must be 80 characters or less",
   }),
+  group: Joi.string().trim().max(60).allow("", null).optional().messages({
+    "string.max": "Group name must be 60 characters or less",
+  }),
+  note: Joi.string().trim().max(60).allow("", null).optional().messages({
+    "string.max": "Note must be 60 characters or less",
+  }),
+  sortOrder: Joi.number().integer().min(0).max(999).optional(),
+  imageMediaId: Joi.string().guid().allow(null, "").optional(),
 });
 
 const pricePaise = Joi.number().integer().min(0).max(1_000_000_000).required().messages({

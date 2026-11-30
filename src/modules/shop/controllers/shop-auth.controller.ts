@@ -3,6 +3,7 @@ import { clearShopAuthCookies, getShopRefreshToken, setShopAuthCookies } from ".
 import { shopAuthService } from "../services/shop-auth.service.js";
 import { shopCheckoutService } from "../services/shop-checkout.service.js";
 import { getShopCheckoutOptions } from "../services/shop-checkout-options.js";
+import { listPublicCategories } from "../services/shop-public-categories.js";
 import { shopGuestService } from "../services/shop-guest.service.js";
 import { shopInvoiceService } from "../services/shop-invoice.service.js";
 import type { ShopAuthResult, ShopCheckoutStartInput } from "../types/shop-auth.types.js";
@@ -249,6 +250,15 @@ export class ShopAuthController {
       res.status(200).json({
         cartItems: await shopAuthService.removeCartItem(req.params.websiteId, req.shopCustomer!.id, req.params.itemId),
       });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  publicCategories = async (req: Request<WebsiteParams>, res: Response, next: NextFunction) => {
+    try {
+      res.setHeader("Cache-Control", "no-store");
+      res.json({ categories: await listPublicCategories(req.params.websiteId) });
     } catch (error) {
       next(error);
     }

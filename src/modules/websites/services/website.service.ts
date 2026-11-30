@@ -79,6 +79,11 @@ const RESERVED_SUBDOMAINS = new Set([
   "support", "help", "status", "sites", "preview", "staging", "dev", "test", "ns1", "ns2",
 ]);
 
+/** URL slug for a template default shop category (names there are plain words). */
+function slugifyCategory(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || "category";
+}
+
 /** The stored slot setup as the admin edits it (kept even while switched off). */
 function readDeliverySlotSetup(value: Prisma.JsonValue | null | undefined): DeliverySlotsConfig | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
@@ -807,6 +812,19 @@ export class WebsiteService {
           ...(shopDefaults?.codEnabled ? { shopCodEnabled: true } : {}),
           ...(shopDefaults?.deliverySlots
             ? { shopDeliverySlots: shopDefaults.deliverySlots as unknown as Prisma.InputJsonValue }
+            : {}),
+          ...(shopDefaults?.categories?.length
+            ? {
+                shopCategories: {
+                  create: shopDefaults.categories.map((category) => ({
+                    name: category.name,
+                    slug: slugifyCategory(category.name),
+                    group: category.group ?? null,
+                    note: category.note ?? null,
+                    sortOrder: category.sortOrder ?? 0,
+                  })),
+                },
+              }
             : {}),
           // Set from JS so the stored value has millisecond precision and the
           // optimistic-concurrency comparison in saveDraft round-trips exactly.

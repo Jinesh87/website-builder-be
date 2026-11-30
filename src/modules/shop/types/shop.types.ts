@@ -73,6 +73,13 @@ export type ShopProductInput = {
 
 export type ShopCategoryInput = {
   name: string;
+  /** Shelf heading on the site, e.g. "Fresh meat". Empty clears it. */
+  group?: string | null;
+  /** Short line under the tile, e.g. "8:00 AM". Empty clears it. */
+  note?: string | null;
+  sortOrder?: number;
+  /** Tile photo (one of the client's images). Null clears it. */
+  imageMediaId?: string | null;
 };
 
 export type ShopProductQuery = {
@@ -128,6 +135,11 @@ export type ShopCategoryView = {
   name: string;
   slug: string;
   productCount: number;
+  group: string | null;
+  note: string | null;
+  sortOrder: number;
+  imageMediaId: string | null;
+  imageUrl: string | null;
 };
 
 export type ShopProductView = {
@@ -169,6 +181,8 @@ export type PublicShopProduct = {
   slug: string;
   description: string | null;
   categoryName: string;
+  /** The category's shelf group, e.g. "Fresh meat"; absent when it has none. */
+  categoryGroup?: string;
   gstPercent: number;
   priceIncludesGst: boolean;
   /** Effective return window for this product. Null = returns not offered. */

@@ -5,10 +5,19 @@ model ShopCategory {
   clientId  String   @db.Uuid
   name      String   @db.VarChar(80)
   slug      String   @db.VarChar(80)
+  /// Shelf heading the category sits under on the site, e.g. "Fresh meat". Null = no group.
+  group     String?  @db.VarChar(60)
+  /// Short line under the category tile, e.g. "8:00 AM".
+  note      String?  @db.VarChar(60)
+  /// Tile photo; when empty the site uses the first product photo in the category.
+  imageMediaId String? @db.Uuid
+  /// Display order on the site (lower first), then name.
+  sortOrder Int      @default(0)
   createdAt DateTime @default(now()) @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @db.Timestamptz(6)
 
-  website  Website   @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
+  website  Website    @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
+  image    MediaFile? @relation("ShopCategoryImage", fields: [imageMediaId], references: [id], onDelete: SetNull)
   products Product[]
 
   @@unique([websiteId, slug])

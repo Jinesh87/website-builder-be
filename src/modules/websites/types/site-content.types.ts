@@ -1379,6 +1379,8 @@ export type ProductsData = {
   cardStyle?: "standard" | "fresh";
   /** "featured-grid" without picks: only products in these categories (by name). */
   categories?: string[];
+  /** "featured-grid" without picks: only products whose category is in this shelf group; falls back to categories. */
+  categoryGroup?: string;
   eyebrow?: string;
   title: string;
   subtitle?: string;
