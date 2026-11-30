@@ -377,3 +377,6 @@ export const ARA_SHOPS: WebsiteTemplateSeed = {
   footer,
   pages: [home, shop, product, about, contact, login, account, ...policies],
 };
+
+/** Shopper, contact and policy pages shared with the ARA Shops exact-design template. */
+export const ARA_SHARED_PAGES: TemplatePage[] = [contact, login, account, ...policies];
