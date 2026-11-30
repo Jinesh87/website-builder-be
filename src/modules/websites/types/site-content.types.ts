@@ -1375,6 +1375,10 @@ export type BlogPostItem = {
 
 export type ProductsData = {
   design?: "classic-grid" | "editorial" | "compact" | "showcase" | "featured-grid";
+  /** Product card look. "fresh" = grocery cards (tag, description, price with an Add button). */
+  cardStyle?: "standard" | "fresh";
+  /** "featured-grid" without picks: only products in these categories (by name). */
+  categories?: string[];
   eyebrow?: string;
   title: string;
   subtitle?: string;

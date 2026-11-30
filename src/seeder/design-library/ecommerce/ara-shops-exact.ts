@@ -11,9 +11,9 @@ import type { WebsiteTemplateSeed } from "../templates.js";
 import { ARA_SHARED_PAGES } from "./ara-shops.js";
 
 /**
- * "ARA Shops": the client's own design (delivery banner, category tiles, footer with mobile tab bar kept as
- * imported HTML) on top of the real shop: builder header with search/account/cart, live product lists,
- * product page, cart, checkout and shopper account. Category tiles link to /shop?cat=<category name>, so
+ * "ARA Shops": the client's own design (header, delivery banner, category tiles, footer with mobile tab bar kept
+ * as imported HTML, wired to the shop by the live-page shop hooks) on top of the real shop: live product rows in
+ * ARA's card style, product page, cart, checkout and shopper account. Category tiles link to /shop?cat=<category name>, so
  * the shop's categories should be named Chicken, Mutton, Beef, Breakfast, Meals and Biryani.
  * Photos are served by the frontend from /template-assets/ara-shops (website-builder-fe public folder).
  */
@@ -44,6 +44,101 @@ const ASSETS = `${env.FRONTEND_URL}/template-assets/ara-shops`;
 
 /** Imported design blocks; {{ARA_ASSETS}} marks where each photo lives. */
 const DESIGN = {
+  "header": {
+    "logo": {
+      "alt": "ARA Shops",
+      "url": "{{ARA_ASSETS}}/ara-logo.png"
+    },
+    "design": "logo-left",
+    "hidden": false,
+    "sticky": true,
+    "imported": {
+      "css": "@import url(\"https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap\");\n.wb-site .wbi-a735d833cbc2{--bg:#FBF7EF;--card:#FFFFFF;--line:#EAE2D3;--line-2:#D9CFBD;--ink:#1C1C1A;--ink-2:#3F3B34;--muted:#5F5A50;--off:#6E685D;--green:#1F4D3A;--green-2:#2C6550;--green-soft:#E3EDE6;--green-ink:#CFE3D6;--chip:#F1ECE2;--veg:#2E7D32;--nonveg:#8B2E1A;--radius:16px;--wrap:1240px}\n.wb-site .wbi-a735d833cbc2 *{box-sizing:border-box;min-width:0}\n.wb-site .wbi-a735d833cbc2{-webkit-text-size-adjust:100%}\n.wb-site .wbi-a735d833cbc2{background:var(--bg);color:var(--ink);font:15px/1.5 'Plus Jakarta Sans',system-ui,sans-serif}\n.wb-site .wbi-a735d833cbc2 a{color:var(--green);text-decoration:none}\n.wb-site .wbi-a735d833cbc2 a:hover{color:#163a2b}\n.wb-site .wbi-a735d833cbc2 img{display:block;max-width:100%}\n.wb-site .wbi-a735d833cbc2 button{font:inherit;color:inherit}\n.wb-site .wbi-a735d833cbc2 :focus-visible{outline:3px solid #8FB8A0;outline-offset:2px;border-radius:6px}\n.wb-site .wbi-a735d833cbc2 .wrap{max-width:var(--wrap);margin:0 auto;padding-inline:16px}\n.wb-site .wbi-a735d833cbc2 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}\n.wb-site .wbi-a735d833cbc2 .site-header{background:var(--card);border-bottom:1px solid var(--line);z-index:20}\n@container wb-site (min-width:960px){.wb-site .wbi-a735d833cbc2 .site-header{position:sticky;top:0}}\n.wb-site .wbi-a735d833cbc2 .hdr{display:grid;grid-template-columns:1fr auto;grid-template-areas:\"loc cart\" \"logo logo\" \"search search\";gap:10px 12px;padding-top:12px;padding-bottom:12px;align-items:center}\n.wb-site .wbi-a735d833cbc2 .logo{grid-area:logo;display:flex;align-items:center;min-height:40px}\n.wb-site .wbi-a735d833cbc2 .logo img{height:30px;width:auto}\n.wb-site .wbi-a735d833cbc2 .loc{grid-area:loc;all:unset;cursor:pointer;display:flex;flex-direction:column;min-height:44px;justify-content:center}\n.wb-site .wbi-a735d833cbc2 .loc small{font-size:12px;color:var(--muted)}\n.wb-site .wbi-a735d833cbc2 .loc strong{font-size:15px;display:flex;align-items:center;gap:6px}\n.wb-site .wbi-a735d833cbc2 .search{grid-area:search;display:flex;align-items:center;gap:10px;height:48px;padding:0 14px;background:var(--bg);border:1px solid var(--line);border-radius:12px}\n.wb-site .wbi-a735d833cbc2 .search input{all:unset;flex:1;font-size:16px}\n.wb-site .wbi-a735d833cbc2 .search input::placeholder{color:var(--off)}\n.wb-site .wbi-a735d833cbc2 .account{display:none}\n.wb-site .wbi-a735d833cbc2 .cart-btn{grid-area:cart;position:relative;display:flex;align-items:center;justify-content:center;gap:10px;height:44px;min-width:44px;border-radius:22px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;font-size:14px}\n.wb-site .wbi-a735d833cbc2 .cart-btn .label{display:none}\n.wb-site .wbi-a735d833cbc2 .badge{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;border-radius:9px;background:var(--green);color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 4px}\n.wb-site .wbi-a735d833cbc2 .dept-nav{display:flex;gap:8px 20px;overflow-x:auto;padding-bottom:12px;font-size:14px;font-weight:600;scrollbar-width:none;white-space:nowrap}\n.wb-site .wbi-a735d833cbc2 .dept-nav::-webkit-scrollbar{display:none}\n.wb-site .wbi-a735d833cbc2 .dept-nav>*{flex:none}\n.wb-site .wbi-a735d833cbc2 .dept-nav .grp{color:var(--muted);font-weight:500;margin-right:-10px}\n.wb-site .wbi-a735d833cbc2 .dept-nav .grp:not(:first-child){margin-left:12px}\n@container wb-site (min-width:600px){.wb-site .wbi-a735d833cbc2 .wrap{padding-inline:24px}}\n@container wb-site (min-width:960px){.wb-site .wbi-a735d833cbc2 .wrap{padding-inline:32px}\n.wb-site .wbi-a735d833cbc2 .hdr{grid-template-columns:auto auto 1fr auto auto;grid-template-areas:\"logo loc search account cart\";gap:16px 28px;padding-top:14px;padding-bottom:14px}\n.wb-site .wbi-a735d833cbc2 .logo img{height:38px}\n.wb-site .wbi-a735d833cbc2 .loc strong{font-size:14px}\n.wb-site .wbi-a735d833cbc2 .account{grid-area:account;display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--ink);min-height:44px}\n.wb-site .wbi-a735d833cbc2 .cart-btn{background:var(--green);border-color:var(--green);color:#fff;border-radius:12px;height:48px;padding:0 18px}\n.wb-site .wbi-a735d833cbc2 .cart-btn .label{display:inline}\n.wb-site .wbi-a735d833cbc2 .cart-btn .badge{display:none}\n.wb-site .wbi-a735d833cbc2 .cart-btn svg{stroke:#fff}}",
+      "html": "<header class=\"site-header\">\n  <div class=\"wrap hdr\">\n    <a class=\"logo\" href=\"/\"><img src=\"{{ARA_ASSETS}}/ara-logo.png\" alt=\"ARA Shops\" data-wb-media-key=\"m0\"></a>\n    <button class=\"loc\" type=\"button\">\n      <small data-wb-text-id=\"t0\">Deliver to</small>\n      <strong data-wb-text-id=\"t1\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#1F4D3A\" stroke-width=\"2.2\" aria-hidden=\"true\"><path d=\"M12 22s7-6.5 7-12a7 7 0 1 0-14 0c0 5.5 7 12 7 12z\"></path><circle cx=\"12\" cy=\"10\" r=\"2.5\"></circle></svg>Indiranagar, Bengaluru<svg width=\"12\" height=\"12\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.6\" aria-hidden=\"true\"><path d=\"m6 9 6 6 6-6\"></path></svg></strong>\n    </button>\n    <form class=\"search\" role=\"search\" data-wb-shop-search=\"\">\n      <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#5F5A50\" stroke-width=\"2.2\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"7\"></circle><path d=\"m20 20-3.5-3.5\"></path></svg>\n      <label class=\"sr\" for=\"q\" data-wb-text-id=\"t2\">Search</label>\n      <input id=\"q\" type=\"search\" placeholder=\"Search chicken, mutton, biryani…\" name=\"q\">\n    </form>\n    <a class=\"account\" href=\"/account\" data-wb-text-id=\"t3\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"8\" r=\"4\"></circle><path d=\"M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6\"></path></svg>Account</a>\n    <a class=\"cart-btn\" href=\"/account?panel=cart\" aria-label=\"Cart\" data-wb-cart-summary=\"\">\n      <svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#1C1C1A\" stroke-width=\"2\" aria-hidden=\"true\"><path d=\"M5 7h14l-1.5 12h-11z\"></path><path d=\"M9 7a3 3 0 0 1 6 0\"></path></svg>\n      <span class=\"label\" data-wb-text-id=\"t4\" data-wb-cart-summary-label=\"\">Cart</span><span class=\"badge\" data-wb-text-id=\"t5\" data-wb-cart-summary-count=\"\" style=\"display:none\">0</span>\n    </a>\n  </div>\n  <nav class=\"wrap dept-nav\" aria-label=\"Departments\">\n    <span class=\"grp\" data-wb-text-id=\"t6\">Fresh meat:</span><a href=\"/shop?cat=Chicken\" data-wb-text-id=\"t7\">Chicken</a><a href=\"/shop?cat=Mutton\" data-wb-text-id=\"t8\">Mutton</a><a href=\"/shop?cat=Beef\" data-wb-text-id=\"t9\">Beef</a>\n    <span class=\"grp\" data-wb-text-id=\"t10\">Ready to eat:</span><a href=\"/shop?cat=Breakfast\" data-wb-text-id=\"t11\">Breakfast</a><a href=\"/shop?cat=Meals\" data-wb-text-id=\"t12\">Meals</a><a href=\"/shop?cat=Biryani\" data-wb-text-id=\"t13\">Biryani</a>\n  </nav>\n</header>",
+      "scope": "wbi-a735d833cbc2",
+      "texts": [
+        {
+          "id": "t0",
+          "label": "Small text",
+          "value": "Deliver to"
+        },
+        {
+          "id": "t1",
+          "label": "Bold text",
+          "value": "Indiranagar, Bengaluru"
+        },
+        {
+          "id": "t2",
+          "label": "Label",
+          "value": "Search"
+        },
+        {
+          "id": "t3",
+          "label": "Link",
+          "value": "Account"
+        },
+        {
+          "id": "t4",
+          "label": "Text",
+          "value": "Cart"
+        },
+        {
+          "id": "t5",
+          "label": "Text",
+          "value": "0"
+        },
+        {
+          "id": "t6",
+          "label": "Text",
+          "value": "Fresh meat:"
+        },
+        {
+          "id": "t7",
+          "label": "Link",
+          "value": "Chicken"
+        },
+        {
+          "id": "t8",
+          "label": "Link",
+          "value": "Mutton"
+        },
+        {
+          "id": "t9",
+          "label": "Link",
+          "value": "Beef"
+        },
+        {
+          "id": "t10",
+          "label": "Text",
+          "value": "Ready to eat:"
+        },
+        {
+          "id": "t11",
+          "label": "Link",
+          "value": "Breakfast"
+        },
+        {
+          "id": "t12",
+          "label": "Link",
+          "value": "Meals"
+        },
+        {
+          "id": "t13",
+          "label": "Link",
+          "value": "Biryani"
+        }
+      ],
+      "title": "Site header",
+      "mediaSlots": [
+        {
+          "alt": "ARA Shops",
+          "key": "m0",
+          "url": "{{ARA_ASSETS}}/ara-logo.png",
+          "kind": "image"
+        }
+      ]
+    }
+  },
   "banner": {
     "data": {
       "css": "@import url(\"https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap\");\n.wb-site .wbi-a735d85bd547{--bg:#FBF7EF;--card:#FFFFFF;--line:#EAE2D3;--line-2:#D9CFBD;--ink:#1C1C1A;--ink-2:#3F3B34;--muted:#5F5A50;--off:#6E685D;--green:#1F4D3A;--green-2:#2C6550;--green-soft:#E3EDE6;--green-ink:#CFE3D6;--chip:#F1ECE2;--veg:#2E7D32;--nonveg:#8B2E1A;--radius:16px;--wrap:1240px}\n.wb-site .wbi-a735d85bd547 *{box-sizing:border-box;min-width:0}\n.wb-site .wbi-a735d85bd547{-webkit-text-size-adjust:100%}\n.wb-site .wbi-a735d85bd547{background:var(--bg);color:var(--ink);font:15px/1.5 'Plus Jakarta Sans',system-ui,sans-serif}\n.wb-site .wbi-a735d85bd547 h1{margin:0;line-height:1.2}\n.wb-site .wbi-a735d85bd547 :focus-visible{outline:3px solid #8FB8A0;outline-offset:2px;border-radius:6px}\n.wb-site .wbi-a735d85bd547 .wrap{max-width:var(--wrap);margin:0 auto;padding-inline:16px}\n.wb-site .wbi-a735d85bd547 main{padding-top:20px;padding-bottom:40px;display:flex;flex-direction:column;gap:28px}\n.wb-site .wbi-a735d85bd547 .hero{background:var(--green);color:#fff;border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:16px}\n.wb-site .wbi-a735d85bd547 .hero .eyebrow{font-size:12px;font-weight:600;color:var(--green-ink)}\n.wb-site .wbi-a735d85bd547 .hero h1{font-size:28px;font-weight:700;line-height:1.1}\n.wb-site .wbi-a735d85bd547 .hero p{margin:0;color:var(--green-soft);font-size:14px;max-width:460px}\n.wb-site .wbi-a735d85bd547 .slots-mini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}\n.wb-site .wbi-a735d85bd547 .slots-mini div{background:var(--green-2);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:2px}\n.wb-site .wbi-a735d85bd547 .slots-mini b{font-size:16px}\n.wb-site .wbi-a735d85bd547 .slots-mini span{font-size:12px;color:var(--green-soft)}\n.wb-site .wbi-a735d85bd547 .slots-mini .past b, .wb-site .wbi-a735d85bd547 .slots-mini .past span{color:#BFD6C7}\n.wb-site .wbi-a735d85bd547 .slots-mini .past b{text-decoration:line-through}\n.wb-site .wbi-a735d85bd547 .slots-mini .next{background:var(--bg);color:var(--green)}\n.wb-site .wbi-a735d85bd547 .slots-mini .next span{color:var(--green);font-weight:600}\n@container wb-site (min-width:600px){.wb-site .wbi-a735d85bd547 .wrap{padding-inline:24px}\n.wb-site .wbi-a735d85bd547 .hero{padding:28px}\n.wb-site .wbi-a735d85bd547 .hero h1{font-size:36px}}\n@container wb-site (min-width:960px){.wb-site .wbi-a735d85bd547 .wrap{padding-inline:32px}\n.wb-site .wbi-a735d85bd547 main{padding-top:28px;padding-bottom:56px;gap:40px}\n.wb-site .wbi-a735d85bd547 .hero{flex-direction:row;align-items:center;gap:32px;padding:36px 40px;border-radius:24px}\n.wb-site .wbi-a735d85bd547 .hero>div:first-child{flex:1}\n.wb-site .wbi-a735d85bd547 .hero h1{font-size:44px}\n.wb-site .wbi-a735d85bd547 .hero p{font-size:16px}\n.wb-site .wbi-a735d85bd547 .slots-mini{flex:1;gap:12px}\n.wb-site .wbi-a735d85bd547 .slots-mini div{padding:18px;border-radius:16px}\n.wb-site .wbi-a735d85bd547 .slots-mini b{font-size:22px}\n.wb-site .wbi-a735d85bd547 .slots-mini span{font-size:13px}}",
@@ -284,6 +379,7 @@ const DESIGN = {
 };
 
 const design = JSON.parse(JSON.stringify(DESIGN).replaceAll("{{ARA_ASSETS}}", ASSETS)) as {
+  header: TemplateHeader;
   banner: TemplateSection;
   tiles: TemplateSection;
   footer: TemplateFooter;
@@ -293,22 +389,28 @@ function section(type: TemplateSection["type"], data: Record<string, unknown>, s
   return { type, hidden: false, settings: { background: "default", hideOnMobile: false, ...settings }, data } as TemplateSection;
 }
 
-const header = {
-  design: "boutique",
-  announcement: "Fresh meat & hot food in one cart · Deliveries at 8 AM, 1 PM and 7 PM",
-  logo: { url: `${ASSETS}/ara-logo.png`, alt: "ARA Shops" },
-  logoDisplay: "logo_only",
-  logoHeight: 40,
-  cta: { label: "Order Now", href: "/shop" },
-  shopHref: "/shop",
-  showSearch: true,
-  showAccount: true,
-  showCart: true,
-  searchPlaceholder: "Search chicken, mutton, biryani…",
-  position: "sticky",
-  sticky: true,
-  settings: { background: "default", hideOnMobile: false },
-} as TemplateHeader;
+/** ARA's own header: search opens the shop, the cart button shows the live cart, the menu opens categories. */
+const header = design.header;
+
+/** A homepage product row in ARA's card style, limited to some categories. */
+function productRow(title: string, categories: string[], anchor: string): TemplateSection {
+  return section(
+    "products",
+    {
+      design: "featured-grid",
+      cardStyle: "fresh",
+      cardButton: "single",
+      title,
+      layout: "grid-4",
+      limit: 4,
+      categories,
+      viewAllLink: { label: "See all", href: "/shop" },
+      detailBase: "/product",
+      emptyMessage: "Fresh stock is on its way.",
+    },
+    { anchor, spacing: "compact" },
+  );
+}
 
 const home: TemplatePage = {
   name: "Home",
@@ -318,23 +420,8 @@ const home: TemplatePage = {
   sections: [
     design.banner,
     design.tiles,
-    section(
-      "products",
-      {
-        design: "featured-grid",
-        cardButton: "single",
-        eyebrow: "Most ordered",
-        title: "Popular cuts",
-        layout: "grid-4",
-        limit: 8,
-        badgeLabel: "FRESH",
-        badgeCount: 2,
-        viewAllLink: { label: "See all", href: "/shop" },
-        detailBase: "/product",
-        emptyMessage: "Fresh stock is on its way.",
-      },
-      { anchor: "popular" },
-    ),
+    productRow("Popular cuts", ["Chicken", "Mutton", "Beef"], "popular"),
+    productRow("Hot from the kitchen", ["Breakfast", "Meals", "Biryani"], "kitchen"),
   ],
 };
 
@@ -344,22 +431,18 @@ const shop: TemplatePage = {
   pageType: "CUSTOM",
   showInNav: true,
   sections: [
-    section(
-      "products",
-      {
-        design: "showcase",
-        eyebrow: "Shop",
-        title: "Fresh meat & ready to eat",
-        subtitle: "Search by name or pick a category.",
-        layout: "grid-4",
-        showSearch: true,
-        showCategoryFilter: true,
-        showSort: true,
-        detailBase: "/product",
-        emptyMessage: "Fresh stock is on its way.",
-      },
-      { background: "surface" },
-    ),
+    section("products", {
+      design: "showcase",
+      cardStyle: "fresh",
+      title: "Fresh meat & ready to eat",
+      subtitle: "Search by name or pick a category.",
+      layout: "grid-4",
+      showSearch: true,
+      showCategoryFilter: true,
+      showSort: true,
+      detailBase: "/product",
+      emptyMessage: "Fresh stock is on its way.",
+    }),
   ],
 };
 
@@ -387,7 +470,7 @@ export const ARA_SHOPS_EXACT: WebsiteTemplateSeed = {
   name: "ARA Shops",
   category: "E-commerce",
   description:
-    "ARA Shops fresh meat and ready-to-eat delivery shop in the client's own design: delivery-slot banner, fresh meat and kitchen category tiles, live products, cart, checkout and shopper account.",
+    "ARA Shops fresh meat and ready-to-eat delivery shop in the client's own design: its header, live delivery-slot banner, category tiles and product cards, with a working cart, Cash on Delivery checkout and shopper account.",
   themeName: ARA_SHOPS_EXACT_THEME.name,
   header,
   footer: design.footer,
