@@ -16,6 +16,7 @@ import { verifyCheckoutPayment } from "./shop-payment-verify.js";
 import { purgeShopPages } from "./shop-cache.js";
 import { nextOrderNumber, priceOrderLine } from "../utils/shop-order-pricing.js";
 import { parseDeliverySlots, resolveDeliverySlot } from "../utils/shop-delivery-slots.js";
+import { checkCartSlotStock, claimSlotStock, slotStockedProducts } from "./shop-slot-stock.service.js";
 import { placeCashOnDeliveryOrder } from "./shop-cod.js";
 import type {
   ShopCancelOrderInput,
@@ -193,9 +194,12 @@ export async function restoreStockOnce(
     include: { items: true },
   });
   if (!order?.stockDeductedAt) return false;
+  // Daily slot stock frees itself once the order stops counting; there are no units to put back.
+  const fromSlotStock = await slotStockedProducts(tx, order);
 
   for (const item of order.items) {
     if (!item.variantId) continue;
+    if (item.productId && fromSlotStock.has(item.productId)) continue;
     const variant = await tx.productVariant.findFirst({
       where: { id: item.variantId, product: { websiteId: order.websiteId } },
       select: {
@@ -248,9 +252,12 @@ export async function deductStockOnce(
     include: { items: true },
   });
   if (!order || order.stockDeductedAt) return false;
+  // Products on daily slot stock sell from the chosen slot's stock instead of the units on hand.
+  const fromSlotStock = await claimSlotStock(tx, order);
 
   for (const item of order.items) {
     if (!item.variantId) continue;
+    if (item.productId && fromSlotStock.has(item.productId)) continue;
     const variant = await tx.productVariant.findFirst({
       where: { id: item.variantId, product: { websiteId: order.websiteId } },
       select: {
@@ -451,9 +458,15 @@ export class ShopCheckoutService {
     });
     if (cart.length === 0) throw new AppError(400, "Your cart is empty.", "CART_EMPTY");
 
+    const fromSlotStock = await checkCartSlotStock(
+      websiteId,
+      cart.map((line) => ({ productId: line.productId, productName: line.product.name, quantity: line.quantity })),
+      slot,
+    );
     const onHandByVariant = new Map<string, number>();
     for (const line of cart) {
       onHandByVariant.set(line.variantId, line.variant.quantity);
+      if (fromSlotStock.has(line.productId)) continue;
       if (line.variant.quantity <= 0) {
         throw new AppError(400, `${line.product.name} is out of stock.`, "OUT_OF_STOCK");
       }
@@ -561,7 +574,7 @@ export class ShopCheckoutService {
             },
           },
         },
-        include: { items: { select: { variantId: true, quantity: true, productName: true } } },
+        include: { items: { select: { variantId: true, productId: true, quantity: true, productName: true } } },
       });
     });
 
@@ -571,7 +584,8 @@ export class ShopCheckoutService {
         websiteId,
         order.id,
         order.items
-          .filter((item) => item.variantId)
+          // Daily slot stock is checked when the order is placed, not held per unit on hand.
+          .filter((item) => item.variantId && !(item.productId && fromSlotStock.has(item.productId)))
           .map((item) => ({
             variantId: item.variantId!,
             quantity: item.quantity,

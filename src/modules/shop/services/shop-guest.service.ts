@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { markSlotStockLines, onSlotStock } from "./shop-slot-stock.service.js";
 import { AppError } from "../../../common/errors/AppError.js";
 import { UserStatus } from "../../../common/constants/roles.js";
 import { hashPassword } from "../../../common/utils/hash.js";
@@ -206,7 +207,7 @@ export class ShopGuestService {
       orderBy: { updatedAt: "desc" },
       include: cartInclude,
     });
-    return rows.map((row) => toCartItemSummary(row));
+    return markSlotStockLines(websiteId, rows.map((row) => toCartItemSummary(row)));
   }
 
   async addToCart(websiteId: string, guestSessionId: string, input: ShopAddToCartInput): Promise<ShopCartItemSummary[]> {
@@ -227,7 +228,7 @@ export class ShopGuestService {
       select: { id: true, quantity: true },
     });
     const nextQty = Math.min(99, (existing?.quantity ?? 0) + quantity);
-    if (variant.quantity > 0 && nextQty > variant.quantity) {
+    if (variant.quantity > 0 && nextQty > variant.quantity && !(await onSlotStock(websiteId, [variant.productId])).has(variant.productId)) {
       throw new AppError(400, `Only ${variant.quantity} left in stock.`, "INSUFFICIENT_STOCK");
     }
 
@@ -261,7 +262,7 @@ export class ShopGuestService {
       include: { variant: { select: { quantity: true } } },
     });
     if (!item) throw new AppError(404, "That cart item was not found.", "CART_ITEM_NOT_FOUND");
-    if (item.variant.quantity > 0 && qty > item.variant.quantity) {
+    if (item.variant.quantity > 0 && qty > item.variant.quantity && !(await onSlotStock(websiteId, [item.productId])).has(item.productId)) {
       throw new AppError(400, `Only ${item.variant.quantity} left in stock.`, "INSUFFICIENT_STOCK");
     }
     await prisma.shopCartItem.update({ where: { id: item.id }, data: { quantity: qty } });

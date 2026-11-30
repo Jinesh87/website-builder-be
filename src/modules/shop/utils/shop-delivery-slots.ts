@@ -11,6 +11,8 @@ export type DeliverySlotsConfig = {
   daysAhead: number;
   /** A slot closes this many minutes before it starts. */
   cutoffMinutes: number;
+  /** Products with daily stock per slot (Inventory) sell from that stock; it refills every day. */
+  dailyStock?: boolean;
   slots: DeliverySlotSetting[];
 };
 
@@ -61,6 +63,7 @@ export function parseDeliverySlots(value: unknown): DeliverySlotsConfig | null {
     enabled: true,
     daysAhead: clampInt(row.daysAhead, 1, DELIVERY_SLOT_LIMITS.maxDaysAhead, 2),
     cutoffMinutes: clampInt(row.cutoffMinutes, 0, DELIVERY_SLOT_LIMITS.maxCutoffMinutes, 120),
+    dailyStock: row.dailyStock === true,
     slots,
   };
 }

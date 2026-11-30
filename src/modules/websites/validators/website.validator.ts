@@ -177,6 +177,7 @@ export const updateWebsiteSchema = Joi.object({
     enabled: Joi.boolean().required(),
     daysAhead: Joi.number().integer().min(1).max(7).required(),
     cutoffMinutes: Joi.number().integer().min(0).max(1440).required(),
+    dailyStock: Joi.boolean().optional(),
     slots: Joi.array()
       .items(
         Joi.object({

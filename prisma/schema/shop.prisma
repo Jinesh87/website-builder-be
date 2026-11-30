@@ -47,6 +47,8 @@ model Product {
   returnDays     Int?
   /// Food mark for grocery and restaurant shops: "veg" or "nonveg". Null = not food / not shown.
   diet           String?  @db.VarChar(10)
+  /// Daily units per delivery slot time, e.g. {"13:00": 20}; refills every day. Used when the shop turns on daily slot stock.
+  slotStock      Json?
   /// How the client configured options (size, colour, …) and which values share a price.
   optionSets  Json     @default("[]")
   /// Product photos, in display order. Each item is `{ mediaId, alt }`.

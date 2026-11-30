@@ -512,6 +512,8 @@ export const ARA_SHOPS_EXACT: WebsiteTemplateSeed = {
       enabled: true,
       daysAhead: 2,
       cutoffMinutes: 120,
+      // Food sells from daily stock per slot (Inventory → Daily slot stock); it refills every day.
+      dailyStock: true,
       slots: [
         { time: "08:00", enabled: true },
         { time: "13:00", enabled: true },
