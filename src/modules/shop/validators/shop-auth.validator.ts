@@ -63,8 +63,8 @@ export const shopAddressSchema = Joi.object({
   label: Joi.string().trim().max(40).allow("").optional(),
   fullName: Joi.string().trim().min(2).max(120).required(),
   phone: addressPhone,
-  line1: Joi.string().trim().min(3).max(200).required().messages({
-    "string.min": "Enter a street address",
+  line1: Joi.string().trim().min(1).max(200).required().messages({
+    "string.empty": "Enter your address",
   }),
   line2: Joi.string().trim().max(200).allow("").optional(),
   city: Joi.string().trim().min(2).max(80).required(),
