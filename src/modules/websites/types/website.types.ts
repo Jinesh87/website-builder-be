@@ -2,6 +2,7 @@ import type { BuilderType, PageType, WebsiteStatus } from "../../../common/const
 import type { GenerationStatus, HostingStatus } from "../../../generated/prisma/enums.js";
 import type { FooterData, HeaderData, Section, ThemeSettings } from "./site-content.types.js";
 import type { GenerationView } from "./website-generation.types.js";
+import type { DeliverySlotsConfig } from "../../shop/utils/shop-delivery-slots.js";
 
 /** Compact hosting state for client dashboard / list alerts. */
 export type WebsiteHostingAttention = {
@@ -43,6 +44,10 @@ export type WebsiteSummary = {
   shopReturnDays: number | null;
   /** Guideline bullets shown with the return policy. */
   shopReturnGuidelines: string[];
+  /** Online shoppers may pick Cash on Delivery. */
+  shopCodEnabled: boolean;
+  /** Delivery slot setup; null when never set. */
+  shopDeliverySlots: DeliverySlotsConfig | null;
   /** Default GST percent (0–100) for products without their own override. */
   shopGstPercent: number;
   /** Default: prices include GST unless a product overrides it. */
@@ -141,6 +146,9 @@ export type UpdateWebsiteInput = WebsiteInfoInput & {
   shopReturnGuidelines?: string[];
   shopGstPercent?: number;
   shopPriceIncludesGst?: boolean;
+  shopCodEnabled?: boolean;
+  /** Pass null to clear the slot setup. */
+  shopDeliverySlots?: DeliverySlotsConfig | null;
 };
 
 export type PageInput = {

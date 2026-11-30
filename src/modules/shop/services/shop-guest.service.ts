@@ -13,6 +13,7 @@ import type {
   ShopCancelOrderInput,
   ShopCartItemSummary,
   ShopCheckoutSession,
+  ShopCheckoutStartInput,
   ShopCustomerAddressInput,
   ShopCustomerAddressView,
   ShopOrderDetailView,
@@ -30,6 +31,8 @@ type GuestCheckoutInput = {
   phone?: string;
   address: ShopCustomerAddressInput;
   couponCode?: string;
+  paymentMethod?: ShopCheckoutStartInput["paymentMethod"];
+  deliverySlot?: ShopCheckoutStartInput["deliverySlot"];
 };
 
 type OpenGuestShop = {
@@ -520,12 +523,18 @@ export class ShopGuestService {
     const checkout = await shopCheckoutService.startCheckout(websiteId, customer.id, {
       addressId: orderAddress.id,
       couponCode: input.couponCode,
+      paymentMethod: input.paymentMethod,
+      deliverySlot: input.deliverySlot,
     });
     const trackToken = checkout.trackToken ?? newOrderAccessToken();
     await prisma.shopOrder.update({
       where: { id: checkout.orderId },
       data: { publicAccessToken: trackToken, guestSessionId },
     });
+    // A Cash on Delivery order is placed now (no payment step), so the browser's cart is done too.
+    if (checkout.paymentMethod === "cod") {
+      await prisma.shopCartItem.deleteMany({ where: { websiteId, guestSessionId } });
+    }
     const trackUrl = orderTrackUrl(siteUrl(shop.subdomain, shop.customDomain), trackToken);
     return { ...checkout, trackToken, trackUrl };
   }

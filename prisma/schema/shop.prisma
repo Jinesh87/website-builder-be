@@ -351,6 +351,11 @@ model ShopOrder {
   /// Set when inventory was taken for this order so retries never double-deduct.
   stockDeductedAt   DateTime?        @db.Timestamptz(6)
   paidAt            DateTime?        @db.Timestamptz(6)
+  /// Online order placed as Cash on Delivery: no Razorpay payment; paidAt is set when it is delivered.
+  cashOnDelivery    Boolean          @default(false)
+  /// Delivery slot the shopper picked at checkout: slot start and its label, e.g. "Mon 1 Dec, 1:00 PM".
+  deliverySlotStart DateTime?        @db.Timestamptz(6)
+  deliverySlotLabel String?          @db.VarChar(80)
   failureReason     String?          @db.VarChar(300)
   /// Why the shopper cancelled (required for customer-initiated cancels).
   cancelReason      String?          @db.VarChar(500)

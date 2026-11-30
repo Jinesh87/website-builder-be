@@ -160,6 +160,28 @@ export const updateWebsiteSchema = Joi.object({
     "number.max": "GST percent cannot exceed 100",
   }),
   shopPriceIncludesGst: Joi.boolean().optional(),
+  shopCodEnabled: Joi.boolean().optional(),
+  shopDeliverySlots: Joi.object({
+    enabled: Joi.boolean().required(),
+    daysAhead: Joi.number().integer().min(1).max(7).required(),
+    cutoffMinutes: Joi.number().integer().min(0).max(1440).required(),
+    slots: Joi.array()
+      .items(
+        Joi.object({
+          time: Joi.string().pattern(/^([01]\d|2[0-3]):[0-5]\d$/).required().messages({
+            "string.pattern.base": "Use a time like 13:00",
+          }),
+          label: Joi.string().trim().max(40).allow("").optional(),
+          enabled: Joi.boolean().optional(),
+        }),
+      )
+      .max(12)
+      .unique("time")
+      .required()
+      .messages({ "array.max": "Add at most 12 delivery slots", "array.unique": "Each delivery time can be added once" }),
+  })
+    .allow(null)
+    .optional(),
   ...websiteInfo,
 }).min(1);
 

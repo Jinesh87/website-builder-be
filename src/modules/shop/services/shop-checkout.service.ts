@@ -15,8 +15,11 @@ import { razorpayErrorMessage, recordPaymentLog, refundReasonLabel } from "../ut
 import { verifyCheckoutPayment } from "./shop-payment-verify.js";
 import { purgeShopPages } from "./shop-cache.js";
 import { nextOrderNumber, priceOrderLine } from "../utils/shop-order-pricing.js";
+import { parseDeliverySlots, resolveDeliverySlot } from "../utils/shop-delivery-slots.js";
+import { placeCashOnDeliveryOrder } from "./shop-cod.js";
 import type {
   ShopCancelOrderInput,
+  ShopCheckoutPaymentMethod,
   ShopCheckoutStartInput,
   ShopOrderDetailView,
   ShopOrderShippingAddress,
@@ -46,6 +49,9 @@ function siteUrl(subdomain: string, customDomain: string | null): string {
 export type ShopCheckoutSession = {
   orderId: string;
   orderNumber: string;
+  /** "cod": the order is already placed and there is no Razorpay step (keyId/razorpayOrderId are empty). */
+  paymentMethod: ShopCheckoutPaymentMethod;
+  deliverySlotLabel?: string;
   keyId: string;
   razorpayOrderId: string;
   amountPaise: number;
@@ -153,7 +159,7 @@ export function toOrderSummary(
   order: Pick<
     ShopOrder,
     "id" | "number" | "status" | "refundStatus" | "totalPaise" | "currency" | "createdAt" | "refundedAt" | "paidAt"
-  >,
+  > & { cashOnDelivery?: boolean; deliverySlotLabel?: string | null },
   cancelUntilStatus?: ShopOrderStatus | null,
   returns?: { canReturn: boolean; returnUntil: string | null },
 ): ShopOrderSummary {
@@ -170,6 +176,8 @@ export function toOrderSummary(
     canReturn: returns?.canReturn ?? false,
     returnUntil: returns?.returnUntil ?? null,
     canDownloadInvoice: order.paidAt != null,
+    ...(order.cashOnDelivery ? { cashOnDelivery: true } : {}),
+    ...(order.deliverySlotLabel ? { deliverySlotLabel: order.deliverySlotLabel } : {}),
   };
 }
 
@@ -377,6 +385,8 @@ export class ShopCheckoutService {
             name: true,
             subdomain: true,
             shopEnabled: true,
+            shopCodEnabled: true,
+            shopDeliverySlots: true,
             domains: { take: 1, orderBy: { createdAt: "asc" }, select: { hostname: true } },
             client: { select: { shopFeatureEnabled: true } },
           },
@@ -410,8 +420,16 @@ export class ShopCheckoutService {
       country: address.country,
     };
 
-    const keys = await shopRazorpayAuth(websiteId);
-    if (!keys) {
+    const paymentMethod: ShopCheckoutPaymentMethod = input?.paymentMethod === "cod" ? "cod" : "online";
+    if (paymentMethod === "cod" && !customer.website.shopCodEnabled) {
+      throw new AppError(400, "Cash on Delivery isn't available for this shop.", "COD_NOT_AVAILABLE");
+    }
+    const slotConfig = parseDeliverySlots(customer.website.shopDeliverySlots);
+    const slot = slotConfig ? resolveDeliverySlot(slotConfig, input?.deliverySlot) : null;
+
+    // Cash on Delivery needs no payment gateway; online payment needs the shop's Razorpay keys.
+    const keys = paymentMethod === "online" ? await shopRazorpayAuth(websiteId) : null;
+    if (paymentMethod === "online" && !keys) {
       throw new AppError(400, "This shop isn't set up to take payments yet.", "PAYMENTS_NOT_CONFIGURED");
     }
 
@@ -513,6 +531,9 @@ export class ShopCheckoutService {
             : {}),
           publicAccessToken: newOrderAccessToken(),
           shippingAddress: shippingAddress as Prisma.InputJsonValue,
+          cashOnDelivery: paymentMethod === "cod",
+          deliverySlotStart: slot ? new Date(slot.start) : null,
+          deliverySlotLabel: slot?.label ?? null,
           items: {
             create: cart.map((line) => {
               const pricing = linePricing(line);
@@ -533,7 +554,11 @@ export class ShopCheckoutService {
             }),
           },
           events: {
-            create: { status: ShopOrderStatus.PENDING, actorType: "SYSTEM", note: "Order placed — awaiting payment" },
+            create: {
+              status: ShopOrderStatus.PENDING,
+              actorType: "SYSTEM",
+              note: paymentMethod === "cod" ? "Order placed — Cash on Delivery" : "Order placed — awaiting payment",
+            },
           },
         },
         include: { items: { select: { variantId: true, quantity: true, productName: true } } },
@@ -573,6 +598,43 @@ export class ShopCheckoutService {
       );
     }
 
+    const withToken = await prisma.shopOrder.findUnique({
+      where: { id: order.id },
+      select: { publicAccessToken: true },
+    });
+    const trackToken = withToken?.publicAccessToken ?? undefined;
+    const trackUrl = trackToken
+      ? orderTrackUrl(siteUrl(customer.website.subdomain, customer.website.domains[0]?.hostname ?? null), trackToken)
+      : undefined;
+    const contact = toRazorpayContact(customer.phone);
+    const session = {
+      orderId: order.id,
+      orderNumber: String(order.number),
+      paymentMethod,
+      ...(slot ? { deliverySlotLabel: slot.label } : {}),
+      amountPaise: totalPaise,
+      currency: PAYMENT_CURRENCY,
+      businessName: customer.website.name,
+      prefill: {
+        name: customer.fullName,
+        email: customer.email,
+        ...(contact ? { contact } : {}),
+      },
+      ...(applied
+        ? {
+            listAmountPaise: applied.listAmountPaise,
+            discountPaise: applied.discountPaise,
+            couponCode: applied.code,
+          }
+        : {}),
+      ...(trackToken ? { trackToken, trackUrl } : {}),
+    };
+
+    if (paymentMethod === "cod" || !keys) {
+      await placeCashOnDeliveryOrder(order.id);
+      return { ...session, keyId: "", razorpayOrderId: "" };
+    }
+
     let razorpay;
     try {
       razorpay = await createRazorpayOrder(keys, {
@@ -602,39 +664,7 @@ export class ShopCheckoutService {
       data: { razorpayOrderId: razorpay.id },
     });
 
-    const contact = toRazorpayContact(customer.phone);
-
-    const withToken = await prisma.shopOrder.findUnique({
-      where: { id: order.id },
-      select: { publicAccessToken: true },
-    });
-    const trackToken = withToken?.publicAccessToken ?? undefined;
-    const trackUrl = trackToken
-      ? orderTrackUrl(siteUrl(customer.website.subdomain, customer.website.domains[0]?.hostname ?? null), trackToken)
-      : undefined;
-
-    return {
-      orderId: order.id,
-      orderNumber: String(order.number),
-      keyId: checkoutKeyOf(keys),
-      razorpayOrderId: razorpay.id,
-      amountPaise: totalPaise,
-      currency: PAYMENT_CURRENCY,
-      businessName: customer.website.name,
-      prefill: {
-        name: customer.fullName,
-        email: customer.email,
-        ...(contact ? { contact } : {}),
-      },
-      ...(applied
-        ? {
-            listAmountPaise: applied.listAmountPaise,
-            discountPaise: applied.discountPaise,
-            couponCode: applied.code,
-          }
-        : {}),
-      ...(trackToken ? { trackToken, trackUrl } : {}),
-    };
+    return { ...session, keyId: checkoutKeyOf(keys), razorpayOrderId: razorpay.id };
   }
 
   /** Browser callback after Razorpay Checkout succeeds. Webhook is the backup. */

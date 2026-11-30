@@ -200,6 +200,13 @@ shopAuthRouter.delete(
   ensureShopGuestSession,
   shopAuthController.removeGuestWishlist,
 );
+// Public: Cash on Delivery and delivery slots on offer right now (checkout form, "next delivery" banners).
+shopAuthRouter.get(
+  "/checkout/options",
+  websiteParams,
+  rateLimit({ name: "shop-checkout-options", max: 120, windowSeconds: MINUTE }),
+  shopAuthController.checkoutOptions,
+);
 shopAuthRouter.post(
   "/guest/checkout",
   websiteParams,

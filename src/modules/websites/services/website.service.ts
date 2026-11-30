@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { parseDeliverySlots, type DeliverySlotsConfig } from "../../shop/utils/shop-delivery-slots.js";
 import { UserRole } from "../../../common/constants/roles.js";
 import { BuilderType, DomainStatus, PageType, PublishStatus, WebsiteStatus } from "../../../common/constants/website.js";
 import { AppError } from "../../../common/errors/AppError.js";
@@ -77,6 +78,14 @@ const RESERVED_SUBDOMAINS = new Set([
   "www", "app", "api", "admin", "mail", "smtp", "ftp", "cdn", "static", "assets", "dashboard",
   "support", "help", "status", "sites", "preview", "staging", "dev", "test", "ns1", "ns2",
 ]);
+
+/** The stored slot setup as the admin edits it (kept even while switched off). */
+function readDeliverySlotSetup(value: Prisma.JsonValue | null | undefined): DeliverySlotsConfig | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const on = parseDeliverySlots({ ...(value as Record<string, unknown>), enabled: true });
+  if (!on) return { enabled: false, daysAhead: 2, cutoffMinutes: 120, slots: [] };
+  return { ...on, enabled: (value as Record<string, unknown>).enabled === true };
+}
 
 function readReturnGuidelines(value: Prisma.JsonValue | null | undefined): string[] {
   if (!Array.isArray(value)) return [];
@@ -195,6 +204,8 @@ function toSummary(website: WebsiteWithSummary, billingEnabled: boolean, reminde
     shopReturnGuidelines: readReturnGuidelines(website.shopReturnGuidelines),
     shopGstPercent: website.shopGstPercent ?? 0,
     shopPriceIncludesGst: website.shopPriceIncludesGst !== false,
+    shopCodEnabled: website.shopCodEnabled ?? false,
+    shopDeliverySlots: readDeliverySlotSetup(website.shopDeliverySlots),
     hostingAttention: hosting
       ? {
           billingEnabled,
@@ -876,6 +887,20 @@ export class WebsiteService {
     }
     if (input.shopPriceIncludesGst !== undefined) {
       data.shopPriceIncludesGst = input.shopPriceIncludesGst;
+    }
+    if (input.shopCodEnabled !== undefined) {
+      data.shopCodEnabled = input.shopCodEnabled;
+    }
+    if (input.shopDeliverySlots !== undefined) {
+      data.shopDeliverySlots =
+        input.shopDeliverySlots === null
+          ? Prisma.DbNull
+          : ({
+              ...input.shopDeliverySlots,
+              slots: input.shopDeliverySlots.slots
+                .map((slot) => ({ time: slot.time, ...(slot.label?.trim() ? { label: slot.label.trim() } : {}), enabled: slot.enabled !== false }))
+                .sort((a, b) => a.time.localeCompare(b.time)),
+            } as Prisma.InputJsonValue);
     }
     const infoKeys = [
       "businessName",

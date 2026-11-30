@@ -39,6 +39,10 @@ export type ShopOrderSummary = {
   returnUntil: string | null;
   /** True when payment was captured and an invoice can be downloaded. */
   canDownloadInvoice: boolean;
+  /** Placed as Cash on Delivery (pay the courier). */
+  cashOnDelivery?: boolean;
+  /** Delivery slot picked at checkout, e.g. "Today, 1:00 PM". */
+  deliverySlotLabel?: string | null;
   /** Public order-tracking token (returned after checkout when available). */
   trackToken?: string | null;
   trackUrl?: string | null;
@@ -86,9 +90,17 @@ export type ShopOrderDetailView = ShopOrderSummary & {
   updatedAt: string;
 };
 
+export type ShopCheckoutPaymentMethod = "online" | "cod";
+
+/** Delivery slot the shopper picked: the IST day (YYYY-MM-DD) and the slot's HH:MM. */
+export type ShopDeliverySlotPick = { date: string; time: string };
+
 export type ShopCheckoutStartInput = {
   addressId?: string;
   couponCode?: string;
+  /** "cod" places the order as Cash on Delivery when the shop allows it. Default "online". */
+  paymentMethod?: ShopCheckoutPaymentMethod;
+  deliverySlot?: ShopDeliverySlotPick;
 };
 
 export type ShopCancelOrderInput = {
@@ -102,6 +114,9 @@ export type ShopReturnOrderInput = {
 export type ShopCheckoutSession = {
   orderId: string;
   orderNumber: string;
+  /** "cod": the order is already placed and there is no Razorpay step (keyId/razorpayOrderId are empty). */
+  paymentMethod: ShopCheckoutPaymentMethod;
+  deliverySlotLabel?: string;
   keyId: string;
   razorpayOrderId: string;
   amountPaise: number;

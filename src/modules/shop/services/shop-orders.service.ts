@@ -173,6 +173,10 @@ export class ShopOrdersService {
             status: nextStatus,
             ...(shouldDeduct ? { stockDeductedAt: new Date() } : {}),
             ...(nextStatus === ShopOrderStatus.PAID && !existing.paidAt ? { paidAt: new Date() } : {}),
+            // Cash on Delivery: the cash is collected when the order is delivered.
+            ...(existing.cashOnDelivery && nextStatus === ShopOrderStatus.DELIVERED && !existing.paidAt
+              ? { paidAt: new Date() }
+              : {}),
             ...(nextStatus === ShopOrderStatus.FAILED || nextStatus === ShopOrderStatus.CANCELLED
               ? {}
               : { failureReason: null }),
