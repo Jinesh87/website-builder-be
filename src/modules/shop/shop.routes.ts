@@ -14,6 +14,8 @@ import { shopPosController } from "./controllers/shop-pos.controller.js";
 import { shopSalesController } from "./controllers/shop-sales.controller.js";
 import { shopStockSheetController } from "./controllers/shop-stock-sheet.controller.js";
 import { shopRazorpayConnectController } from "./controllers/shop-razorpay-connect.controller.js";
+import { shopDeliveryController } from "./controllers/shop-delivery.controller.js";
+import { shopDeliverySettingsSchema } from "./validators/shop-delivery.validator.js";
 import {
   shopCategoryParamsSchema,
   shopCategorySchema,
@@ -296,6 +298,9 @@ shopRouter.patch(
   validate(shopUpdateCouponSchema),
   shopController.updateCoupon,
 );
+
+shopRouter.get("/delivery", websiteParams, shopDeliveryController.get);
+shopRouter.put("/delivery", websiteParams, validate(shopDeliverySettingsSchema), shopDeliveryController.update);
 
 shopRouter.get("/payments", websiteParams, shopController.getPaymentConfig);
 shopRouter.put(

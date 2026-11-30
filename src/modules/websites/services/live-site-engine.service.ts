@@ -6,6 +6,7 @@ import { siteCacheService, type CachedPagePayload } from "./site-cache.service.j
 import { DomainStatus, WebsiteStatus } from "../../../common/constants/website.js";
 import { resolveCustomDomainAccess } from "../../hosting/services/custom-domain-access.js";
 import { shopPublicCatalogService } from "../../shop/services/shop-public-catalog.service.js";
+import { shopDeliveryService, type ShopDeliveryPublicRule } from "../../shop/services/shop-delivery.service.js";
 import type { PublicShopList, PublicShopListQuery, PublicShopProduct } from "../../shop/types/shop.types.js";
 import { cancelUntilLabel } from "../../shop/utils/shop-order-cancel.js";
 import type { PublishSnapshot } from "../types/website.types.js";
@@ -33,6 +34,8 @@ type ShopRender = {
   returnGuidelines?: string[];
   /** Coupons that apply on the active product detail page (cart-wide + this product). */
   coupons?: PublicShopCouponRender[];
+  /** The shop's delivery charge, for the product page delivery note. Only on pages with a product detail section. */
+  delivery?: ShopDeliveryPublicRule;
   products: PublicShopProduct[];
   /** Products hand-picked by featured strips on this page; the paged list may not include them. */
   picked?: PublicShopProduct[];
@@ -677,6 +680,10 @@ Sitemap: ${domain}/sitemap.xml
             return shopCouponService.listPublicForProduct(website.id, activeProduct.id);
           })()
         : [];
+    const delivery =
+      shopOpen && targetPage.sections.some((section) => section.type === "product_detail")
+        ? await shopDeliveryService.publicRule(website.id)
+        : undefined;
     const shop: ShopRender | undefined = shopOpen
       ? {
           websiteId: website.id,
@@ -685,6 +692,7 @@ Sitemap: ${domain}/sitemap.xml
           allowGuestCheckout: Boolean(website.shopAllowGuestCheckout),
           cancelUntilStatus,
           returnGuidelines,
+          ...(delivery ? { delivery } : {}),
           products: resolved.productSlug ? [activeProduct!] : paged ? paged.products : detailFallback ? [detailFallback] : [],
           ...(resolved.productSlug ? { productSlug: resolved.productSlug, coupons: productCoupons } : {}),
           ...(paged ? { list: paged.list } : {}),

@@ -79,6 +79,7 @@ model Website {
   shopCategories     ShopCategory[]
   products           Product[]
   shopPayment        ShopPaymentConfig?
+  shopDelivery       ShopDeliverySettings?
   inventoryMovements InventoryMovement[]
   shopCustomers           ShopCustomer[]
   shopCustomerAddresses   ShopCustomerAddress[]

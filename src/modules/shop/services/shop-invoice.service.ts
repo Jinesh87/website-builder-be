@@ -8,6 +8,7 @@ import { openShopForAdmin } from "./shop-admin-access.js";
 import {
   isShopInvoiceLayout,
   renderShopInvoiceHtml,
+  type ShopInvoiceItem,
 } from "../utils/shop-invoice-layouts.js";
 
 function mediaUrl(id: string | null | undefined): string | null {
@@ -137,22 +138,43 @@ export class ShopInvoiceService {
       customerName: buyer.fullName || "Customer",
       customerEmail: buyer.email ?? "",
       shippingLines: order.channel === "POS" ? posLines(order, buyer.phone) : addressLines(order.shippingAddress),
-      items: order.items.map((item) => ({
-        productName: item.productName,
-        variantName: item.variantName,
-        quantity: item.quantity,
-        unitPricePaise: item.unitPricePaise,
-        lineTotalPaise: item.lineTotalPaise,
-        gstPercent: item.gstPercent ?? 0,
-        taxablePaise: item.taxablePaise ?? item.lineTotalPaise,
-        gstPaise: item.gstPaise ?? 0,
-      })),
+      items: [
+        ...order.items.map((item) => ({
+          productName: item.productName,
+          variantName: item.variantName,
+          quantity: item.quantity,
+          unitPricePaise: item.unitPricePaise,
+          lineTotalPaise: item.lineTotalPaise,
+          gstPercent: item.gstPercent ?? 0,
+          taxablePaise: item.taxablePaise ?? item.lineTotalPaise,
+          gstPaise: item.gstPaise ?? 0,
+        })),
+        ...deliveryInvoiceLine(order),
+      ],
       totalPaise: order.totalPaise,
       currency: order.currency,
     });
 
     return { html, filename: `invoice-${order.number}.pdf` };
   }
+}
+
+/** The delivery charge as its own invoice line, so it shows in the table and in the GST totals. */
+function deliveryInvoiceLine(order: { deliveryPaise: number; deliveryGstPaise: number; deliveryLabel: string | null }): ShopInvoiceItem[] {
+  if (order.deliveryPaise <= 0) return [];
+  const taxablePaise = order.deliveryPaise - order.deliveryGstPaise;
+  return [
+    {
+      productName: order.deliveryLabel?.trim() || "Delivery",
+      variantName: "",
+      quantity: 1,
+      unitPricePaise: order.deliveryPaise,
+      lineTotalPaise: order.deliveryPaise,
+      gstPercent: taxablePaise > 0 ? Math.round((order.deliveryGstPaise / taxablePaise) * 100) : 0,
+      taxablePaise,
+      gstPaise: order.deliveryGstPaise,
+    },
+  ];
 }
 
 /** POS invoices have no delivery address: show the walk-in phone and how the sale was paid instead. */

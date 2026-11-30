@@ -46,7 +46,8 @@ export async function placeCashOnDeliveryOrder(orderId: string): Promise<void> {
           shopOrderId: pending.id,
           listAmountPaise: pending.listAmountPaise,
           discountPaise: pending.discountPaise,
-          finalAmountPaise: pending.totalPaise,
+          // The coupon's own record covers goods only, not delivery.
+          finalAmountPaise: pending.totalPaise - pending.deliveryPaise,
         });
       }
 

@@ -19,6 +19,8 @@ import { nextOrderNumber, priceOrderLine } from "../utils/shop-order-pricing.js"
 import { parseDeliverySlots, resolveDeliverySlot } from "../utils/shop-delivery-slots.js";
 import { checkCartSlotStock, claimSlotStock, slotStockedProducts } from "./shop-slot-stock.service.js";
 import { placeCashOnDeliveryOrder } from "./shop-cod.js";
+import { quoteDelivery } from "../utils/shop-delivery-pricing.js";
+import { shopDeliveryService } from "./shop-delivery.service.js";
 import type {
   ShopCancelOrderInput,
   ShopCheckoutPaymentMethod,
@@ -60,6 +62,9 @@ export type ShopCheckoutSession = {
   currency: string;
   businessName: string;
   prefill: { name: string; email?: string; contact?: string };
+  /** Delivery charge inside amountPaise (0 = free). */
+  deliveryPaise: number;
+  deliveryLabel: string | null;
   trackToken?: string;
   trackUrl?: string;
 };
@@ -530,10 +535,14 @@ export class ShopCheckoutService {
         lineTotalPaise: linePricing(line).lineTotal,
       })),
     });
-    const totalPaise = applied?.finalAmountPaise ?? listAmountPaise;
-    if (totalPaise < 100) {
+    const goodsPaise = applied?.finalAmountPaise ?? listAmountPaise;
+    if (goodsPaise < 100) {
       throw new AppError(400, "Order total after discount must be at least ₹1.", "AMOUNT_TOO_LOW");
     }
+    // Delivery is charged on the goods after the coupon; the coupon never reduces delivery.
+    const delivery = quoteDelivery(await shopDeliveryService.ruleFor(websiteId), goodsPaise, listAmountPaise);
+    const deliveryLabel = delivery.feePaise > 0 || delivery.freeApplied ? delivery.label : null;
+    const totalPaise = goodsPaise + delivery.feePaise;
 
     const previousPending = await prisma.shopOrder.findMany({
       where: { websiteId, customerId: customer.id, status: ShopOrderStatus.PENDING },
@@ -573,6 +582,9 @@ export class ShopCheckoutService {
           cashOnDelivery: paymentMethod === "cod",
           deliverySlotStart: slot ? new Date(slot.start) : null,
           deliverySlotLabel: slot?.orderLabel ?? null,
+          deliveryPaise: delivery.feePaise,
+          deliveryGstPaise: delivery.gstPaise,
+          deliveryLabel,
           items: {
             create: cart.map((line) => {
               const pricing = linePricing(line);
@@ -660,6 +672,8 @@ export class ShopCheckoutService {
         email: customer.email,
         ...(contact ? { contact } : {}),
       },
+      deliveryPaise: delivery.feePaise,
+      deliveryLabel,
       ...(applied
         ? {
             listAmountPaise: applied.listAmountPaise,
@@ -885,7 +899,8 @@ export class ShopCheckoutService {
             shopOrderId: order.id,
             listAmountPaise: order.listAmountPaise,
             discountPaise: order.discountPaise,
-            finalAmountPaise: order.totalPaise,
+            // The coupon's own record covers goods only, not delivery.
+            finalAmountPaise: order.totalPaise - order.deliveryPaise,
           });
         }
 
@@ -1075,6 +1090,10 @@ export class ShopCheckoutService {
       cancelReason: order.cancelReason,
       returnReason: order.returnReason,
       shippingAddress: parseShippingAddress(order.shippingAddress),
+      discountPaise: order.discountPaise ?? 0,
+      couponCode: order.couponCode,
+      deliveryPaise: order.deliveryPaise,
+      deliveryLabel: order.deliveryLabel,
       paidAt: order.paidAt?.toISOString() ?? null,
       canDownloadInvoice: order.paidAt != null,
       updatedAt: order.updatedAt.toISOString(),

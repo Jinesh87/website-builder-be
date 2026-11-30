@@ -1748,7 +1748,7 @@ const SECTION_DATA: Record<SectionType, Joi.ObjectSchema> = {
     emptyMessage: optionalText(200),
   }),
   product_detail: Joi.object({
-    design: Joi.string().valid("split", "gallery-focus", "editorial", "compact").optional(),
+    design: Joi.string().valid("split", "gallery-focus", "editorial", "compact", "accordion", "showroom", "boutique").optional(),
     backLabel: optionalText(80),
     backHref: Joi.string().trim().max(200).allow("").optional(),
     showDescription: Joi.boolean().optional(),
@@ -1756,6 +1756,8 @@ const SECTION_DATA: Record<SectionType, Joi.ObjectSchema> = {
     showCancellationPolicy: Joi.boolean().optional(),
     showReturnPolicy: Joi.boolean().optional(),
     showCoupons: Joi.boolean().optional(),
+    showDeliveryNote: Joi.boolean().optional(),
+    deliveryNote: optionalText(160),
   }),
   account: Joi.object({
     variant: flexibleVariant(ACCOUNT_VARIANTS, "sidebar-tabs"),

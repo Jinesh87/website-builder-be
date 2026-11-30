@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { markSlotStockLines, onSlotStock } from "./shop-slot-stock.service.js";
+import { shopDeliveryService } from "./shop-delivery.service.js";
 import { AppError } from "../../../common/errors/AppError.js";
 import { DomainStatus } from "../../../common/constants/website.js";
 import { UserStatus } from "../../../common/constants/roles.js";
@@ -366,14 +367,15 @@ export class ShopAuthService {
 
   async account(websiteId: string, customerId: string): Promise<ShopCustomerAccountView> {
     const customer = await this.me(websiteId, customerId);
-    const [orders, cartItems, wishlistItems, addresses, cancelUntilStatus] = await Promise.all([
+    const [orders, cartItems, wishlistItems, addresses, cancelUntilStatus, delivery] = await Promise.all([
       shopCheckoutService.listCustomerOrders(websiteId, customerId),
       this.listCart(websiteId, customerId),
       this.listWishlist(websiteId, customerId),
       this.listAddresses(websiteId, customerId),
       shopCheckoutService.getCancelUntilStatus(websiteId),
+      shopDeliveryService.publicRule(websiteId),
     ]);
-    return { customer, orders, cartItems, wishlistItems, addresses, cancelUntilStatus };
+    return { customer, orders, cartItems, wishlistItems, addresses, cancelUntilStatus, delivery };
   }
 
   async listAddresses(websiteId: string, customerId: string): Promise<ShopCustomerAddressView[]> {
