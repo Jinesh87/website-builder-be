@@ -50,6 +50,9 @@ export type ShopOrderView = {
   couponCode: string | null;
   listAmountPaise: number | null;
   discountPaise: number | null;
+  /** Delivery charge inside totalPaise (0 = free or none). */
+  deliveryPaise: number;
+  deliveryLabel: string | null;
   /** Shop account, or the POS walk-in (id null, `walkIn` true). */
   customer: OrderBuyer;
   /** "online" shop checkout or "pos" till sale. */
@@ -148,6 +151,8 @@ export function toView(order: {
   couponCode?: string | null;
   listAmountPaise?: number | null;
   discountPaise?: number | null;
+  deliveryPaise?: number;
+  deliveryLabel?: string | null;
   razorpayOrderId: string | null;
   razorpayPaymentId: string | null;
   razorpayRefundId: string | null;
@@ -193,6 +198,8 @@ export function toView(order: {
     couponCode: order.couponCode ?? null,
     listAmountPaise: order.listAmountPaise ?? null,
     discountPaise: order.discountPaise ?? null,
+    deliveryPaise: order.deliveryPaise ?? 0,
+    deliveryLabel: order.deliveryLabel ?? null,
     customer: orderBuyer(order),
     channel: order.channel === "POS" ? "pos" : "online",
     pos: order.channel === "POS" ? posView(order) : null,

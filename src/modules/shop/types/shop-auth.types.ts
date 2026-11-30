@@ -1,3 +1,5 @@
+import type { ShopDeliveryPublicRule } from "../services/shop-delivery.service.js";
+
 export type ShopCustomerView = {
   id: string;
   websiteId: string;
@@ -80,6 +82,11 @@ export type ShopOrderDetailView = ShopOrderSummary & {
   cancelReason: string | null;
   returnReason: string | null;
   shippingAddress: ShopOrderShippingAddress | null;
+  /** Coupon saving and delivery charge inside totalPaise (0 when none). */
+  discountPaise: number;
+  couponCode: string | null;
+  deliveryPaise: number;
+  deliveryLabel: string | null;
   paidAt: string | null;
   /** True when payment was captured and an invoice can be downloaded. */
   canDownloadInvoice: boolean;
@@ -108,6 +115,8 @@ export type ShopCheckoutSession = {
   currency: string;
   businessName: string;
   prefill: { name: string; email?: string; contact?: string };
+  deliveryPaise: number;
+  deliveryLabel: string | null;
   listAmountPaise?: number;
   discountPaise?: number;
   couponCode?: string;
@@ -194,6 +203,8 @@ export type ShopCustomerAccountView = {
   addresses: ShopCustomerAddressView[];
   /** Inclusive status ceiling for cancels on this shop. Null = cancels disabled. */
   cancelUntilStatus: ShopCancelUntilStatusLabel | null;
+  /** How delivery is charged, so the cart can show it before checkout. */
+  delivery: ShopDeliveryPublicRule;
 };
 
 export type ShopAuthResult = {

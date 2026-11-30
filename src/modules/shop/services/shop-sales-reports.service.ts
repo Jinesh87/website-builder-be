@@ -19,6 +19,7 @@ function emptyTotals(): SalesChannelTotals {
     ordersCount: 0,
     revenuePaise: 0,
     discountPaise: 0,
+    deliveryPaise: 0,
     averagePaise: 0,
     itemsSold: 0,
     netSalesPaise: 0,
@@ -37,6 +38,7 @@ function withAverage(totals: SalesChannelTotals): SalesChannelTotals {
 
 type CostedOrder = {
   totalPaise: number;
+  deliveryPaise: number;
   items: {
     quantity: number;
     lineTotalPaise: number;
@@ -52,7 +54,8 @@ type CostedOrder = {
  */
 function addProfit(totals: SalesChannelTotals, order: CostedOrder): void {
   const listTotal = order.items.reduce((sum, item) => sum + item.lineTotalPaise, 0);
-  const share = listTotal > 0 ? order.totalPaise / listTotal : 0;
+  // Delivery is not a product sale, so only the goods part of the total is shared across the lines.
+  const share = listTotal > 0 ? (order.totalPaise - order.deliveryPaise) / listTotal : 0;
   for (const item of order.items) {
     const net = Math.round(item.taxablePaise * share);
     totals.netSalesPaise += net;
@@ -79,6 +82,7 @@ export class ShopSalesReportsService {
         status: true,
         totalPaise: true,
         discountPaise: true,
+        deliveryPaise: true,
         paidAt: true,
         posPaymentMethod: true,
         refundStatus: true,
@@ -125,6 +129,7 @@ export class ShopSalesReportsService {
       totals.ordersCount += 1;
       totals.revenuePaise += order.totalPaise;
       totals.discountPaise += order.discountPaise ?? 0;
+      totals.deliveryPaise += order.deliveryPaise;
       totals.itemsSold += order.items.reduce((sum, item) => sum + item.quantity, 0);
       addProfit(totals, order);
 

@@ -88,7 +88,7 @@ export function salesReportHtml(report: SalesReport, orderLimit: number): string
       (o) => `<tr>
         <td>#${o.number}</td><td class="num">${esc(o.date)}</td><td>${esc(o.channel)}</td><td>${esc(o.status)}</td>
         <td>${esc(o.payment)}</td><td>${esc(o.customer)}${o.phone ? `<br/><span class="muted">${esc(o.phone)}</span>` : ""}</td>
-        <td class="num">${o.items}</td><td class="num">${o.discountPaise ? inr(o.discountPaise) : "—"}</td>
+        <td class="num">${o.items}</td><td class="num">${o.discountPaise ? inr(o.discountPaise) : "—"}</td><td class="num">${o.deliveryPaise ? inr(o.deliveryPaise) : "—"}</td>
         <td class="num strong">${inr(o.totalPaise)}</td><td>${esc(o.refund)}</td>
       </tr>`,
     )
@@ -125,7 +125,7 @@ export function salesReportHtml(report: SalesReport, orderLimit: number): string
     <h2>Orders (${report.orders.length}${report.truncated ? "+" : ""})</h2>
     ${
       report.orders.length
-        ? `<table class="orders"><thead><tr><th>Order</th><th class="num">Date (IST)</th><th>Channel</th><th>Status</th><th>Payment</th><th>Customer</th><th class="num">Items</th><th class="num">Discount</th><th class="num">Total</th><th>Refund</th></tr></thead><tbody>${orderRows}</tbody></table>`
+        ? `<table class="orders"><thead><tr><th>Order</th><th class="num">Date (IST)</th><th>Channel</th><th>Status</th><th>Payment</th><th>Customer</th><th class="num">Items</th><th class="num">Discount</th><th class="num">Delivery</th><th class="num">Total</th><th>Refund</th></tr></thead><tbody>${orderRows}</tbody></table>`
         : `<div class="empty">No paid orders in this period.</div>`
     }
     ${report.truncated ? `<div class="foot">Only the first ${orderLimit} orders are listed; pick a shorter period for the rest.</div>` : ""}

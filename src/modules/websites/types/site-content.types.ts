@@ -1397,7 +1397,7 @@ export type ProductsData = {
 };
 
 export type ProductDetailData = {
-  design?: "split" | "gallery-focus" | "editorial" | "compact";
+  design?: "split" | "gallery-focus" | "editorial" | "compact" | "accordion" | "showroom" | "boutique";
   backLabel?: string;
   backHref?: string;
   showDescription?: boolean;
@@ -1408,6 +1408,10 @@ export type ProductDetailData = {
   showReturnPolicy?: boolean;
   /** Shows active cart-wide and product coupons on the detail page. */
   showCoupons?: boolean;
+  /** Shows the delivery charge from Shop → Delivery near the price. Unset shows it. */
+  showDeliveryNote?: boolean;
+  /** Extra delivery line the shop adds, such as "Ships in 2–3 days". */
+  deliveryNote?: string;
 };
 
 export type BlogData = {

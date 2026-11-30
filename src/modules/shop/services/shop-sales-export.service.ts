@@ -48,6 +48,7 @@ const FIGURES: { label: string; money: boolean; value: (totals: SalesChannelTota
   { label: "Cost of goods", money: true, value: (t) => t.costPaise },
   { label: "Profit", money: true, value: (t) => t.profitPaise },
   { label: "Discounts", money: true, value: (t) => t.discountPaise },
+  { label: "Delivery charges", money: true, value: (t) => t.deliveryPaise },
   { label: "Items without base price", money: false, value: (t) => t.uncostedItems },
   { label: "Cancelled", money: false, value: (t) => t.cancelledCount },
   { label: "Returned", money: false, value: (t) => t.returnedCount },
@@ -90,6 +91,7 @@ export class ShopSalesExportService {
           posCustomer: true,
           couponCode: true,
           discountPaise: true,
+          deliveryPaise: true,
           totalPaise: true,
           refundStatus: true,
           customer: { select: { fullName: true, email: true, phone: true } },
@@ -127,6 +129,7 @@ export class ShopSalesExportService {
           items: order.items.reduce((sum, item) => sum + item.quantity, 0),
           coupon: order.couponCode,
           discountPaise: order.discountPaise ?? 0,
+          deliveryPaise: order.deliveryPaise,
           totalPaise: order.totalPaise,
           refund:
             order.refundStatus === ShopRefundStatus.NONE
@@ -159,7 +162,7 @@ export class ShopSalesExportService {
       csvRow(["", report.fulfilment.toFulfil, report.fulfilment.shipped, report.fulfilment.delivered]),
       "",
       csvRow(["Orders"]),
-      csvRow(["Order #", "Date (IST)", "Channel", "Status", "Payment", "Customer", "Email", "Phone", "Items", "Coupon", "Discount (INR)", "Total (INR)", "Refund"]),
+      csvRow(["Order #", "Date (IST)", "Channel", "Status", "Payment", "Customer", "Email", "Phone", "Items", "Coupon", "Discount (INR)", "Delivery (INR)", "Total (INR)", "Refund"]),
       ...report.orders.map((o) =>
         csvRow([
           o.number,
@@ -173,6 +176,7 @@ export class ShopSalesExportService {
           o.items,
           o.coupon,
           csvRupees(o.discountPaise),
+          csvRupees(o.deliveryPaise),
           csvRupees(o.totalPaise),
           o.refund,
         ]),

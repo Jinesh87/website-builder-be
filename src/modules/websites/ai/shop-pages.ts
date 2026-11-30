@@ -108,6 +108,7 @@ function detailSections(): SectionEnvelope[] {
       showCancellationPolicy: true,
       showReturnPolicy: true,
       showCoupons: true,
+      showDeliveryNote: true,
     }),
   ];
 }

@@ -394,9 +394,12 @@ export class ShopOrderEmailsService {
       order.website.client.businessName?.trim() ||
       order.website.name.trim() ||
       "Shop";
-    const itemsText = order.items
-      .map((item) => `${item.productName} (${item.variantName}) × ${item.quantity} — ${formatInr(item.lineTotalPaise)}`)
-      .join("\n");
+    const itemLines = order.items.map(
+      (item) => `${item.productName} (${item.variantName}) × ${item.quantity} — ${formatInr(item.lineTotalPaise)}`,
+    );
+    if (order.discountPaise) itemLines.push(`Coupon${order.couponCode ? ` ${order.couponCode}` : ""} — −${formatInr(order.discountPaise)}`);
+    if (order.deliveryPaise > 0) itemLines.push(`${order.deliveryLabel?.trim() || "Delivery"} — ${formatInr(order.deliveryPaise)}`);
+    const itemsText = itemLines.join("\n");
     const itemsHtml = escapeHtml(itemsText).replace(/\n/g, "<br/>");
 
     // POS walk-ins have no order pages to track; their invoice is attached instead.
