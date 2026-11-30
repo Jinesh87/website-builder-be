@@ -474,7 +474,22 @@ export const ARA_SHOPS_EXACT: WebsiteTemplateSeed = {
   themeName: ARA_SHOPS_EXACT_THEME.name,
   header,
   footer: design.footer,
-  pages: [home, shop, product, ...ARA_SHARED_PAGES],
+  // The account page (cart and checkout) uses the full-width "fresh" cart with a Bill details card.
+  pages: [
+    home,
+    shop,
+    product,
+    ...ARA_SHARED_PAGES.map((page) =>
+      page.slug === "/account"
+        ? {
+            ...page,
+            sections: page.sections.map((item) =>
+              item.type === "account" ? ({ ...item, data: { ...(item.data as object), cartStyle: "fresh" } } as TemplateSection) : item,
+            ),
+          }
+        : page,
+    ),
+  ],
   // ARA delivers three times a day and takes cash on delivery.
   shopDefaults: {
     codEnabled: true,

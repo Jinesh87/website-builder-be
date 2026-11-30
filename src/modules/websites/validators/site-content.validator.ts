@@ -1789,6 +1789,7 @@ const SECTION_DATA: Record<SectionType, Joi.ObjectSchema> = {
     guestText: optionalText(320),
     guestButtonLabel: optionalText(60),
     successPopupVariant: Joi.string().valid(...ACCOUNT_SUCCESS_POPUP_VARIANTS).optional().description("Layout of the popup shown after payment"),
+    cartStyle: Joi.string().valid("standard", "fresh").optional().description('"fresh": full-width cart beside a sticky Bill details checkout card'),
     successHeading: optionalText(120),
     successText: optionalText(320),
     successButtonLabel: optionalText(60),

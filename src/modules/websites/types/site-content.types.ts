@@ -252,6 +252,8 @@ export type AccountData = {
   wishlistLabel?: string;
   addressesLabel?: string;
   successPopupVariant?: (typeof ACCOUNT_SUCCESS_POPUP_VARIANTS)[number];
+  /** "fresh": full-width cart with a sticky "Bill details" checkout card. */
+  cartStyle?: "standard" | "fresh";
   successHeading?: string;
   successText?: string;
   successButtonLabel?: string;
