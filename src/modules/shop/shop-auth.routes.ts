@@ -2,6 +2,7 @@ import { Router } from "express";
 import { rateLimit } from "../../common/middleware/rate-limit.js";
 import { validate } from "../../common/middleware/validate.js";
 import { shopAuthController } from "./controllers/shop-auth.controller.js";
+import { shopSlotStockController } from "./controllers/shop-slot-stock.controller.js";
 import { authenticateShopCustomer } from "./middleware/authenticate-shop-customer.js";
 import { ensureShopGuestSession } from "./middleware/ensure-shop-guest-session.js";
 import {
@@ -199,6 +200,27 @@ shopAuthRouter.delete(
   validate(shopProductParamsSchema, "params"),
   ensureShopGuestSession,
   shopAuthController.removeGuestWishlist,
+);
+// Public: the shop categories in site order (category tiles and menus).
+shopAuthRouter.get(
+  "/categories",
+  websiteParams,
+  rateLimit({ name: "shop-public-categories", max: 120, windowSeconds: MINUTE }),
+  shopAuthController.publicCategories,
+);
+// Public: daily stock left per delivery slot (product cards, checkout slot picker).
+shopAuthRouter.get(
+  "/slot-stock",
+  websiteParams,
+  rateLimit({ name: "shop-slot-stock", max: 240, windowSeconds: MINUTE }),
+  shopSlotStockController.publicAvailability,
+);
+// Public: Cash on Delivery and delivery slots on offer right now (checkout form, "next delivery" banners).
+shopAuthRouter.get(
+  "/checkout/options",
+  websiteParams,
+  rateLimit({ name: "shop-checkout-options", max: 120, windowSeconds: MINUTE }),
+  shopAuthController.checkoutOptions,
 );
 shopAuthRouter.post(
   "/guest/checkout",

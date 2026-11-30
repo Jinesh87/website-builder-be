@@ -1,4 +1,5 @@
 import { AppError } from "../../../common/errors/AppError.js";
+import { mediaUrl } from "../../media/services/media.service.js";
 import { UserStatus } from "../../../common/constants/roles.js";
 import { prisma } from "../../../config/prisma.js";
 import { logger } from "../../../config/logger.js";
@@ -15,8 +16,12 @@ import { razorpayErrorMessage, recordPaymentLog, refundReasonLabel } from "../ut
 import { verifyCheckoutPayment } from "./shop-payment-verify.js";
 import { purgeShopPages } from "./shop-cache.js";
 import { nextOrderNumber, priceOrderLine } from "../utils/shop-order-pricing.js";
+import { parseDeliverySlots, resolveDeliverySlot } from "../utils/shop-delivery-slots.js";
+import { checkCartSlotStock, claimSlotStock, slotStockedProducts } from "./shop-slot-stock.service.js";
+import { placeCashOnDeliveryOrder } from "./shop-cod.js";
 import type {
   ShopCancelOrderInput,
+  ShopCheckoutPaymentMethod,
   ShopCheckoutStartInput,
   ShopOrderDetailView,
   ShopOrderShippingAddress,
@@ -46,6 +51,9 @@ function siteUrl(subdomain: string, customDomain: string | null): string {
 export type ShopCheckoutSession = {
   orderId: string;
   orderNumber: string;
+  /** "cod": the order is already placed and there is no Razorpay step (keyId/razorpayOrderId are empty). */
+  paymentMethod: ShopCheckoutPaymentMethod;
+  deliverySlotLabel?: string;
   keyId: string;
   razorpayOrderId: string;
   amountPaise: number;
@@ -153,7 +161,7 @@ export function toOrderSummary(
   order: Pick<
     ShopOrder,
     "id" | "number" | "status" | "refundStatus" | "totalPaise" | "currency" | "createdAt" | "refundedAt" | "paidAt"
-  >,
+  > & { cashOnDelivery?: boolean; deliverySlotLabel?: string | null },
   cancelUntilStatus?: ShopOrderStatus | null,
   returns?: { canReturn: boolean; returnUntil: string | null },
 ): ShopOrderSummary {
@@ -170,6 +178,8 @@ export function toOrderSummary(
     canReturn: returns?.canReturn ?? false,
     returnUntil: returns?.returnUntil ?? null,
     canDownloadInvoice: order.paidAt != null,
+    ...(order.cashOnDelivery ? { cashOnDelivery: true } : {}),
+    ...(order.deliverySlotLabel ? { deliverySlotLabel: order.deliverySlotLabel } : {}),
   };
 }
 
@@ -185,9 +195,12 @@ export async function restoreStockOnce(
     include: { items: true },
   });
   if (!order?.stockDeductedAt) return false;
+  // Daily slot stock frees itself once the order stops counting; there are no units to put back.
+  const fromSlotStock = await slotStockedProducts(tx, order);
 
   for (const item of order.items) {
     if (!item.variantId) continue;
+    if (item.productId && fromSlotStock.has(item.productId)) continue;
     const variant = await tx.productVariant.findFirst({
       where: { id: item.variantId, product: { websiteId: order.websiteId } },
       select: {
@@ -240,9 +253,12 @@ export async function deductStockOnce(
     include: { items: true },
   });
   if (!order || order.stockDeductedAt) return false;
+  // Products on daily slot stock sell from the chosen slot's stock instead of the units on hand.
+  const fromSlotStock = await claimSlotStock(tx, order);
 
   for (const item of order.items) {
     if (!item.variantId) continue;
+    if (item.productId && fromSlotStock.has(item.productId)) continue;
     const variant = await tx.productVariant.findFirst({
       where: { id: item.variantId, product: { websiteId: order.websiteId } },
       select: {
@@ -312,7 +328,7 @@ export class ShopCheckoutService {
         orderBy: { createdAt: "desc" },
         take: 100,
         include: {
-          items: { select: { productId: true } },
+          items: { select: { productId: true, variantId: true, productName: true, quantity: true } },
           events: { select: { status: true, createdAt: true }, orderBy: { createdAt: "asc" } },
         },
       }),
@@ -332,6 +348,30 @@ export class ShopCheckoutService {
           })
         : [];
     const productById = new Map(products.map((product) => [product.id, product]));
+    const productPhotos = new Map(
+      (productIds.length > 0
+        ? await prisma.product.findMany({ where: { id: { in: productIds }, websiteId }, select: { id: true, images: true } })
+        : []
+      ).map((product) => [product.id, product.images]),
+    );
+    const variantIds = [...new Set(rows.flatMap((row) => row.items.map((item) => item.variantId).filter(Boolean)))] as string[];
+    const variants =
+      variantIds.length > 0
+        ? await prisma.productVariant.findMany({ where: { id: { in: variantIds } }, select: { id: true, images: true } })
+        : [];
+    const variantImages = new Map(variants.map((variant) => [variant.id, variant.images]));
+    const photoOf = (images: unknown): string | null => {
+      const first = Array.isArray(images) ? (images[0] as { mediaId?: unknown } | undefined) : undefined;
+      return typeof first?.mediaId === "string" && first.mediaId ? mediaUrl(first.mediaId) : null;
+    };
+    const itemsOf = (row: (typeof rows)[number]) =>
+      row.items.slice(0, 4).map((item) => ({
+        name: item.productName,
+        quantity: item.quantity,
+        imageUrl:
+          (item.variantId ? photoOf(variantImages.get(item.variantId)) : null) ??
+          (item.productId ? photoOf(productPhotos.get(item.productId)) : null),
+      }));
     return rows.map((row) => {
       const lineProducts = row.items.map((item) => (item.productId ? productById.get(item.productId) ?? null : null));
       const summary = toOrderSummary(
@@ -345,7 +385,8 @@ export class ShopCheckoutService {
           lineProducts,
         }),
       );
-      return withTrackToken ? { ...summary, trackToken: row.publicAccessToken } : summary;
+      const withItems = { ...summary, thumbs: itemsOf(row) };
+      return withTrackToken ? { ...withItems, trackToken: row.publicAccessToken } : withItems;
     });
   }
 
@@ -377,6 +418,8 @@ export class ShopCheckoutService {
             name: true,
             subdomain: true,
             shopEnabled: true,
+            shopCodEnabled: true,
+            shopDeliverySlots: true,
             domains: { take: 1, orderBy: { createdAt: "asc" }, select: { hostname: true } },
             client: { select: { shopFeatureEnabled: true } },
           },
@@ -410,8 +453,16 @@ export class ShopCheckoutService {
       country: address.country,
     };
 
-    const keys = await shopRazorpayAuth(websiteId);
-    if (!keys) {
+    const paymentMethod: ShopCheckoutPaymentMethod = input?.paymentMethod === "cod" ? "cod" : "online";
+    if (paymentMethod === "cod" && !customer.website.shopCodEnabled) {
+      throw new AppError(400, "Cash on Delivery isn't available for this shop.", "COD_NOT_AVAILABLE");
+    }
+    const slotConfig = parseDeliverySlots(customer.website.shopDeliverySlots);
+    const slot = slotConfig ? resolveDeliverySlot(slotConfig, input?.deliverySlot) : null;
+
+    // Cash on Delivery needs no payment gateway; online payment needs the shop's Razorpay keys.
+    const keys = paymentMethod === "online" ? await shopRazorpayAuth(websiteId) : null;
+    if (paymentMethod === "online" && !keys) {
       throw new AppError(400, "This shop isn't set up to take payments yet.", "PAYMENTS_NOT_CONFIGURED");
     }
 
@@ -433,9 +484,15 @@ export class ShopCheckoutService {
     });
     if (cart.length === 0) throw new AppError(400, "Your cart is empty.", "CART_EMPTY");
 
+    const fromSlotStock = await checkCartSlotStock(
+      websiteId,
+      cart.map((line) => ({ productId: line.productId, productName: line.product.name, quantity: line.quantity })),
+      slot,
+    );
     const onHandByVariant = new Map<string, number>();
     for (const line of cart) {
       onHandByVariant.set(line.variantId, line.variant.quantity);
+      if (fromSlotStock.has(line.productId)) continue;
       if (line.variant.quantity <= 0) {
         throw new AppError(400, `${line.product.name} is out of stock.`, "OUT_OF_STOCK");
       }
@@ -513,6 +570,9 @@ export class ShopCheckoutService {
             : {}),
           publicAccessToken: newOrderAccessToken(),
           shippingAddress: shippingAddress as Prisma.InputJsonValue,
+          cashOnDelivery: paymentMethod === "cod",
+          deliverySlotStart: slot ? new Date(slot.start) : null,
+          deliverySlotLabel: slot?.orderLabel ?? null,
           items: {
             create: cart.map((line) => {
               const pricing = linePricing(line);
@@ -533,10 +593,14 @@ export class ShopCheckoutService {
             }),
           },
           events: {
-            create: { status: ShopOrderStatus.PENDING, actorType: "SYSTEM", note: "Order placed — awaiting payment" },
+            create: {
+              status: ShopOrderStatus.PENDING,
+              actorType: "SYSTEM",
+              note: paymentMethod === "cod" ? "Order placed — Cash on Delivery" : "Order placed — awaiting payment",
+            },
           },
         },
-        include: { items: { select: { variantId: true, quantity: true, productName: true } } },
+        include: { items: { select: { variantId: true, productId: true, quantity: true, productName: true } } },
       });
     });
 
@@ -546,7 +610,8 @@ export class ShopCheckoutService {
         websiteId,
         order.id,
         order.items
-          .filter((item) => item.variantId)
+          // Daily slot stock is checked when the order is placed, not held per unit on hand.
+          .filter((item) => item.variantId && !(item.productId && fromSlotStock.has(item.productId)))
           .map((item) => ({
             variantId: item.variantId!,
             quantity: item.quantity,
@@ -571,6 +636,43 @@ export class ShopCheckoutService {
         `${hold.productName} is being purchased by someone else. Try again shortly.`,
         "STOCK_HELD",
       );
+    }
+
+    const withToken = await prisma.shopOrder.findUnique({
+      where: { id: order.id },
+      select: { publicAccessToken: true },
+    });
+    const trackToken = withToken?.publicAccessToken ?? undefined;
+    const trackUrl = trackToken
+      ? orderTrackUrl(siteUrl(customer.website.subdomain, customer.website.domains[0]?.hostname ?? null), trackToken)
+      : undefined;
+    const contact = toRazorpayContact(customer.phone);
+    const session = {
+      orderId: order.id,
+      orderNumber: String(order.number),
+      paymentMethod,
+      ...(slot ? { deliverySlotLabel: slot.label } : {}),
+      amountPaise: totalPaise,
+      currency: PAYMENT_CURRENCY,
+      businessName: customer.website.name,
+      prefill: {
+        name: customer.fullName,
+        email: customer.email,
+        ...(contact ? { contact } : {}),
+      },
+      ...(applied
+        ? {
+            listAmountPaise: applied.listAmountPaise,
+            discountPaise: applied.discountPaise,
+            couponCode: applied.code,
+          }
+        : {}),
+      ...(trackToken ? { trackToken, trackUrl } : {}),
+    };
+
+    if (paymentMethod === "cod" || !keys) {
+      await placeCashOnDeliveryOrder(order.id);
+      return { ...session, keyId: "", razorpayOrderId: "" };
     }
 
     let razorpay;
@@ -602,39 +704,7 @@ export class ShopCheckoutService {
       data: { razorpayOrderId: razorpay.id },
     });
 
-    const contact = toRazorpayContact(customer.phone);
-
-    const withToken = await prisma.shopOrder.findUnique({
-      where: { id: order.id },
-      select: { publicAccessToken: true },
-    });
-    const trackToken = withToken?.publicAccessToken ?? undefined;
-    const trackUrl = trackToken
-      ? orderTrackUrl(siteUrl(customer.website.subdomain, customer.website.domains[0]?.hostname ?? null), trackToken)
-      : undefined;
-
-    return {
-      orderId: order.id,
-      orderNumber: String(order.number),
-      keyId: checkoutKeyOf(keys),
-      razorpayOrderId: razorpay.id,
-      amountPaise: totalPaise,
-      currency: PAYMENT_CURRENCY,
-      businessName: customer.website.name,
-      prefill: {
-        name: customer.fullName,
-        email: customer.email,
-        ...(contact ? { contact } : {}),
-      },
-      ...(applied
-        ? {
-            listAmountPaise: applied.listAmountPaise,
-            discountPaise: applied.discountPaise,
-            couponCode: applied.code,
-          }
-        : {}),
-      ...(trackToken ? { trackToken, trackUrl } : {}),
-    };
+    return { ...session, keyId: checkoutKeyOf(keys), razorpayOrderId: razorpay.id };
   }
 
   /** Browser callback after Razorpay Checkout succeeds. Webhook is the backup. */

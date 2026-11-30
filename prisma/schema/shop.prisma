@@ -5,10 +5,19 @@ model ShopCategory {
   clientId  String   @db.Uuid
   name      String   @db.VarChar(80)
   slug      String   @db.VarChar(80)
+  /// Shelf heading the category sits under on the site, e.g. "Fresh meat". Null = no group.
+  group     String?  @db.VarChar(60)
+  /// Short line under the category tile, e.g. "8:00 AM".
+  note      String?  @db.VarChar(60)
+  /// Tile photo; when empty the site uses the first product photo in the category.
+  imageMediaId String? @db.Uuid
+  /// Display order on the site (lower first), then name.
+  sortOrder Int      @default(0)
   createdAt DateTime @default(now()) @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @db.Timestamptz(6)
 
-  website  Website   @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
+  website  Website    @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
+  image    MediaFile? @relation("ShopCategoryImage", fields: [imageMediaId], references: [id], onDelete: SetNull)
   products Product[]
 
   @@unique([websiteId, slug])
@@ -36,6 +45,10 @@ model Product {
   returnsEnabled Boolean @default(true)
   /// Per-product return window in days. Null = use the shop default (shopReturnDays).
   returnDays     Int?
+  /// Food mark for grocery and restaurant shops: "veg" or "nonveg". Null = not food / not shown.
+  diet           String?  @db.VarChar(10)
+  /// Daily units per delivery slot time, e.g. {"13:00": 20}; refills every day. Used when the shop turns on daily slot stock.
+  slotStock      Json?
   /// How the client configured options (size, colour, …) and which values share a price.
   optionSets  Json     @default("[]")
   /// Product photos, in display order. Each item is `{ mediaId, alt }`.
@@ -351,6 +364,11 @@ model ShopOrder {
   /// Set when inventory was taken for this order so retries never double-deduct.
   stockDeductedAt   DateTime?        @db.Timestamptz(6)
   paidAt            DateTime?        @db.Timestamptz(6)
+  /// Online order placed as Cash on Delivery: no Razorpay payment; paidAt is set when it is delivered.
+  cashOnDelivery    Boolean          @default(false)
+  /// Delivery slot the shopper picked at checkout: slot start and its label, e.g. "Mon 1 Dec, 1:00 PM".
+  deliverySlotStart DateTime?        @db.Timestamptz(6)
+  deliverySlotLabel String?          @db.VarChar(80)
   failureReason     String?          @db.VarChar(300)
   /// Why the shopper cancelled (required for customer-initiated cancels).
   cancelReason      String?          @db.VarChar(500)

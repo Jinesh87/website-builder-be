@@ -7,6 +7,7 @@ import { mediaUrl } from "../../media/services/media.service.js";
 import type { AuthUser } from "../../../common/middleware/authenticate.js";
 import { scopeFor } from "../../websites/services/website.service.js";
 import { purgeShopPages } from "./shop-cache.js";
+import { CATEGORY_SITE_ORDER, categoryDisplayData, toCategoryView } from "../utils/shop-category-display.js";
 import { effectiveGst, payableUnitPaise } from "../utils/shop-gst.js";
 import { effectiveReturnDays } from "../utils/shop-order-return.js";
 import type {
@@ -36,7 +37,7 @@ const MAX_VARIANTS = 100;
 const MAX_IMAGES = 8;
 
 export const productInclude = {
-  category: { select: { name: true } },
+  category: { select: { name: true, group: true } },
   variants: { orderBy: { sortOrder: "asc" as const } },
 } as const satisfies Prisma.ProductInclude;
 
@@ -84,6 +85,7 @@ function toProduct(product: ProductRow): ShopProductView {
     gstPercent: product.gstPercent ?? null,
     priceIncludesGst: product.priceIncludesGst ?? null,
     returnsEnabled: product.returnsEnabled,
+    diet: product.diet === "veg" || product.diet === "nonveg" ? product.diet : null,
     returnDays: product.returnDays,
     optionSets: readOptionSets(product.optionSets),
     images: readImages(product.images),
@@ -166,6 +168,8 @@ export function toPublicProduct(
     slug: product.slug,
     description: product.description,
     categoryName: product.category?.name ?? "",
+    ...(product.category?.group ? { categoryGroup: product.category.group } : {}),
+    ...(product.diet === "veg" || product.diet === "nonveg" ? { diet: product.diet } : {}),
     gstPercent: gst.gstPercent,
     priceIncludesGst: gst.priceIncludesGst,
     returnDays: effectiveReturnDays(shop.shopReturnDays, product),
@@ -320,15 +324,10 @@ export class ShopService {
     await this.openShop(websiteId, actor);
     const categories = await prisma.shopCategory.findMany({
       where: { websiteId },
-      orderBy: { name: "asc" },
+      orderBy: CATEGORY_SITE_ORDER,
       include: { _count: { select: { products: true } } },
     });
-    return categories.map((category) => ({
-      id: category.id,
-      name: category.name,
-      slug: category.slug,
-      productCount: category._count.products,
-    }));
+    return categories.map((category) => toCategoryView(category));
   }
 
   async createCategory(websiteId: string, input: ShopCategoryInput, actor: AuthUser): Promise<ShopCategoryView> {
@@ -339,14 +338,16 @@ export class ShopService {
       throw new AppError(409, `A shop can have up to ${MAX_CATEGORIES} categories.`, "CATEGORY_LIMIT");
     }
     await this.assertCategoryNameFree(websiteId, name);
+    const display = await categoryDisplayData(input, website.clientId);
 
     const category = await prisma.$transaction(async (tx) => {
       const slug = await allocateSlug(tx, websiteId, name, "category");
       return tx.shopCategory.create({
-        data: { websiteId, clientId: website.clientId, name, slug },
+        data: { websiteId, clientId: website.clientId, name, slug, ...display },
       });
     });
-    return { id: category.id, name: category.name, slug: category.slug, productCount: 0 };
+    purgeShopPages(websiteId);
+    return toCategoryView(category, 0);
   }
 
   async updateCategory(
@@ -355,10 +356,11 @@ export class ShopService {
     input: ShopCategoryInput,
     actor: AuthUser,
   ): Promise<ShopCategoryView> {
-    await this.openShop(websiteId, actor);
+    const website = await this.openShop(websiteId, actor);
     const current = await this.findCategory(websiteId, categoryId);
     const name = input.name.trim();
     await this.assertCategoryNameFree(websiteId, name, categoryId);
+    const display = await categoryDisplayData(input, website.clientId);
 
     const category = await prisma.$transaction(async (tx) => {
       const slug =
@@ -367,12 +369,12 @@ export class ShopService {
           : await allocateSlug(tx, websiteId, name, "category", categoryId);
       return tx.shopCategory.update({
         where: { id: categoryId },
-        data: { name, slug },
+        data: { name, slug, ...display },
         include: { _count: { select: { products: true } } },
       });
     });
     purgeShopPages(websiteId);
-    return { id: category.id, name: category.name, slug: category.slug, productCount: category._count.products };
+    return toCategoryView(category);
   }
 
   async deleteCategory(websiteId: string, categoryId: string, actor: AuthUser): Promise<void> {
@@ -452,6 +454,7 @@ export class ShopService {
           priceIncludesGst: input.priceIncludesGst ?? null,
           returnsEnabled: input.returnsEnabled !== false,
           returnDays: input.returnDays ?? null,
+          ...(input.diet !== undefined ? { diet: input.diet || null } : {}),
           optionSets: expanded.stored as Prisma.InputJsonValue,
           images: images as Prisma.InputJsonValue,
           variants: { create: variantRows(expanded.variants) },
@@ -520,6 +523,7 @@ export class ShopService {
           priceIncludesGst: input.priceIncludesGst ?? null,
           returnsEnabled: input.returnsEnabled !== false,
           returnDays: input.returnDays ?? null,
+          ...(input.diet !== undefined ? { diet: input.diet || null } : {}),
           optionSets: expanded.stored as Prisma.InputJsonValue,
           images: images as Prisma.InputJsonValue,
           variants: { create: variantRows(expanded.variants, quantities) },
@@ -817,6 +821,9 @@ export function pagePublicCatalog(
     : DEFAULT_SHOP_LIST_PAGE_SIZE;
 
   let rows = products.flatMap((product) => publicListings(product));
+  const group = (query.group ?? "").trim().toLowerCase();
+  if (group) rows = rows.filter((row) => (row.product.categoryGroup ?? "").toLowerCase() === group);
+  if (query.diet) rows = rows.filter((row) => row.product.diet === query.diet);
   if (category !== "All") {
     rows = rows.filter((row) => row.product.categoryName.toLowerCase() === category.toLowerCase());
   }

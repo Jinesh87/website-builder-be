@@ -63,8 +63,8 @@ export const shopAddressSchema = Joi.object({
   label: Joi.string().trim().max(40).allow("").optional(),
   fullName: Joi.string().trim().min(2).max(120).required(),
   phone: addressPhone,
-  line1: Joi.string().trim().min(3).max(200).required().messages({
-    "string.min": "Enter a street address",
+  line1: Joi.string().trim().min(1).max(200).required().messages({
+    "string.empty": "Enter your address",
   }),
   line2: Joi.string().trim().max(200).allow("").optional(),
   city: Joi.string().trim().min(2).max(80).required(),
@@ -117,12 +117,21 @@ export const shopAddToWishlistSchema = Joi.object({
 
 const razorpayId = Joi.string().trim().max(64).pattern(/^[A-Za-z0-9_]+$/).required();
 
+const checkoutChoices = {
+  paymentMethod: Joi.string().valid("online", "cod").optional(),
+  deliverySlot: Joi.object({
+    date: Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/).required(),
+    time: Joi.string().pattern(/^([01]\d|2[0-3]):[0-5]\d$/).required(),
+  }).optional(),
+};
+
 export const shopCheckoutStartSchema = Joi.object({
   addressId: Joi.string().guid().required().messages({
     "any.required": "Choose a delivery address before paying.",
     "string.guid": "Choose a delivery address before paying.",
   }),
   couponCode: Joi.string().trim().max(40).allow("").optional(),
+  ...checkoutChoices,
 });
 
 export const shopGuestCheckoutStartSchema = Joi.object({
@@ -131,6 +140,7 @@ export const shopGuestCheckoutStartSchema = Joi.object({
   phone: addressPhone,
   address: shopAddressSchema.required(),
   couponCode: Joi.string().trim().max(40).allow("").optional(),
+  ...checkoutChoices,
 });
 
 export const shopCouponPreviewSchema = Joi.object({

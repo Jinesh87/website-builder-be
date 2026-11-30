@@ -252,6 +252,8 @@ export type AccountData = {
   wishlistLabel?: string;
   addressesLabel?: string;
   successPopupVariant?: (typeof ACCOUNT_SUCCESS_POPUP_VARIANTS)[number];
+  /** "fresh": full-width cart with a sticky "Bill details" checkout card. */
+  cartStyle?: "standard" | "fresh";
   successHeading?: string;
   successText?: string;
   successButtonLabel?: string;
@@ -1374,7 +1376,16 @@ export type BlogPostItem = {
 };
 
 export type ProductsData = {
-  design?: "classic-grid" | "editorial" | "compact" | "showcase" | "featured-grid";
+  /** "aisle": a side menu of category groups, then one block per category (heading, note, product cards). */
+  design?: "classic-grid" | "editorial" | "compact" | "showcase" | "featured-grid" | "aisle";
+  /** "aisle": text after each category note on its badge. */
+  noteSuffix?: string;
+  /** Product card look. "fresh" = grocery cards (tag, description, price with an Add button). */
+  cardStyle?: "standard" | "fresh";
+  /** "featured-grid" without picks: only products in these categories (by name). */
+  categories?: string[];
+  /** "featured-grid" without picks: only products whose category is in this shelf group; falls back to categories. */
+  categoryGroup?: string;
   eyebrow?: string;
   title: string;
   subtitle?: string;

@@ -9,6 +9,7 @@ import { receiveFile } from "../../common/middleware/receive-file.js";
 import { validate } from "../../common/middleware/validate.js";
 import { shopProductImportController } from "./controllers/shop-product-import.controller.js";
 import { shopController } from "./controllers/shop.controller.js";
+import { shopSlotStockController } from "./controllers/shop-slot-stock.controller.js";
 import { shopPosController } from "./controllers/shop-pos.controller.js";
 import { shopSalesController } from "./controllers/shop-sales.controller.js";
 import { shopStockSheetController } from "./controllers/shop-stock-sheet.controller.js";
@@ -110,6 +111,13 @@ shopRouter.delete(
   shopController.deleteProduct,
 );
 
+// Daily stock per delivery slot (refills every day).
+shopRouter.get("/slot-stock", websiteParams, shopSlotStockController.sheet);
+shopRouter.put(
+  "/products/:productId/slot-stock",
+  validate(shopProductParamsSchema, "params"),
+  shopSlotStockController.save,
+);
 shopRouter.get(
   "/inventory",
   websiteParams,

@@ -60,6 +60,37 @@ export class ShopPublicCatalogService {
   }
 
   /**
+   * Products for one homepage strip limited to a shelf group (or, when the shop has no such group yet,
+   * to category names), A–Z, up to `limit` — read on their own so the strip is never cut short by the
+   * page's main list.
+   */
+  async forRow(
+    websiteId: string,
+    row: { group?: string; categories?: string[] },
+    limit: number,
+    shop: PublicShopSettings,
+  ): Promise<PublicShopProduct[]> {
+    const group = row.group?.trim() ?? "";
+    const names = (row.categories ?? []).map((name) => name.trim()).filter(Boolean);
+    const grouped =
+      group.length > 0 &&
+      (await prisma.shopCategory.count({ where: { websiteId, group: { equals: group, mode: "insensitive" } } })) > 0;
+    if (!grouped && names.length === 0) return [];
+    const rows = await prisma.product.findMany({
+      where: {
+        ...listedWhere(websiteId),
+        category: grouped
+          ? { group: { equals: group, mode: "insensitive" } }
+          : { OR: names.map((name) => ({ name: { equals: name, mode: "insensitive" as const } })) },
+      },
+      include: productInclude,
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+      take: Math.min(Math.max(limit, 1), 24),
+    });
+    return rows.map((product) => toPublicProduct(product, shop));
+  }
+
+  /**
    * One page of the shop list with its search, category and sort. Cards are worked out from a light
    * read of the matching products (no photos or descriptions), and full details are loaded only for
    * the products on the requested page.
@@ -72,13 +103,21 @@ export class ShopPublicCatalogService {
     const needle = (query.search ?? "").trim();
     const wanted = (query.category ?? "").trim();
     const category = wanted && wanted.toLowerCase() !== "all" ? wanted : null;
+    const group = (query.group ?? "").trim() || null;
     const contains = (value: string) => ({ contains: value, mode: "insensitive" as const });
 
     // The database narrows by category and search first. Its search is a little wider than a card's
     // (any variant matching keeps the product), and pagePublicCatalog then trims to exact cards.
     const where: Prisma.ProductWhereInput = {
       ...listedWhere(websiteId),
-      ...(category ? { category: { name: { equals: category, mode: "insensitive" } } } : {}),
+      ...(category || group
+        ? {
+            category: {
+              ...(category ? { name: { equals: category, mode: "insensitive" as const } } : {}),
+              ...(group ? { group: { equals: group, mode: "insensitive" as const } } : {}),
+            },
+          }
+        : {}),
       ...(needle
         ? {
             OR: [
@@ -107,14 +146,15 @@ export class ShopPublicCatalogService {
           returnDays: true,
           // Only a search reads the description.
           description: Boolean(needle),
-          category: { select: { name: true } },
+          category: { select: { name: true, group: true } },
+          diet: true,
           variants: { orderBy: { sortOrder: "asc" }, select: { id: true, name: true, pricePaise: true, quantity: true, sortOrder: true } },
         },
       }),
       prisma.shopCategory.findMany({
         where: { websiteId, products: { some: { listed: true } } },
-        orderBy: { name: "asc" },
-        select: { name: true },
+        orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+        select: { name: true, group: true, note: true },
       }),
     ]);
 
@@ -130,6 +170,8 @@ export class ShopPublicCatalogService {
         shop,
       ),
     );
+    // Before the food-mark filter: the Veg / Non-veg filter shows whenever this list has marked products.
+    const hasDiet = light.some((product) => product.diet);
     const paged = pagePublicCatalog(light, query);
     const categories = categoryRows.map((row) => row.name).sort((left, right) => left.localeCompare(right));
     const resolvedCategory =
@@ -148,7 +190,14 @@ export class ShopPublicCatalogService {
       return [{ ...product, variants: pageProduct.variants.flatMap((variant) => byId.get(variant.id) ?? []) }];
     });
 
-    return { products, list: { ...paged.list, category: resolvedCategory, categories } };
+    const categoryInfo = categoryRows.map((row) => ({ name: row.name, group: row.group, note: row.note }));
+    const resolvedGroup = group
+      ? (categoryInfo.find((row) => row.group?.toLowerCase() === group.toLowerCase())?.group ?? group)
+      : "";
+    return {
+      products,
+      list: { ...paged.list, category: resolvedCategory, categories, group: resolvedGroup, categoryInfo, diet: query.diet ?? "", hasDiet },
+    };
   }
 }
 

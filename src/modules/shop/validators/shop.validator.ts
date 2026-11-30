@@ -6,6 +6,14 @@ export const shopCategorySchema = Joi.object({
     "string.empty": "Enter a category name",
     "string.max": "Category name must be 80 characters or less",
   }),
+  group: Joi.string().trim().max(60).allow("", null).optional().messages({
+    "string.max": "Group name must be 60 characters or less",
+  }),
+  note: Joi.string().trim().max(60).allow("", null).optional().messages({
+    "string.max": "Note must be 60 characters or less",
+  }),
+  sortOrder: Joi.number().integer().min(0).max(999).optional(),
+  imageMediaId: Joi.string().guid().allow(null, "").optional(),
 });
 
 const pricePaise = Joi.number().integer().min(0).max(1_000_000_000).required().messages({
@@ -117,6 +125,7 @@ export const shopProductSchema = Joi.object({
   }),
   priceIncludesGst: Joi.boolean().allow(null).optional(),
   returnsEnabled: Joi.boolean().optional(),
+  diet: Joi.string().valid("veg", "nonveg").allow(null, "").optional(),
   returnDays: Joi.number().integer().min(1).max(365).allow(null).optional().messages({
     "number.min": "Return window must be at least 1 day",
     "number.max": "Return window cannot exceed 365 days",

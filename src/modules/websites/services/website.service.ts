@@ -1,4 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { parseDeliverySlots, type DeliverySlotsConfig } from "../../shop/utils/shop-delivery-slots.js";
+import { readDeliveryAreas } from "../../shop/utils/shop-delivery-areas.js";
 import { UserRole } from "../../../common/constants/roles.js";
 import { BuilderType, DomainStatus, PageType, PublishStatus, WebsiteStatus } from "../../../common/constants/website.js";
 import { AppError } from "../../../common/errors/AppError.js";
@@ -77,6 +79,19 @@ const RESERVED_SUBDOMAINS = new Set([
   "www", "app", "api", "admin", "mail", "smtp", "ftp", "cdn", "static", "assets", "dashboard",
   "support", "help", "status", "sites", "preview", "staging", "dev", "test", "ns1", "ns2",
 ]);
+
+/** URL slug for a template default shop category (names there are plain words). */
+function slugifyCategory(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || "category";
+}
+
+/** The stored slot setup as the admin edits it (kept even while switched off). */
+function readDeliverySlotSetup(value: Prisma.JsonValue | null | undefined): DeliverySlotsConfig | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const on = parseDeliverySlots({ ...(value as Record<string, unknown>), enabled: true });
+  if (!on) return { enabled: false, daysAhead: 2, cutoffMinutes: 120, slots: [] };
+  return { ...on, enabled: (value as Record<string, unknown>).enabled === true };
+}
 
 function readReturnGuidelines(value: Prisma.JsonValue | null | undefined): string[] {
   if (!Array.isArray(value)) return [];
@@ -195,6 +210,9 @@ function toSummary(website: WebsiteWithSummary, billingEnabled: boolean, reminde
     shopReturnGuidelines: readReturnGuidelines(website.shopReturnGuidelines),
     shopGstPercent: website.shopGstPercent ?? 0,
     shopPriceIncludesGst: website.shopPriceIncludesGst !== false,
+    shopCodEnabled: website.shopCodEnabled ?? false,
+    shopDeliveryAreas: readDeliveryAreas(website.shopDeliveryAreas),
+    shopDeliverySlots: readDeliverySlotSetup(website.shopDeliverySlots),
     hostingAttention: hosting
       ? {
           billingEnabled,
@@ -774,6 +792,7 @@ export class WebsiteService {
     const theme = (chosenTheme?.settings ?? templateTheme(template)) as Prisma.InputJsonValue;
 
     const subdomain = await pickSubdomain(input.subdomain, name);
+    const shopDefaults = template ? WEBSITE_TEMPLATE_SEEDS.find((seed) => seed.key === template.key)?.shopDefaults : undefined;
     let website: WebsiteWithPages;
     try {
       website = await prisma.website.create({
@@ -792,6 +811,26 @@ export class WebsiteService {
           theme,
           header: header as Prisma.InputJsonValue,
           footer: footer as Prisma.InputJsonValue,
+          ...(shopDefaults?.codEnabled ? { shopCodEnabled: true } : {}),
+          ...(shopDefaults?.deliverySlots
+            ? { shopDeliverySlots: shopDefaults.deliverySlots as unknown as Prisma.InputJsonValue }
+            : {}),
+          ...(shopDefaults?.deliveryAreas?.length
+            ? { shopDeliveryAreas: shopDefaults.deliveryAreas as unknown as Prisma.InputJsonValue }
+            : {}),
+          ...(shopDefaults?.categories?.length
+            ? {
+                shopCategories: {
+                  create: shopDefaults.categories.map((category) => ({
+                    name: category.name,
+                    slug: slugifyCategory(category.name),
+                    group: category.group ?? null,
+                    note: category.note ?? null,
+                    sortOrder: category.sortOrder ?? 0,
+                  })),
+                },
+              }
+            : {}),
           // Set from JS so the stored value has millisecond precision and the
           // optimistic-concurrency comparison in saveDraft round-trips exactly.
           draftUpdatedAt: new Date(),
@@ -876,6 +915,25 @@ export class WebsiteService {
     }
     if (input.shopPriceIncludesGst !== undefined) {
       data.shopPriceIncludesGst = input.shopPriceIncludesGst;
+    }
+    if (input.shopCodEnabled !== undefined) {
+      data.shopCodEnabled = input.shopCodEnabled;
+    }
+    if (input.shopDeliveryAreas !== undefined) {
+      data.shopDeliveryAreas = input.shopDeliveryAreas
+        .map((area) => ({ name: area.name.trim(), ...(area.pincode?.trim() ? { pincode: area.pincode.trim() } : {}) }))
+        .filter((area) => area.name) as Prisma.InputJsonValue;
+    }
+    if (input.shopDeliverySlots !== undefined) {
+      data.shopDeliverySlots =
+        input.shopDeliverySlots === null
+          ? Prisma.DbNull
+          : ({
+              ...input.shopDeliverySlots,
+              slots: input.shopDeliverySlots.slots
+                .map((slot) => ({ time: slot.time, ...(slot.label?.trim() ? { label: slot.label.trim() } : {}), enabled: slot.enabled !== false }))
+                .sort((a, b) => a.time.localeCompare(b.time)),
+            } as Prisma.InputJsonValue);
     }
     const infoKeys = [
       "businessName",

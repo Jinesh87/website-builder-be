@@ -54,6 +54,10 @@ export type ShopOrderView = {
   customer: OrderBuyer;
   /** "online" shop checkout or "pos" till sale. */
   channel: "online" | "pos";
+  /** Online order placed as Cash on Delivery; paid once paidAt is set (on delivery). */
+  cashOnDelivery: boolean;
+  /** Delivery slot the shopper picked, e.g. "Today, 1:00 PM" (null when slots are off). */
+  deliverySlot: { start: string; label: string } | null;
   pos: {
     paymentMethod: "cash" | "upi" | "card" | "razorpay_qr" | null;
     cashReceivedPaise: number | null;
@@ -166,6 +170,9 @@ export function toView(order: {
   posPaymentMethod?: ShopPosPaymentMethod | null;
   posCashReceivedPaise?: number | null;
   posPaymentReference?: string | null;
+  cashOnDelivery?: boolean;
+  deliverySlotStart?: Date | null;
+  deliverySlotLabel?: string | null;
   items: {
     id: string;
     productName: string;
@@ -196,6 +203,11 @@ export function toView(order: {
     customer: orderBuyer(order),
     channel: order.channel === "POS" ? "pos" : "online",
     pos: order.channel === "POS" ? posView(order) : null,
+    cashOnDelivery: Boolean(order.cashOnDelivery),
+    deliverySlot:
+      order.deliverySlotStart && order.deliverySlotLabel
+        ? { start: order.deliverySlotStart.toISOString(), label: order.deliverySlotLabel }
+        : null,
     items: order.items.map((item) => ({
       id: item.id,
       productName: item.productName,

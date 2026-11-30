@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { markSlotStockLines, onSlotStock } from "./shop-slot-stock.service.js";
 import { AppError } from "../../../common/errors/AppError.js";
 import { UserStatus } from "../../../common/constants/roles.js";
 import { hashPassword } from "../../../common/utils/hash.js";
@@ -13,6 +14,7 @@ import type {
   ShopCancelOrderInput,
   ShopCartItemSummary,
   ShopCheckoutSession,
+  ShopCheckoutStartInput,
   ShopCustomerAddressInput,
   ShopCustomerAddressView,
   ShopOrderDetailView,
@@ -30,6 +32,8 @@ type GuestCheckoutInput = {
   phone?: string;
   address: ShopCustomerAddressInput;
   couponCode?: string;
+  paymentMethod?: ShopCheckoutStartInput["paymentMethod"];
+  deliverySlot?: ShopCheckoutStartInput["deliverySlot"];
 };
 
 type OpenGuestShop = {
@@ -203,7 +207,7 @@ export class ShopGuestService {
       orderBy: { updatedAt: "desc" },
       include: cartInclude,
     });
-    return rows.map((row) => toCartItemSummary(row));
+    return markSlotStockLines(websiteId, rows.map((row) => toCartItemSummary(row)));
   }
 
   async addToCart(websiteId: string, guestSessionId: string, input: ShopAddToCartInput): Promise<ShopCartItemSummary[]> {
@@ -224,7 +228,7 @@ export class ShopGuestService {
       select: { id: true, quantity: true },
     });
     const nextQty = Math.min(99, (existing?.quantity ?? 0) + quantity);
-    if (variant.quantity > 0 && nextQty > variant.quantity) {
+    if (variant.quantity > 0 && nextQty > variant.quantity && !(await onSlotStock(websiteId, [variant.productId])).has(variant.productId)) {
       throw new AppError(400, `Only ${variant.quantity} left in stock.`, "INSUFFICIENT_STOCK");
     }
 
@@ -258,7 +262,7 @@ export class ShopGuestService {
       include: { variant: { select: { quantity: true } } },
     });
     if (!item) throw new AppError(404, "That cart item was not found.", "CART_ITEM_NOT_FOUND");
-    if (item.variant.quantity > 0 && qty > item.variant.quantity) {
+    if (item.variant.quantity > 0 && qty > item.variant.quantity && !(await onSlotStock(websiteId, [item.productId])).has(item.productId)) {
       throw new AppError(400, `Only ${item.variant.quantity} left in stock.`, "INSUFFICIENT_STOCK");
     }
     await prisma.shopCartItem.update({ where: { id: item.id }, data: { quantity: qty } });
@@ -520,12 +524,18 @@ export class ShopGuestService {
     const checkout = await shopCheckoutService.startCheckout(websiteId, customer.id, {
       addressId: orderAddress.id,
       couponCode: input.couponCode,
+      paymentMethod: input.paymentMethod,
+      deliverySlot: input.deliverySlot,
     });
     const trackToken = checkout.trackToken ?? newOrderAccessToken();
     await prisma.shopOrder.update({
       where: { id: checkout.orderId },
       data: { publicAccessToken: trackToken, guestSessionId },
     });
+    // A Cash on Delivery order is placed now (no payment step), so the browser's cart is done too.
+    if (checkout.paymentMethod === "cod") {
+      await prisma.shopCartItem.deleteMany({ where: { websiteId, guestSessionId } });
+    }
     const trackUrl = orderTrackUrl(siteUrl(shop.subdomain, shop.customDomain), trackToken);
     return { ...checkout, trackToken, trackUrl };
   }

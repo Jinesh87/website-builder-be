@@ -2,9 +2,11 @@ import type { NextFunction, Request, Response } from "express";
 import { clearShopAuthCookies, getShopRefreshToken, setShopAuthCookies } from "../../../common/utils/cookies.js";
 import { shopAuthService } from "../services/shop-auth.service.js";
 import { shopCheckoutService } from "../services/shop-checkout.service.js";
+import { getShopCheckoutOptions } from "../services/shop-checkout-options.js";
+import { listPublicCategories } from "../services/shop-public-categories.js";
 import { shopGuestService } from "../services/shop-guest.service.js";
 import { shopInvoiceService } from "../services/shop-invoice.service.js";
-import type { ShopAuthResult } from "../types/shop-auth.types.js";
+import type { ShopAuthResult, ShopCheckoutStartInput } from "../types/shop-auth.types.js";
 import { htmlToPdf } from "../utils/html-to-pdf.js";
 
 type WebsiteParams = { websiteId: string };
@@ -253,13 +255,31 @@ export class ShopAuthController {
     }
   };
 
+  publicCategories = async (req: Request<WebsiteParams>, res: Response, next: NextFunction) => {
+    try {
+      res.setHeader("Cache-Control", "no-store");
+      res.json({ categories: await listPublicCategories(req.params.websiteId) });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  checkoutOptions = async (req: Request<WebsiteParams>, res: Response, next: NextFunction) => {
+    try {
+      res.setHeader("Cache-Control", "no-store");
+      res.json({ options: await getShopCheckoutOptions(req.params.websiteId) });
+    } catch (error) {
+      next(error);
+    }
+  };
+
   startCheckout = async (req: Request<WebsiteParams>, res: Response, next: NextFunction) => {
     try {
       res.status(200).json({
         checkout: await shopCheckoutService.startCheckout(
           req.params.websiteId,
           req.shopCustomer!.id,
-          (req.body ?? {}) as { addressId?: string; couponCode?: string },
+          (req.body ?? {}) as ShopCheckoutStartInput,
         ),
       });
     } catch (error) {

@@ -1709,7 +1709,12 @@ const SECTION_DATA: Record<SectionType, Joi.ObjectSchema> = {
       .required(),
   }),
   products: Joi.object({
-    design: Joi.string().valid("classic-grid", "editorial", "compact", "showcase", "featured-grid").optional(),
+    design: Joi.string().valid("classic-grid", "editorial", "compact", "showcase", "featured-grid", "aisle").optional(),
+    noteSuffix: optionalText(30).description('"aisle": text after each category note on its badge, e.g. " delivery"'),
+    cardStyle: Joi.string()
+      .valid("standard", "fresh")
+      .optional()
+      .description('"fresh": grocery cards with a tag, description, price and an Add button'),
     eyebrow: optionalText(120),
     title: text(160).required(),
     subtitle: optionalText(320),
@@ -1718,6 +1723,17 @@ const SECTION_DATA: Record<SectionType, Joi.ObjectSchema> = {
     viewAllLink: link.optional(),
     badgeLabel: optionalText(16),
     badgeCount: Joi.number().integer().min(0).max(12).optional(),
+    categories: Joi.array()
+      .items(Joi.string().trim().min(1).max(80))
+      .max(12)
+      .optional()
+      .description('"featured-grid" without picks: list only products in these category names'),
+    categoryGroup: Joi.string()
+      .trim()
+      .max(60)
+      .allow("")
+      .optional()
+      .description('"featured-grid" without picks: list only products whose category is in this group (falls back to categories)'),
     cardButton: Joi.string().valid("single", "cart-buy").optional(),
     picks: Joi.array()
       .items(Joi.object({ productId: Joi.string().trim().max(64).allow("").required(), badge: optionalText(16) }))
@@ -1773,6 +1789,7 @@ const SECTION_DATA: Record<SectionType, Joi.ObjectSchema> = {
     guestText: optionalText(320),
     guestButtonLabel: optionalText(60),
     successPopupVariant: Joi.string().valid(...ACCOUNT_SUCCESS_POPUP_VARIANTS).optional().description("Layout of the popup shown after payment"),
+    cartStyle: Joi.string().valid("standard", "fresh").optional().description('"fresh": full-width cart beside a sticky Bill details checkout card'),
     successHeading: optionalText(120),
     successText: optionalText(320),
     successButtonLabel: optionalText(60),

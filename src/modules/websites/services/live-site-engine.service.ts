@@ -536,6 +536,8 @@ Sitemap: ${domain}/sitemap.xml
     const listParams = new URLSearchParams();
     if (listQuery.search) listParams.set("q", listQuery.search);
     if (listQuery.category) listParams.set("cat", listQuery.category);
+    if (listQuery.group) listParams.set("group", listQuery.group);
+    if (listQuery.diet) listParams.set("diet", listQuery.diet);
     if (listQuery.sort && listQuery.sort !== "featured") listParams.set("sort", listQuery.sort);
     if (listQuery.page && listQuery.page > 1) listParams.set("page", String(listQuery.page));
     if (listQuery.pageSize && listQuery.pageSize !== 12) listParams.set("per", String(listQuery.pageSize));
@@ -614,7 +616,12 @@ Sitemap: ${domain}/sitemap.xml
       return { html: notFoundHtml, statusCode: 404, contentType: "text/html; charset=utf-8", cachedAt: Date.now() };
     }
     const isList = !resolved.productSlug && targetPage.sections.some((section) => section.type === "products");
-    const paged = isList && shopSettings ? await shopPublicCatalogService.listPage(website.id, listQuery, shopSettings) : null;
+    // Aisle pages list a shelf group a bigger page at a time (with a pager) unless the address picks a size.
+    const aisle = targetPage.sections.some(
+      (section) => section.type === "products" && (section.data as { design?: string }).design === "aisle",
+    );
+    const effectiveQuery = aisle && !listQuery.pageSize ? { ...listQuery, pageSize: 24 } : listQuery;
+    const paged = isList && shopSettings ? await shopPublicCatalogService.listPage(website.id, effectiveQuery, shopSettings) : null;
     const detailFallback =
       !resolved.productSlug && !paged && shopSettings && targetPage.sections.some((section) => section.type === "product_detail")
         ? await shopPublicCatalogService.first(website.id, shopSettings)
@@ -628,8 +635,35 @@ Sitemap: ${domain}/sitemap.xml
           : [];
       }),
     );
-    const picked =
+    const pickedProducts =
       paged && shopSettings && pickedIds.size > 0 ? await shopPublicCatalogService.byIds(website.id, [...pickedIds], shopSettings) : [];
+    // Featured strips limited to a category group or names read their own products, so a busy shop's
+    // first page (12 products) can't leave a strip short or empty.
+    const rowProducts =
+      paged && shopSettings
+        ? (
+            await Promise.all(
+              targetPage.sections.flatMap((section) => {
+                if (section.type !== "products") return [];
+                const data = section.data as { design?: string; picks?: unknown[]; categoryGroup?: string; categories?: string[]; limit?: number };
+                if (data.design !== "featured-grid" || (Array.isArray(data.picks) && data.picks.length > 0)) return [];
+                if (!data.categoryGroup?.trim() && !(data.categories ?? []).length) return [];
+                return [
+                  shopPublicCatalogService.forRow(
+                    website.id,
+                    { group: data.categoryGroup, categories: data.categories },
+                    data.limit ?? 8,
+                    shopSettings,
+                  ),
+                ];
+              }),
+            )
+          ).flat()
+        : [];
+    const seenPicked = new Set<string>();
+    const picked = [...pickedProducts, ...rowProducts].filter((product) =>
+      seenPicked.has(product.id) ? false : (seenPicked.add(product.id), true),
+    );
     const authPage = pages.find((page) => page.sections.some((section) => section.type === "auth"));
     const accountPage = pages.find((page) => page.sections.some((section) => section.type === "account"));
     const cancelUntilStatus = cancelUntilLabel(website.shopCancelUntilStatus);
