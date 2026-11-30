@@ -785,6 +785,7 @@ export class WebsiteService {
     const theme = (chosenTheme?.settings ?? templateTheme(template)) as Prisma.InputJsonValue;
 
     const subdomain = await pickSubdomain(input.subdomain, name);
+    const shopDefaults = template ? WEBSITE_TEMPLATE_SEEDS.find((seed) => seed.key === template.key)?.shopDefaults : undefined;
     let website: WebsiteWithPages;
     try {
       website = await prisma.website.create({
@@ -803,6 +804,10 @@ export class WebsiteService {
           theme,
           header: header as Prisma.InputJsonValue,
           footer: footer as Prisma.InputJsonValue,
+          ...(shopDefaults?.codEnabled ? { shopCodEnabled: true } : {}),
+          ...(shopDefaults?.deliverySlots
+            ? { shopDeliverySlots: shopDefaults.deliverySlots as unknown as Prisma.InputJsonValue }
+            : {}),
           // Set from JS so the stored value has millisecond precision and the
           // optimistic-concurrency comparison in saveDraft round-trips exactly.
           draftUpdatedAt: new Date(),

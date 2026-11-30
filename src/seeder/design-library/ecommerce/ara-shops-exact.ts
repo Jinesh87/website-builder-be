@@ -392,4 +392,18 @@ export const ARA_SHOPS_EXACT: WebsiteTemplateSeed = {
   header,
   footer: design.footer,
   pages: [home, shop, product, ...ARA_SHARED_PAGES],
+  // ARA delivers three times a day and takes cash on delivery.
+  shopDefaults: {
+    codEnabled: true,
+    deliverySlots: {
+      enabled: true,
+      daysAhead: 2,
+      cutoffMinutes: 120,
+      slots: [
+        { time: "08:00", enabled: true },
+        { time: "13:00", enabled: true },
+        { time: "19:00", enabled: true },
+      ],
+    },
+  },
 };

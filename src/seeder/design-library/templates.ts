@@ -8,6 +8,10 @@ import { ECOMMERCE_TEMPLATES } from "./ecommerce/index.js";
 import { EDUCATION_TEMPLATES } from "./education/index.js";
 import { LANDING_TEMPLATES } from "./landing/index.js";
 import { PORTFOLIO_TEMPLATES } from "./portfolio/index.js";
+import type { DeliverySlotsConfig } from "../../modules/shop/utils/shop-delivery-slots.js";
+
+/** Shop settings a website made from this template starts with (the owner can change them later). */
+export type TemplateShopDefaults = { codEnabled?: boolean; deliverySlots?: DeliverySlotsConfig };
 
 export type WebsiteTemplateSeed = {
   key: string;
@@ -18,6 +22,7 @@ export type WebsiteTemplateSeed = {
   header: TemplateHeader;
   footer: TemplateFooter;
   pages: TemplatePage[];
+  shopDefaults?: TemplateShopDefaults;
 };
 
 export const WEBSITE_TEMPLATE_SEEDS: WebsiteTemplateSeed[] = [
