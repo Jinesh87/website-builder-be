@@ -86,6 +86,7 @@ export class PublicSiteController {
         if (key === "q" && text.length <= 120) listQuery.search = text;
         else if (key === "cat" && text.length <= 80) listQuery.category = text;
         else if (key === "group" && text.length <= 60) listQuery.group = text;
+        else if (key === "diet" && (text === "veg" || text === "nonveg")) listQuery.diet = text;
         else if (key === "sort" && text.length <= 20) listQuery.sort = text;
         else if (key === "page" && text.length <= 6) listQuery.page = Number(text);
         else if (key === "per" && text.length <= 3) listQuery.pageSize = Number(text);

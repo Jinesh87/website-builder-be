@@ -85,6 +85,7 @@ function toProduct(product: ProductRow): ShopProductView {
     gstPercent: product.gstPercent ?? null,
     priceIncludesGst: product.priceIncludesGst ?? null,
     returnsEnabled: product.returnsEnabled,
+    diet: product.diet === "veg" || product.diet === "nonveg" ? product.diet : null,
     returnDays: product.returnDays,
     optionSets: readOptionSets(product.optionSets),
     images: readImages(product.images),
@@ -168,6 +169,7 @@ export function toPublicProduct(
     description: product.description,
     categoryName: product.category?.name ?? "",
     ...(product.category?.group ? { categoryGroup: product.category.group } : {}),
+    ...(product.diet === "veg" || product.diet === "nonveg" ? { diet: product.diet } : {}),
     gstPercent: gst.gstPercent,
     priceIncludesGst: gst.priceIncludesGst,
     returnDays: effectiveReturnDays(shop.shopReturnDays, product),
@@ -452,6 +454,7 @@ export class ShopService {
           priceIncludesGst: input.priceIncludesGst ?? null,
           returnsEnabled: input.returnsEnabled !== false,
           returnDays: input.returnDays ?? null,
+          ...(input.diet !== undefined ? { diet: input.diet || null } : {}),
           optionSets: expanded.stored as Prisma.InputJsonValue,
           images: images as Prisma.InputJsonValue,
           variants: { create: variantRows(expanded.variants) },
@@ -520,6 +523,7 @@ export class ShopService {
           priceIncludesGst: input.priceIncludesGst ?? null,
           returnsEnabled: input.returnsEnabled !== false,
           returnDays: input.returnDays ?? null,
+          ...(input.diet !== undefined ? { diet: input.diet || null } : {}),
           optionSets: expanded.stored as Prisma.InputJsonValue,
           images: images as Prisma.InputJsonValue,
           variants: { create: variantRows(expanded.variants, quantities) },
@@ -819,6 +823,7 @@ export function pagePublicCatalog(
   let rows = products.flatMap((product) => publicListings(product));
   const group = (query.group ?? "").trim().toLowerCase();
   if (group) rows = rows.filter((row) => (row.product.categoryGroup ?? "").toLowerCase() === group);
+  if (query.diet) rows = rows.filter((row) => row.product.diet === query.diet);
   if (category !== "All") {
     rows = rows.filter((row) => row.product.categoryName.toLowerCase() === category.toLowerCase());
   }

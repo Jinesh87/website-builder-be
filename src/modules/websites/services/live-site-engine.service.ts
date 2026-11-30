@@ -537,6 +537,7 @@ Sitemap: ${domain}/sitemap.xml
     if (listQuery.search) listParams.set("q", listQuery.search);
     if (listQuery.category) listParams.set("cat", listQuery.category);
     if (listQuery.group) listParams.set("group", listQuery.group);
+    if (listQuery.diet) listParams.set("diet", listQuery.diet);
     if (listQuery.sort && listQuery.sort !== "featured") listParams.set("sort", listQuery.sort);
     if (listQuery.page && listQuery.page > 1) listParams.set("page", String(listQuery.page));
     if (listQuery.pageSize && listQuery.pageSize !== 12) listParams.set("per", String(listQuery.pageSize));

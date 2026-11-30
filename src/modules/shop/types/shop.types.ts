@@ -65,6 +65,8 @@ export type ShopProductInput = {
   priceIncludesGst?: boolean | null;
   /** Defaults to true when omitted. */
   returnsEnabled?: boolean;
+  /** "veg" / "nonveg" food mark; null or empty clears it. */
+  diet?: ProductDiet | null;
   /** Null/omitted = use the shop default return window. */
   returnDays?: number | null;
   optionSets: ShopOptionSetInput[];
@@ -99,7 +101,12 @@ export type ShopProductPage = {
 };
 
 /** Query string of a published product list: `q`, `cat`, `sort`, `page`, `per`. */
+/** Food mark on products. */
+export type ProductDiet = "veg" | "nonveg";
+
 export type PublicShopListQuery = {
+  /** "veg" or "nonveg": only products with that food mark. */
+  diet?: ProductDiet;
   search?: string;
   category?: string;
   /** Category shelf group (Shop → Category), e.g. "Ready to eat". */
@@ -119,6 +126,10 @@ export type PublicShopList = {
   categories: string[];
   /** Selected shelf group ("" = none). */
   group?: string;
+  /** Selected food mark ("" = both). */
+  diet?: ProductDiet | "";
+  /** Whether any product in this list carries a food mark (shows the Veg / Non-veg filter). */
+  hasDiet?: boolean;
   /** Categories with products, in site order, with their shelf group and tile note. */
   categoryInfo?: { name: string; group: string | null; note: string | null }[];
 };
@@ -163,6 +174,7 @@ export type ShopProductView = {
   returnsEnabled: boolean;
   /** Null = use the shop default return window. */
   returnDays: number | null;
+  diet: ProductDiet | null;
   optionSets: ShopOptionSetView[];
   images: ShopImageView[];
   variants: ShopVariantView[];
@@ -189,6 +201,8 @@ export type PublicShopProduct = {
   categoryName: string;
   /** The category's shelf group, e.g. "Fresh meat"; absent when it has none. */
   categoryGroup?: string;
+  /** Veg / non-veg food mark; absent when not set. */
+  diet?: ProductDiet;
   gstPercent: number;
   priceIncludesGst: boolean;
   /** Effective return window for this product. Null = returns not offered. */

@@ -147,6 +147,7 @@ export class ShopPublicCatalogService {
           // Only a search reads the description.
           description: Boolean(needle),
           category: { select: { name: true, group: true } },
+          diet: true,
           variants: { orderBy: { sortOrder: "asc" }, select: { id: true, name: true, pricePaise: true, quantity: true, sortOrder: true } },
         },
       }),
@@ -169,6 +170,8 @@ export class ShopPublicCatalogService {
         shop,
       ),
     );
+    // Before the food-mark filter: the Veg / Non-veg filter shows whenever this list has marked products.
+    const hasDiet = light.some((product) => product.diet);
     const paged = pagePublicCatalog(light, query);
     const categories = categoryRows.map((row) => row.name).sort((left, right) => left.localeCompare(right));
     const resolvedCategory =
@@ -191,7 +194,10 @@ export class ShopPublicCatalogService {
     const resolvedGroup = group
       ? (categoryInfo.find((row) => row.group?.toLowerCase() === group.toLowerCase())?.group ?? group)
       : "";
-    return { products, list: { ...paged.list, category: resolvedCategory, categories, group: resolvedGroup, categoryInfo } };
+    return {
+      products,
+      list: { ...paged.list, category: resolvedCategory, categories, group: resolvedGroup, categoryInfo, diet: query.diet ?? "", hasDiet },
+    };
   }
 }
 
