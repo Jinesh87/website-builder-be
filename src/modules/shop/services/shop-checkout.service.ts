@@ -533,7 +533,7 @@ export class ShopCheckoutService {
           shippingAddress: shippingAddress as Prisma.InputJsonValue,
           cashOnDelivery: paymentMethod === "cod",
           deliverySlotStart: slot ? new Date(slot.start) : null,
-          deliverySlotLabel: slot?.label ?? null,
+          deliverySlotLabel: slot?.orderLabel ?? null,
           items: {
             create: cart.map((line) => {
               const pricing = linePricing(line);

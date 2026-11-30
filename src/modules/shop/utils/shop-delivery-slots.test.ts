@@ -33,6 +33,8 @@ describe("delivery slots", () => {
     );
     assert.equal(slots[3]!.label, "Tomorrow, 8:00 AM");
     assert.equal(slots[3]!.date, "2026-12-01");
+    assert.equal(slots[3]!.orderLabel, "Tue 1 Dec, 8:00 AM");
+    assert.equal(slots[1]!.orderLabel, "Mon 30 Nov, 1:00 PM");
   });
 
   it("closes a slot inside the cut-off window", () => {

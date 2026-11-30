@@ -24,6 +24,8 @@ export type DeliverySlotOption = {
   timeLabel: string;
   /** e.g. "Today, 1:00 PM". */
   label: string;
+  /** Same slot with its calendar date, e.g. "Tue 1 Dec, 1:00 PM" — what orders keep. */
+  orderLabel: string;
   available: boolean;
 };
 
@@ -75,15 +77,21 @@ function timeLabel(time: string): string {
   return `${hour}:${String(minutes).padStart(2, "0")} ${suffix}`;
 }
 
-function dayLabel(date: string, today: string): string {
-  if (date === today) return "Today";
-  if (date === addDays(today, 1)) return "Tomorrow";
-  return new Intl.DateTimeFormat("en-IN", {
+function calendarLabel(date: string): string {
+  const parts = new Intl.DateTimeFormat("en-IN", {
     timeZone: "Asia/Kolkata",
     weekday: "short",
     day: "numeric",
     month: "short",
-  }).format(new Date(`${date}T12:00:00${IST_OFFSET}`));
+  }).formatToParts(new Date(`${date}T12:00:00${IST_OFFSET}`));
+  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${part("weekday")} ${part("day")} ${part("month")}`;
+}
+
+function dayLabel(date: string, today: string): string {
+  if (date === today) return "Today";
+  if (date === addDays(today, 1)) return "Tomorrow";
+  return calendarLabel(date);
 }
 
 /** Every slot from today for `daysAhead` days, with closed ones marked unavailable. */
@@ -103,6 +111,7 @@ export function listDeliverySlots(config: DeliverySlotsConfig, now = new Date())
         dayLabel: day,
         timeLabel: time,
         label: `${day}, ${time}`,
+        orderLabel: `${calendarLabel(date)}, ${time}`,
         available: slot.enabled !== false && start.getTime() - config.cutoffMinutes * 60_000 > now.getTime(),
       });
     }
