@@ -352,6 +352,13 @@ function toDetail(website: WebsiteWithPages, billingEnabled = false, reminderDay
     customDomain: website.domains?.[0]?.hostname ?? null,
     info: toInfo(website),
     generation: website.generation ? toGenerationView(website.generation) : null,
+    // Pages can lose their template key after edits, so a slot setup saved at creation (kept even when
+    // switched off) or any of these options already in use also counts.
+    shopDeliveryOptions:
+      Boolean(seed?.shopDefaults) ||
+      website.shopCodEnabled === true ||
+      readDeliverySlotSetup(website.shopDeliverySlots) !== null ||
+      readDeliveryAreas(website.shopDeliveryAreas).length > 0,
     draft: {
       theme,
       header: header ?? BLANK_HEADER,

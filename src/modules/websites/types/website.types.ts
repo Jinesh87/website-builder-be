@@ -103,6 +103,11 @@ export type WebsiteDetail = WebsiteSummary & {
   info: WebsiteInfo;
   draft: WebsiteDraft;
   generation: GenerationView | null;
+  /**
+   * Shop settings show Cash on Delivery, Delivery slots and Delivery areas: only for sites made from a template
+   * that ships them (e.g. ARA Shops), or a shop that already has one of them switched on.
+   */
+  shopDeliveryOptions: boolean;
 };
 
 export type WebsiteListQuery = {
