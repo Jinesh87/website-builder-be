@@ -82,6 +82,8 @@ export type ShopCategoryInput = {
   sortOrder?: number;
   /** Tile photo (one of the client's images). Null clears it. */
   imageMediaId?: string | null;
+  /** False hides the category and its products from the live site. */
+  visible?: boolean;
 };
 
 export type ShopProductQuery = {
@@ -157,6 +159,8 @@ export type ShopCategoryView = {
   sortOrder: number;
   imageMediaId: string | null;
   imageUrl: string | null;
+  /** False: hidden from the live site (category, its tile/menu link and its products). */
+  visible: boolean;
 };
 
 export type ShopProductView = {

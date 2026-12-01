@@ -6,9 +6,9 @@ import { pagePublicCatalog, productInclude, toPublicProduct, type ProductRow } f
 /** Shop-wide settings every public product needs (GST defaults, return window). */
 export type PublicShopSettings = { shopReturnDays: number | null; shopGstPercent: number; shopPriceIncludesGst: boolean };
 
-/** Listed products of one shop; the live site never shows unlisted ones. */
+/** Listed products of one shop; the live site never shows unlisted ones, or ones in a hidden category. */
 function listedWhere(websiteId: string): Prisma.ProductWhereInput {
-  return { websiteId, listed: true };
+  return { websiteId, listed: true, NOT: { category: { is: { visible: false } } } };
 }
 
 /**
@@ -152,7 +152,7 @@ export class ShopPublicCatalogService {
         },
       }),
       prisma.shopCategory.findMany({
-        where: { websiteId, products: { some: { listed: true } } },
+        where: { websiteId, visible: true, products: { some: { listed: true } } },
         orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
         select: { name: true, group: true, note: true },
       }),

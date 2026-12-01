@@ -32,7 +32,7 @@ export async function listPublicCategories(websiteId: string): Promise<PublicSho
     throw new AppError(404, "Shop is not available on this website.", "SHOP_DISABLED");
   }
   const categories = await prisma.shopCategory.findMany({
-    where: { websiteId },
+    where: { websiteId, visible: true },
     orderBy: CATEGORY_SITE_ORDER,
     select: {
       name: true,
