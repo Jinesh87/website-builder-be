@@ -20,6 +20,7 @@ import {
 } from "../services/shop-coupon.service.js";
 import { shopPaymentService, type UpdateShopPaymentInput } from "../services/shop-payment.service.js";
 import { shopService } from "../services/shop.service.js";
+import { setCategoryGroupVisible } from "../services/shop-category-groups.service.js";
 import type { ShopCategoryInput, ShopProductInput, ShopProductQuery } from "../types/shop.types.js";
 import type { ShopOrderEmailStatusLabel } from "../utils/shop-order-email-defaults.js";
 
@@ -52,6 +53,15 @@ export class ShopController {
       res.json({
         category: await shopService.updateCategory(req.params.id, req.params.categoryId, req.body as ShopCategoryInput, req.user!),
       });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  setCategoryGroupVisibility = async (req: Request<WebsiteParams>, res: Response, next: NextFunction) => {
+    try {
+      const { group, visible } = req.body as { group: string; visible: boolean };
+      res.json(await setCategoryGroupVisible(req.params.id, group, visible, req.user!));
     } catch (error) {
       next(error);
     }

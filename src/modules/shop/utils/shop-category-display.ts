@@ -12,6 +12,7 @@ type CategoryRow = {
   note: string | null;
   imageMediaId: string | null;
   sortOrder: number;
+  visible: boolean;
   _count?: { products: number };
 };
 
@@ -27,12 +28,21 @@ export function toCategoryView(category: CategoryRow, productCount = category._c
     sortOrder: category.sortOrder,
     imageMediaId: category.imageMediaId,
     imageUrl: category.imageMediaId ? mediaUrl(category.imageMediaId) : null,
+    visible: category.visible,
   };
 }
 
 const emptyToNull = (value: string | null | undefined) => {
   const trimmed = value?.trim() ?? "";
   return trimmed ? trimmed : null;
+};
+
+type CategoryDisplayData = {
+  group?: string | null;
+  note?: string | null;
+  sortOrder?: number;
+  imageMediaId?: string | null;
+  visible?: boolean;
 };
 
 /**
@@ -42,8 +52,9 @@ const emptyToNull = (value: string | null | undefined) => {
 export async function categoryDisplayData(
   input: ShopCategoryInput,
   clientId: string,
-): Promise<{ group?: string | null; note?: string | null; sortOrder?: number; imageMediaId?: string | null }> {
-  const data: { group?: string | null; note?: string | null; sortOrder?: number; imageMediaId?: string | null } = {};
+): Promise<CategoryDisplayData> {
+  const data: CategoryDisplayData = {};
+  if (input.visible !== undefined) data.visible = input.visible;
   if (input.group !== undefined) data.group = emptyToNull(input.group);
   if (input.note !== undefined) data.note = emptyToNull(input.note);
   if (input.sortOrder !== undefined) data.sortOrder = input.sortOrder;

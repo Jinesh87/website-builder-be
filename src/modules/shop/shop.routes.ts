@@ -18,6 +18,7 @@ import { shopDeliveryController } from "./controllers/shop-delivery.controller.j
 import { shopDeliverySettingsSchema } from "./validators/shop-delivery.validator.js";
 import {
   shopCategoryParamsSchema,
+  shopCategoryGroupVisibilitySchema,
   shopCategorySchema,
   shopCouponParamsSchema,
   shopCreateCouponSchema,
@@ -74,6 +75,12 @@ shopRouter.patch(
   validate(shopCategoryParamsSchema, "params"),
   validate(shopCategorySchema),
   shopController.updateCategory,
+);
+shopRouter.patch(
+  "/category-groups/visibility",
+  websiteParams,
+  validate(shopCategoryGroupVisibilitySchema),
+  shopController.setCategoryGroupVisibility,
 );
 shopRouter.delete(
   "/categories/:categoryId",

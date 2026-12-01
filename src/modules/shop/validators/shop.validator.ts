@@ -14,6 +14,13 @@ export const shopCategorySchema = Joi.object({
   }),
   sortOrder: Joi.number().integer().min(0).max(999).optional(),
   imageMediaId: Joi.string().guid().allow(null, "").optional(),
+  visible: Joi.boolean().optional(),
+});
+
+/** Show or hide every category in one group at once. */
+export const shopCategoryGroupVisibilitySchema = Joi.object({
+  group: Joi.string().trim().min(1).max(60).required().messages({ "string.empty": "Choose a group" }),
+  visible: Joi.boolean().required(),
 });
 
 const pricePaise = Joi.number().integer().min(0).max(1_000_000_000).required().messages({
