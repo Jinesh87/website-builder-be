@@ -194,6 +194,9 @@ export type ShopCustomerAddressView = {
   isDefault: boolean;
   /** Present on guest-session addresses (invoice email). */
   email?: string | null;
+  /** Map pin the shopper set (distance delivery); null when not set. */
+  lat: number | null;
+  lng: number | null;
   updatedAt: string;
 };
 
@@ -210,6 +213,9 @@ export type ShopCustomerAddressInput = {
   isDefault?: boolean;
   /** Required when saving a guest-session address. */
   email?: string;
+  /** Map pin (distance delivery). Left out = unchanged; null = cleared. */
+  lat?: number | null;
+  lng?: number | null;
 };
 
 export type ShopCustomerAccountView = {

@@ -21,6 +21,8 @@ import { checkCartSlotStock, claimSlotStock, slotStockedProducts } from "./shop-
 import { placeCashOnDeliveryOrder } from "./shop-cod.js";
 import { quoteDelivery } from "../utils/shop-delivery-pricing.js";
 import { shopDeliveryService } from "./shop-delivery.service.js";
+import { withDeliveryLocation } from "./shop-pincode-location.js";
+import { deliveryRefusal } from "../utils/shop-delivery-refusal.js";
 import type {
   ShopCancelOrderInput,
   ShopCheckoutPaymentMethod,
@@ -540,7 +542,12 @@ export class ShopCheckoutService {
       throw new AppError(400, "Order total after discount must be at least ₹1.", "AMOUNT_TOO_LOW");
     }
     // Delivery is charged on the goods after the coupon; the coupon never reduces delivery.
-    const delivery = quoteDelivery(await shopDeliveryService.ruleFor(websiteId), goodsPaise, listAmountPaise);
+    const deliveryRule = await shopDeliveryService.ruleFor(websiteId);
+    const deliveryTo = await withDeliveryLocation(deliveryRule, { ...shippingAddress, lat: address.lat, lng: address.lng });
+    const delivery = quoteDelivery(deliveryRule, goodsPaise, listAmountPaise, deliveryTo);
+    if (delivery.blocked) {
+      throw new AppError(400, deliveryRefusal(delivery, deliveryRule, shippingAddress.postalCode), "DELIVERY_NOT_AVAILABLE");
+    }
     const deliveryLabel = delivery.feePaise > 0 || delivery.freeApplied ? delivery.label : null;
     const totalPaise = goodsPaise + delivery.feePaise;
 
@@ -585,6 +592,7 @@ export class ShopCheckoutService {
           deliveryPaise: delivery.feePaise,
           deliveryGstPaise: delivery.gstPaise,
           deliveryLabel,
+          deliveryDistanceKm: delivery.distanceKm,
           items: {
             create: cart.map((line) => {
               const pricing = linePricing(line);

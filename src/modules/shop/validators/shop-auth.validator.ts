@@ -76,10 +76,18 @@ export const shopAddressSchema = Joi.object({
     .messages({ "string.pattern.base": "Enter a valid PIN / postal code" }),
   country: Joi.string().trim().uppercase().length(2).default("IN"),
   isDefault: Joi.boolean().optional(),
-});
+  // Map pin for distance delivery; both or neither.
+  lat: Joi.number().min(6).max(37.5).allow(null).optional().messages({ "number.min": "The map pin must be in India", "number.max": "The map pin must be in India" }),
+  lng: Joi.number().min(68).max(97.5).allow(null).optional().messages({ "number.min": "The map pin must be in India", "number.max": "The map pin must be in India" }),
+}).and("lat", "lng");
 
 export const shopGuestAddressSchema = shopAddressSchema.keys({
   email: email.required(),
+});
+
+export const shopPincodeParamsSchema = Joi.object({
+  websiteId: Joi.string().guid().required(),
+  pincode: Joi.string().pattern(/^\d{6}$/).required().messages({ "string.pattern.base": "A PIN code is 6 digits" }),
 });
 
 export const shopAddressParamsSchema = Joi.object({
