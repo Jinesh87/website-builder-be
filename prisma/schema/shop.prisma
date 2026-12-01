@@ -210,6 +210,9 @@ model ShopCustomerAddress {
   postalCode     String   @db.VarChar(20)
   country        String   @default("IN") @db.VarChar(2)
   isDefault      Boolean  @default(false)
+  /// Map pin the shopper set (distance delivery, "customer pin" method). Null = not set.
+  lat            Float?
+  lng            Float?
   createdAt      DateTime @default(now()) @db.Timestamptz(6)
   updatedAt      DateTime @updatedAt @db.Timestamptz(6)
 
@@ -384,6 +387,8 @@ model ShopOrder {
   deliveryGstPaise  Int              @default(0)
   /// Name of the delivery line at checkout, such as "Delivery" (snapshot, like couponCode).
   deliveryLabel     String?          @db.VarChar(80)
+  /// Distance delivery: road distance (km, estimated) the charge was worked out on.
+  deliveryDistanceKm Float?
   /// Secret in the public order-tracking URL (emailed after payment). Null on older orders.
   publicAccessToken String?          @unique @db.VarChar(64)
   createdAt         DateTime         @default(now()) @db.Timestamptz(6)
@@ -579,7 +584,20 @@ model ShopInvoiceDesign {
 }
 
 enum ShopDeliveryMode {
+  /// One charge for every address.
   FLAT
+  /// The charge depends on the address's PIN code or state (ShopDeliveryZone).
+  ZONES
+  /// The charge depends on the distance from the shop.
+  DISTANCE
+}
+
+/// DISTANCE mode: how the shopper's location is found. Exactly one is used.
+enum ShopDeliveryLocationMethod {
+  /// The centre of the address's PIN code (IndiaPincode). Nothing extra for the shopper.
+  PINCODE_CENTRE
+  /// The pin the shopper sets on a map for the address. Required to check out.
+  CUSTOMER_PIN
 }
 
 /// How the shop charges for delivering online orders. No row, or enabled = false, means free delivery.
@@ -590,8 +608,22 @@ model ShopDeliverySettings {
   mode           ShopDeliveryMode @default(FLAT)
   /// Name of the delivery line shoppers see, such as "Delivery" or "Home delivery".
   label          String           @default("Delivery") @db.VarChar(40)
-  /// FLAT: charge per order, GST included.
+  /// FLAT: charge per order, GST included. ZONES: the charge for addresses outside every zone.
   flatFeePaise   Int              @default(0)
+  /// ZONES: true = addresses outside every zone pay flatFeePaise; false = checkout is refused for them.
+  deliverOutsideZones Boolean     @default(true)
+  /// DISTANCE: where orders leave from.
+  originLat      Float?
+  originLng      Float?
+  /// DISTANCE: how the shopper's location is found.
+  locationMethod ShopDeliveryLocationMethod @default(PINCODE_CENTRE)
+  /// DISTANCE: straight-line distance × this = estimated road distance.
+  roadFactor     Float            @default(1.3)
+  /// DISTANCE: no delivery beyond this road distance (km). Null = no limit.
+  maxDistanceKm  Float?
+  /// DISTANCE: {"kind":"bands","bands":[{"uptoKm":3,"feePaise":2000}]} or
+  /// {"kind":"perKm","baseKm":2,"basePaise":2000,"perKmPaise":800}.
+  distancePricing Json?
   /// Delivery is free when the goods total after any coupon reaches this. Null = never free.
   freeAbovePaise Int?
   /// True: the free-delivery amount is checked after any coupon. False: before it, so a coupon never removes free delivery.
@@ -602,8 +634,49 @@ model ShopDeliverySettings {
   updatedAt      DateTime         @updatedAt @db.Timestamptz(6)
 
   website Website @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
+  zones   ShopDeliveryZone[]
 
   @@unique([websiteId, clientId])
   @@index([clientId])
   @@map("shop_delivery_settings")
+}
+
+/// ZONES mode: a delivery charge for addresses in these PIN codes or states.
+/// An exact PIN code wins over a PIN prefix (longest first), which wins over a state; sortOrder breaks ties.
+model ShopDeliveryZone {
+  id              String   @id @default(uuid()) @db.Uuid
+  websiteId       String   @db.Uuid
+  /// Shown to shoppers next to the delivery line, such as "Kochi city".
+  name            String   @db.VarChar(36)
+  /// Exact 6-digit PIN codes.
+  pincodes        String[] @default([])
+  /// PIN code beginnings (1–5 digits), such as "682" for every PIN starting 682.
+  pincodePrefixes String[] @default([])
+  /// State names as the admin picked them; matched ignoring case, spaces and punctuation.
+  states          String[] @default([])
+  /// Charge for this zone, GST included. 0 = free delivery here.
+  feePaise        Int      @default(0)
+  /// Free in this zone from this goods total. Null = the shop's free-delivery amount.
+  freeAbovePaise  Int?
+  sortOrder       Int      @default(0)
+  active          Boolean  @default(true)
+  createdAt       DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @db.Timestamptz(6)
+
+  settings ShopDeliverySettings @relation(fields: [websiteId], references: [websiteId], onDelete: Cascade)
+
+  @@index([websiteId, sortOrder])
+  @@map("shop_delivery_zones")
+}
+
+/// Location of every Indian PIN code (median of its post offices), from GeoNames (CC BY 4.0).
+/// Distance delivery uses it to place an address by its PIN code. Often a few km off.
+model IndiaPincode {
+  pincode  String @id @db.VarChar(6)
+  lat      Float
+  lng      Float
+  state    String @db.VarChar(60)
+  district String @db.VarChar(80)
+
+  @@map("india_pincodes")
 }

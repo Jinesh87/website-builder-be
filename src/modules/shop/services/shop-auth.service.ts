@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { markSlotStockLines, onSlotStock } from "./shop-slot-stock.service.js";
 import { shopDeliveryService } from "./shop-delivery.service.js";
+import { addressPinData } from "../utils/shop-address-pin.js";
 import { AppError } from "../../../common/errors/AppError.js";
 import { DomainStatus } from "../../../common/constants/website.js";
 import { UserStatus } from "../../../common/constants/roles.js";
@@ -82,6 +83,8 @@ function toAddress(row: ShopCustomerAddress): ShopCustomerAddressView {
     country: row.country,
     isDefault: row.isDefault,
     email: row.email,
+    lat: row.lat,
+    lng: row.lng,
     updatedAt: row.updatedAt.toISOString(),
   };
 }
@@ -98,6 +101,7 @@ function addressData(input: ShopCustomerAddressInput) {
     postalCode: input.postalCode.trim(),
     country: (input.country?.trim() || "IN").toUpperCase(),
     isDefault: input.isDefault === true,
+    ...addressPinData(input),
   };
 }
 

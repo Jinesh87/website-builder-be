@@ -3,12 +3,14 @@ import { rateLimit } from "../../common/middleware/rate-limit.js";
 import { validate } from "../../common/middleware/validate.js";
 import { shopAuthController } from "./controllers/shop-auth.controller.js";
 import { shopSlotStockController } from "./controllers/shop-slot-stock.controller.js";
+import { locatePincodePublic } from "./controllers/shop-delivery.controller.js";
 import { authenticateShopCustomer } from "./middleware/authenticate-shop-customer.js";
 import { ensureShopGuestSession } from "./middleware/ensure-shop-guest-session.js";
 import {
   shopAddToCartSchema,
   shopAddToWishlistSchema,
   shopAddressParamsSchema,
+  shopPincodeParamsSchema,
   shopAddressSchema,
   shopAuthWebsiteParamsSchema,
   shopCartItemParamsSchema,
@@ -214,6 +216,13 @@ shopAuthRouter.get(
   websiteParams,
   rateLimit({ name: "shop-slot-stock", max: 240, windowSeconds: MINUTE }),
   shopSlotStockController.publicAvailability,
+);
+// Public: where a PIN code is (distance delivery charge in the cart).
+shopAuthRouter.get(
+  "/delivery/pincode/:pincode",
+  validate(shopPincodeParamsSchema, "params"),
+  rateLimit({ name: "shop-pincode-locate", max: 120, windowSeconds: MINUTE }),
+  locatePincodePublic,
 );
 // Public: Cash on Delivery and delivery slots on offer right now (checkout form, "next delivery" banners).
 shopAuthRouter.get(

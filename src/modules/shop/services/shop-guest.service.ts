@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { addressPinData } from "../utils/shop-address-pin.js";
 import { markSlotStockLines, onSlotStock } from "./shop-slot-stock.service.js";
 import { AppError } from "../../../common/errors/AppError.js";
 import { UserStatus } from "../../../common/constants/roles.js";
@@ -130,6 +131,8 @@ function toAddressView(row: ShopCustomerAddress): ShopCustomerAddressView {
     country: row.country,
     isDefault: row.isDefault,
     email: row.email,
+    lat: row.lat,
+    lng: row.lng,
     updatedAt: row.updatedAt.toISOString(),
   };
 }
@@ -308,6 +311,7 @@ export class ShopGuestService {
       country: (input.country || "IN").trim().toUpperCase(),
       email,
       isDefault: true,
+      ...addressPinData(input),
     };
     const existing = await prisma.shopCustomerAddress.findFirst({
       where: { websiteId, guestSessionId, customerId: null },
@@ -488,6 +492,7 @@ export class ShopGuestService {
       postalCode: input.address.postalCode.trim(),
       country: (input.address.country || "IN").trim().toUpperCase(),
       email: input.email.trim().toLowerCase(),
+      ...addressPinData(input.address),
     };
     const guestAddress = await prisma.shopCustomerAddress.findFirst({
       where: { websiteId, guestSessionId, customerId: null },

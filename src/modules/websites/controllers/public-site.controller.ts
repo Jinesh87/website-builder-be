@@ -33,9 +33,10 @@ const LIVE_SITE_CSP = [
   "media-src * data: blob:",
   // Razorpay Checkout opens frames on api/checkout hosts.
   "frame-src https:",
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  // unpkg: Leaflet for the delivery-location map pin (loaded with an integrity hash, only when a shop uses it).
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com",
   "font-src 'self' data: https://fonts.gstatic.com",
-  "script-src 'self' 'unsafe-inline' https://checkout.razorpay.com https://cdn.razorpay.com",
+  "script-src 'self' 'unsafe-inline' https://checkout.razorpay.com https://cdn.razorpay.com https://unpkg.com",
   // Checkout talks to Razorpay hosts and (for some methods) bank endpoints over fetch/XHR.
   "connect-src 'self' https:",
   // Netbanking/UPI Autopay POST out to Razorpay and bank hosts; 'self' alone leaves an about:blank popup.
