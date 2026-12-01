@@ -3,6 +3,8 @@ model Client {
   id                 String       @id @default(uuid()) @db.Uuid
   businessName       String       @db.VarChar(160)
   address            String?      @db.VarChar(500)
+  /// More contact emails for this client (not logins; the login email stays on the user).
+  otherEmails        String[]     @default([])
   source             ClientSource
   /// When false, client users can edit but only a Super Admin can publish.
   canPublish         Boolean      @default(true)

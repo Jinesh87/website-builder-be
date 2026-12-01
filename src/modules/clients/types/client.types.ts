@@ -16,6 +16,8 @@ export type ClientView = {
   id: string;
   businessName: string;
   address: string | null;
+  /** More contact emails (not used to log in). */
+  otherEmails: string[];
   source: ClientSource;
   /** When true, the client may turn a shop on for each website. */
   shopFeatureEnabled: boolean;
@@ -48,6 +50,8 @@ export type ClientDetailsInput = {
   username?: string;
   phone?: string;
   address?: string;
+  /** More contact emails; replaces the saved list when sent. */
+  otherEmails?: string[];
 };
 
 export type CreateClientInput = Omit<ClientDetailsInput, "username"> & {

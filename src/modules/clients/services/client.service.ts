@@ -40,6 +40,7 @@ function toView(client: ClientWithOwner): ClientView {
     id: client.id,
     businessName: client.businessName,
     address: client.address,
+    otherEmails: client.otherEmails,
     source: client.source,
     shopFeatureEnabled: client.shopFeatureEnabled,
     createdAt: client.createdAt.toISOString(),
@@ -118,6 +119,7 @@ export class ClientService {
         data: {
           businessName: input.businessName.trim(),
           address: emptyToNull(input.address),
+          otherEmails: input.otherEmails ?? [],
           source: ClientSource.ADMIN_CREATED,
           users: {
             create: {
@@ -170,7 +172,11 @@ export class ClientService {
       await prisma.$transaction([
         prisma.client.update({
           where: { id },
-          data: { businessName: input.businessName.trim(), address: emptyToNull(input.address) },
+          data: {
+            businessName: input.businessName.trim(),
+            address: emptyToNull(input.address),
+            ...(input.otherEmails ? { otherEmails: input.otherEmails } : {}),
+          },
         }),
         ...(owner
           ? [

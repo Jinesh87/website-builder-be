@@ -12,6 +12,12 @@ const clientDetails = {
     .optional()
     .messages({ "string.pattern.base": "Enter a valid phone number" }),
   address: Joi.string().trim().max(500).allow("").optional(),
+  otherEmails: Joi.array()
+    .items(Joi.string().trim().lowercase().email().max(255).messages({ "string.email": "Enter a valid email address" }))
+    .max(10)
+    .unique()
+    .optional()
+    .messages({ "array.unique": "This email is already in the list", "array.max": "Add up to 10 emails" }),
 };
 
 /** Optional because admin-created clients log in with their username; the service enforces it for email logins. */
