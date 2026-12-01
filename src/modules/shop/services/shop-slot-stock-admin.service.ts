@@ -4,7 +4,7 @@ import { prisma } from "../../../config/prisma.js";
 import { Prisma } from "../../../generated/prisma/client.js";
 import { scopeFor } from "../../websites/services/website.service.js";
 import { parseDeliverySlots } from "../utils/shop-delivery-slots.js";
-import { parseSlotStock, type SlotStock } from "../utils/shop-slot-stock.js";
+import { istDateOf, parseSlotStock, type SlotStock } from "../utils/shop-slot-stock.js";
 import { purgeShopPages } from "./shop-cache.js";
 import { getSlotAvailability } from "./shop-slot-stock.service.js";
 
@@ -20,6 +20,8 @@ export type SlotStockSheet = {
     slotStock: SlotStock | null;
     /** What is left today per slot time (only for products on slot stock). */
     leftToday: Record<string, number>;
+    /** Whole-day stock: what is left today for the whole day; null otherwise. */
+    dayLeftToday: number | null;
   }[];
 };
 
@@ -56,6 +58,7 @@ export const shopSlotStockAdminService = {
     });
     const availability = await getSlotAvailability(websiteId, rows.map((row) => row.id));
     const today = availability.products;
+    const todayDate = istDateOf(new Date());
     return {
       enabled: Boolean(config?.dailyStock),
       slots,
@@ -69,6 +72,7 @@ export const shopSlotStockAdminService = {
           categoryName: row.category?.name ?? null,
           slotStock: parseSlotStock(row.slotStock),
           leftToday,
+          dayLeftToday: today[row.id]?.dayLeft?.[todayDate] ?? (parseSlotStock(row.slotStock)?.day ?? null),
         };
       }),
     };

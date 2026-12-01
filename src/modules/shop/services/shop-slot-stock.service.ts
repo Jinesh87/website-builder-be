@@ -2,48 +2,29 @@ import { AppError } from "../../../common/errors/AppError.js";
 import { prisma } from "../../../config/prisma.js";
 import type { Prisma } from "../../../generated/prisma/client.js";
 import { listDeliverySlots, parseDeliverySlots, type DeliverySlotOption } from "../utils/shop-delivery-slots.js";
-import { dailyUnitsFor, slotTimeOf, usesSlotStock } from "../utils/shop-slot-stock.js";
-
-type Db = Prisma.TransactionClient | typeof prisma;
+import { dailyUnitsFor, istDateOf, slotTimeOf, usesSlotStock, wholeDayUnits } from "../utils/shop-slot-stock.js";
+import { bookedUnits, dayKey, slotKey, type Db } from "./shop-slot-stock-booked.js";
 
 export type SlotLeft = Pick<DeliverySlotOption, "date" | "time" | "label" | "dayLabel" | "timeLabel"> & {
   /** Units still free for this slot (0 when sold out or the slot has closed). */
   left: number;
   /** The slot still takes orders (false = it has closed for today). */
   open: boolean;
+  /** The product is sold at this time at all (false = per-slot stock left this time empty / 0). */
+  offered: boolean;
 };
-export type ProductSlotStock = { slots: SlotLeft[]; next: SlotLeft | null };
+export type ProductSlotStock = {
+  slots: SlotLeft[];
+  next: SlotLeft | null;
+  /** Whole-day stock only: units left for each day ("2026-12-01"), shared by all its slots. */
+  dayLeft?: Record<string, number>;
+};
 
-const key = (productId: string, start: Date) => `${productId}|${start.toISOString()}`;
-
-/** Units of each product already in confirmed orders for the given slot starts. */
-async function bookedUnits(
-  db: Db,
-  websiteId: string,
-  productIds: string[],
-  starts: Date[],
-  excludeOrderId?: string,
-): Promise<Map<string, number>> {
-  const booked = new Map<string, number>();
-  if (productIds.length === 0 || starts.length === 0) return booked;
-  const rows = await db.shopOrderItem.findMany({
-    where: {
-      productId: { in: productIds },
-      order: {
-        websiteId,
-        deliverySlotStart: { in: starts },
-        stockDeductedAt: { not: null },
-        ...(excludeOrderId ? { id: { not: excludeOrderId } } : {}),
-      },
-    },
-    select: { productId: true, quantity: true, order: { select: { deliverySlotStart: true } } },
-  });
-  for (const row of rows) {
-    if (!row.productId || !row.order.deliverySlotStart) continue;
-    const id = key(row.productId, row.order.deliverySlotStart);
-    booked.set(id, (booked.get(id) ?? 0) + row.quantity);
-  }
-  return booked;
+/** Units still free: whole-day stock counts the whole day's orders, per-slot stock only that slot's. */
+function unitsLeft(slotStock: unknown, productId: string, start: Date, booked: Awaited<ReturnType<typeof bookedUnits>>): number {
+  const whole = wholeDayUnits(slotStock);
+  if (whole !== null) return Math.max(0, whole - (booked.byDay.get(dayKey(productId, istDateOf(start))) ?? 0));
+  return Math.max(0, dailyUnitsFor(slotStock, slotTimeOf(start)) - (booked.bySlot.get(slotKey(productId, start)) ?? 0));
 }
 
 async function slotSetup(db: Db, websiteId: string) {
@@ -64,9 +45,11 @@ export async function getSlotAvailability(
   const rows = await prisma.product.findMany({ where, select: { id: true, slotStock: true }, take: 500 });
   const stocked = rows.filter((row) => usesSlotStock(config, row.slotStock));
   const slots = listDeliverySlots(config, now);
-  const booked = await bookedUnits(prisma, websiteId, stocked.map((row) => row.id), slots.map((slot) => new Date(slot.start)));
+  const dates = [...new Set(slots.map((slot) => slot.date))];
+  const booked = await bookedUnits(prisma, websiteId, stocked.map((row) => row.id), dates);
   const products: Record<string, ProductSlotStock> = {};
   for (const row of stocked) {
+    const whole = wholeDayUnits(row.slotStock);
     const list = slots.map((slot) => ({
       date: slot.date,
       time: slot.time,
@@ -74,11 +57,14 @@ export async function getSlotAvailability(
       dayLabel: slot.dayLabel,
       timeLabel: slot.timeLabel,
       open: slot.available,
-      left: slot.available
-        ? Math.max(0, dailyUnitsFor(row.slotStock, slot.time) - (booked.get(key(row.id, new Date(slot.start))) ?? 0))
-        : 0,
+      offered: dailyUnitsFor(row.slotStock, slot.time) > 0,
+      left: slot.available ? unitsLeft(row.slotStock, row.id, new Date(slot.start), booked) : 0,
     }));
-    products[row.id] = { slots: list, next: list.find((slot) => slot.left > 0) ?? null };
+    const dayLeft =
+      whole === null
+        ? undefined
+        : Object.fromEntries(dates.map((date) => [date, Math.max(0, whole - (booked.byDay.get(dayKey(row.id, date)) ?? 0))]));
+    products[row.id] = { slots: list, next: list.find((slot) => slot.left > 0) ?? null, ...(dayLeft ? { dayLeft } : {}) };
   }
   return { enabled: true, products };
 }
@@ -102,17 +88,18 @@ async function checkSlotStock(
   const ids = [...new Set(lines.map((line) => line.productId).filter((id): id is string => Boolean(id)))];
   if (!config || !start || ids.length === 0) return stocked;
   const products = await db.product.findMany({ where: { websiteId, id: { in: ids } }, select: { id: true, slotStock: true } });
-  const daily = new Map<string, number>();
+  const stockOf = new Map<string, unknown>();
   for (const product of products) {
     if (!usesSlotStock(config, product.slotStock)) continue;
     stocked.add(product.id);
-    daily.set(product.id, dailyUnitsFor(product.slotStock, slotTimeOf(start)));
+    stockOf.set(product.id, product.slotStock);
   }
   if (stocked.size === 0) return stocked;
   if (options.lock) {
-    await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`slot-stock|${websiteId}|${start.toISOString()}`}))`;
+    // One lock per shop and day: whole-day stock is shared by every slot of that day.
+    await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`slot-stock|${websiteId}|${istDateOf(start)}`}))`;
   }
-  const booked = await bookedUnits(db, websiteId, [...stocked], [start], options.excludeOrderId);
+  const booked = await bookedUnits(db, websiteId, [...stocked], [istDateOf(start)], options.excludeOrderId);
   const wanted = new Map<string, { name: string; units: number }>();
   for (const line of lines) {
     if (!line.productId || !stocked.has(line.productId)) continue;
@@ -121,7 +108,7 @@ async function checkSlotStock(
     wanted.set(line.productId, row);
   }
   for (const [productId, row] of wanted) {
-    const left = Math.max(0, (daily.get(productId) ?? 0) - (booked.get(key(productId, start)) ?? 0));
+    const left = unitsLeft(stockOf.get(productId), productId, start, booked);
     if (row.units > left) {
       const message =
         left === 0
