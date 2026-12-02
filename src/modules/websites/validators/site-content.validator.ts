@@ -222,6 +222,7 @@ const link = Joi.object({
   iconPosition: Joi.string()
     .valid(...LINK_ICON_POSITIONS)
     .optional(),
+  iconOnly: Joi.boolean().optional(),
   openInNewTab: Joi.boolean().optional(),
 }).meta(meta({ kind: "link" }));
 
