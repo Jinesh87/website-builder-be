@@ -33,7 +33,9 @@ import { websiteService } from "./website.service.js";
 const MB = 1024 * 1024;
 const MAX_PACKAGE_BYTES = 50 * MB;
 const MAX_FILES = 300;
-const MAX_HTML_BYTES = 2 * MB;
+/** A lone .html upload may be as big as the package (it often embeds its images); each page in a zip is capped lower. */
+const MAX_SINGLE_HTML_BYTES = MAX_PACKAGE_BYTES;
+const MAX_ZIP_HTML_BYTES = 5 * MB;
 const MAX_PAGES = 20;
 const MAX_CSS_BYTES = 2 * MB;
 const MAX_SAVED_COMPONENTS = 40;
@@ -366,7 +368,7 @@ type LoadedDocument = {
 };
 
 function loadDocument(htmlPath: string, html: string, files: FileMap, externalCss: Map<string, string>): LoadedDocument {
-  if (Buffer.byteLength(html) > MAX_HTML_BYTES * 2) {
+  if (Buffer.byteLength(html) > MAX_SINGLE_HTML_BYTES * 2) {
     throw new AppError(413, `HTML file too large: ${htmlPath}`, "IMPORT_HTML_TOO_LARGE");
   }
   const $ = cheerio.load(html);
@@ -593,9 +595,15 @@ export function readImportPackage(fileName: string, buffer: Buffer): { files: Fi
   const files = unpackPackage(fileName, buffer);
   const map = toFileMap(files);
   const htmlPaths = listHtmlFiles(files);
+  const lower = fileName.toLowerCase();
+  const maxHtmlBytes = lower.endsWith(".html") || lower.endsWith(".htm") ? MAX_SINGLE_HTML_BYTES : MAX_ZIP_HTML_BYTES;
   for (const htmlPath of htmlPaths) {
-    if ((map.get(htmlPath)?.length ?? 0) > MAX_HTML_BYTES) {
-      throw new AppError(413, `HTML file too large: ${htmlPath}`, "IMPORT_HTML_TOO_LARGE");
+    if ((map.get(htmlPath)?.length ?? 0) > maxHtmlBytes) {
+      throw new AppError(
+        413,
+        `HTML file too large: ${htmlPath} (each page must be under ${maxHtmlBytes / MB} MB).`,
+        "IMPORT_HTML_TOO_LARGE",
+      );
     }
   }
   return { files: map, htmlPaths };
