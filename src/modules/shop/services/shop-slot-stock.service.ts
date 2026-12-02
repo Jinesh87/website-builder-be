@@ -28,9 +28,12 @@ function unitsLeft(slotStock: unknown, productId: string, start: Date, booked: A
 }
 
 async function slotSetup(db: Db, websiteId: string) {
-  const website = await db.website.findUnique({ where: { id: websiteId }, select: { shopDeliverySlots: true } });
+  const website = await db.website.findUnique({
+    where: { id: websiteId },
+    select: { shopDeliverySlots: true, shopShowStockCount: true },
+  });
   const config = parseDeliverySlots(website?.shopDeliverySlots);
-  return config?.dailyStock ? config : null;
+  return config?.dailyStock ? { ...config, showCount: website?.shopShowStockCount !== false } : null;
 }
 
 /** Public: what is left per slot for each product that sells from daily slot stock. */
@@ -38,9 +41,9 @@ export async function getSlotAvailability(
   websiteId: string,
   productIds: string[],
   now = new Date(),
-): Promise<{ enabled: boolean; products: Record<string, ProductSlotStock> }> {
+): Promise<{ enabled: boolean; showCount: boolean; products: Record<string, ProductSlotStock> }> {
   const config = await slotSetup(prisma, websiteId);
-  if (!config) return { enabled: false, products: {} };
+  if (!config) return { enabled: false, showCount: true, products: {} };
   const where = productIds.length > 0 ? { websiteId, id: { in: productIds } } : { websiteId };
   const rows = await prisma.product.findMany({ where, select: { id: true, slotStock: true }, take: 500 });
   const stocked = rows.filter((row) => usesSlotStock(config, row.slotStock));
@@ -66,7 +69,7 @@ export async function getSlotAvailability(
         : Object.fromEntries(dates.map((date) => [date, Math.max(0, whole - (booked.byDay.get(dayKey(row.id, date)) ?? 0))]));
     products[row.id] = { slots: list, next: list.find((slot) => slot.left > 0) ?? null, ...(dayLeft ? { dayLeft } : {}) };
   }
-  return { enabled: true, products };
+  return { enabled: true, showCount: config.showCount, products };
 }
 
 type Line = { productId: string | null; productName: string; quantity: number };

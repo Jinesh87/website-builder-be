@@ -47,6 +47,7 @@ export type WebsiteSummary = {
   shopReturnGuidelines: string[];
   /** Online shoppers may pick Cash on Delivery. */
   shopCodEnabled: boolean;
+  shopShowStockCount: boolean;
   /** Areas offered in the site's "Deliver to" picker. */
   shopDeliveryAreas: ShopDeliveryArea[];
   /** Delivery slot setup; null when never set. */
@@ -155,6 +156,7 @@ export type UpdateWebsiteInput = WebsiteInfoInput & {
   shopGstPercent?: number;
   shopPriceIncludesGst?: boolean;
   shopCodEnabled?: boolean;
+  shopShowStockCount?: boolean;
   shopDeliveryAreas?: ShopDeliveryArea[];
   /** Pass null to clear the slot setup. */
   shopDeliverySlots?: DeliverySlotsConfig | null;

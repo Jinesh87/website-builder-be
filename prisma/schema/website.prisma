@@ -29,6 +29,8 @@ model Website {
   shopPriceIncludesGst  Boolean             @default(true)
   /// When true, online shoppers may choose Cash on Delivery instead of paying online.
   shopCodEnabled        Boolean             @default(false)
+  /// When false, the live site hides stock numbers ("8 left", "12 in stock") and just says it's available.
+  shopShowStockCount    Boolean             @default(true)
   /// Delivery slot setup ({ enabled, daysAhead, cutoffMinutes, slots: [{ time, label?, enabled? }] }). Null = slots off.
   shopDeliverySlots     Json?
   /// Areas the shop delivers to ([{ name, pincode? }]); shown in the site's "Deliver to" picker. Empty = picker off.

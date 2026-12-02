@@ -213,4 +213,6 @@ export type PublicShopProduct = {
   returnDays: number | null;
   images: PublicShopImage[];
   variants: PublicShopVariant[];
+  /** Set when the shop hides stock numbers: say "In stock" instead of "12 in stock". */
+  hideStockCount?: true;
 };

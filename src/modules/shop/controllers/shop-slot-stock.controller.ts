@@ -36,7 +36,7 @@ export const shopSlotStockController = {
       const raw = typeof req.query.products === "string" ? req.query.products : "";
       const ids = raw.split(",").map((id) => id.trim()).filter((id) => GUID.test(id)).slice(0, 200);
       res.setHeader("Cache-Control", "no-store");
-      res.json({ slotStock: ids.length > 0 ? await getSlotAvailability(req.params.websiteId, ids) : { enabled: false, products: {} } });
+      res.json({ slotStock: ids.length > 0 ? await getSlotAvailability(req.params.websiteId, ids) : { enabled: false, showCount: true, products: {} } });
     } catch (error) {
       next(error);
     }

@@ -4,7 +4,12 @@ import type { PublicShopList, PublicShopListQuery, PublicShopProduct } from "../
 import { pagePublicCatalog, productInclude, toPublicProduct, type ProductRow } from "./shop.service.js";
 
 /** Shop-wide settings every public product needs (GST defaults, return window). */
-export type PublicShopSettings = { shopReturnDays: number | null; shopGstPercent: number; shopPriceIncludesGst: boolean };
+export type PublicShopSettings = {
+  shopReturnDays: number | null;
+  shopGstPercent: number;
+  shopPriceIncludesGst: boolean;
+  shopShowStockCount: boolean;
+};
 
 /** Listed products of one shop; the live site never shows unlisted ones, or ones in a hidden category. */
 function listedWhere(websiteId: string): Prisma.ProductWhereInput {
@@ -25,6 +30,7 @@ export class ShopPublicCatalogService {
         shopReturnDays: true,
         shopGstPercent: true,
         shopPriceIncludesGst: true,
+        shopShowStockCount: true,
         client: { select: { shopFeatureEnabled: true } },
       },
     });
@@ -33,6 +39,7 @@ export class ShopPublicCatalogService {
       shopReturnDays: website.shopReturnDays,
       shopGstPercent: website.shopGstPercent ?? 0,
       shopPriceIncludesGst: website.shopPriceIncludesGst !== false,
+      shopShowStockCount: website.shopShowStockCount !== false,
     };
   }
 
