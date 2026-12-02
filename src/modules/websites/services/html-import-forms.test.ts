@@ -1,3 +1,4 @@
+import * as cheerio from "cheerio";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { findContactFormFields, leadFromEntries, validateContactSubmission } from "./contact-submission.js";
@@ -59,4 +60,26 @@ test("forms without any required field still need a name and a way to reply", ()
   assert.deepEqual(fields.filter((f) => f.required).map((f) => f.id), ["name", "phone"]);
   // A select always has a value; on its own it is not an enquiry.
   assert.deepEqual(validateContactSubmission(fields, { need: "Plywood" }), { ok: false, error: 'Please fill in "Your name".' });
+});
+
+test("search forms are left alone: no contact marker, no spam trap, and contact forms are numbered without them", () => {
+  const html =
+    '<form class="search" role="search" data-wb-shop-search=""><input type="search" name="q"></form>' +
+    '<form><label>Name <input name="name"></label><button>Send</button></form>';
+  const out = prepareImportedForms(html);
+  const $ = cheerio.load(out, null, false);
+  const search = $("form").eq(0);
+  assert.equal(search.attr("data-wb-imported-form"), undefined);
+  assert.equal(search.find('input[name="_wb_hp"]').length, 0);
+  assert.equal($("form").eq(1).attr("data-wb-form-index"), "0");
+  assert.deepEqual(importedFormFields(out, 0)?.map((field) => field.id), ["name"]);
+});
+
+test("an old save of a search form gets its marker and spam trap removed", () => {
+  const old =
+    '<form role="search" data-wb-shop-search="" data-wb-imported-form="" data-wb-form-index="0"><input type="search" name="q">' +
+    '<input type="text" name="_wb_hp" tabindex="-1"></form>';
+  const $ = cheerio.load(prepareImportedForms(old), null, false);
+  assert.equal($("form").attr("data-wb-imported-form"), undefined);
+  assert.equal($('input[name="_wb_hp"]').length, 0);
 });

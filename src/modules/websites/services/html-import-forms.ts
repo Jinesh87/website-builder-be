@@ -54,10 +54,19 @@ function isRequired($: $, form: cheerio.Cheerio<Node>, control: cheerio.Cheerio<
 export function prepareImportedForms(html: string): string {
   if (!html.includes("<form")) return html;
   const $ = cheerio.load(html, null, false);
-  $("form").each((index, raw) => {
+  let index = 0;
+  $("form").each((_, raw) => {
     const form = $(raw);
+    // Search boxes (shop search) are not enquiry forms: no contact marker and no spam trap. The trap
+    // field would also stop Enter / the phone keyboard from submitting a one-box form.
+    if (form.attr("data-wb-shop-search") !== undefined || form.attr("role") === "search") {
+      form.removeAttr("data-wb-imported-form").removeAttr("data-wb-form-index");
+      form.find(`input[name="${HONEYPOT}"]`).remove();
+      return;
+    }
     form.attr("data-wb-imported-form", "");
     form.attr("data-wb-form-index", String(index));
+    index += 1;
     form.removeAttr("action").removeAttr("method");
 
     const renamed = new Map<string, string>();
