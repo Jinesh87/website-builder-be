@@ -4,9 +4,10 @@
  *  - scopes every selector under one import scope class (`:root`, `html`, `body` map onto the scope)
  *  - drops rules that match nothing inside a given section (per-section tree shaking)
  *  - rewrites url() references and prefixes @keyframes so imports never clash with the builder
- *  - turns viewport-width @media queries into `@container wb-site` so device previews stay responsive
+ *  - turns viewport-width @media queries into `@container wb-site` (and vw into cqw) so device previews stay responsive
  */
 import * as cheerio from "cheerio";
+import { definesOwnContainers, viewportWidthToContainer } from "./html-import-css-units.js";
 
 export type CssNode =
   | { kind: "rule"; selector: string; body: string }
@@ -478,12 +479,13 @@ export function prepareStylesheet(css: string, keyframePrefix: string): Prepared
     }
   };
   collectKeyframes(nodes);
+  const units = definesOwnContainers(css) ? (body: string) => body : viewportWidthToContainer;
 
   const transform = (list: CssNode[]): CssNode[] => {
     const out: CssNode[] = [];
     for (const node of list) {
       if (node.kind === "rule") {
-        const body = renameAnimations(node.body, keyframeRenames);
+        const body = units(renameAnimations(node.body, keyframeRenames));
         const rootParts: string[] = [];
         const otherParts: string[] = [];
         for (const part of splitSelectorList(node.selector)) {
@@ -514,7 +516,11 @@ export function prepareStylesheet(css: string, keyframePrefix: string): Prepared
       }
       if (/^(?:-webkit-|-moz-)?keyframes$/.test(node.name)) {
         const name = node.prelude.replace(/^["']|["']$/g, "").trim();
-        out.push({ ...node, prelude: keyframeRenames.get(name) ?? node.prelude });
+        out.push({
+          ...node,
+          prelude: keyframeRenames.get(name) ?? node.prelude,
+          body: node.body === null ? null : units(node.body),
+        });
         continue;
       }
       if (node.children) {
