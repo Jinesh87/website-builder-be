@@ -1,7 +1,8 @@
 model User {
   id              String     @id @default(uuid()) @db.Uuid
-  /// Null only for admin-created clients that log in with a username.
-  email           String?    @unique @db.VarChar(255)
+  /// Null only for admin-created clients that log in with a username. Unique among accounts that log in
+  /// with their email (no username); username accounts may share one, e.g. the agency's inbox (checked in code).
+  email           String?    @db.VarChar(255)
   /// Set only when a Super Admin issues the login credentials; stored lowercase.
   username        String?    @unique @db.VarChar(40)
   passwordHash    String     @db.VarChar(255)
@@ -44,6 +45,7 @@ model User {
   partner              Partner?                 @relation("PartnerUser")
   partnerReferrals     PartnerReferral[]        @relation("PartnerReferralUser")
 
+  @@index([email])
   @@index([clientId])
   @@index([role, status])
   @@map("users")

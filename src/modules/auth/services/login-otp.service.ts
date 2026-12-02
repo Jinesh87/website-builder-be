@@ -20,7 +20,7 @@ import { loginOtpRecipientsService } from "./login-otp-recipients.service.js";
 /** What a password-verified login is waiting on; the session is only issued once the code matches. */
 type PendingLogin = { userId: string; remember: boolean };
 
-type OtpUser = { id: string; email: string | null; fullName: string; role: string };
+type OtpUser = { id: string; email: string | null; username?: string | null; fullName: string; role: string };
 
 const challengeKey = (challengeId: string) => `auth:login-otp:challenge:${challengeId}`;
 
@@ -57,7 +57,8 @@ async function sendCode(challengeId: string, user: OtpUser): Promise<string[]> {
         fullName: user.fullName,
         code,
         expiresInMinutes: VERIFICATION_CODE_TTL_SECONDS / 60,
-        accountEmail: user.email ?? "",
+        // Shared inboxes get codes for many clients, so name the login the code is for.
+        accountEmail: user.username ?? user.email ?? "",
       }),
     ),
   );

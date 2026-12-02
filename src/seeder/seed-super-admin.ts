@@ -12,7 +12,7 @@ const DEFAULT_PASSWORD = "SuperAdmin@123";
  */
 export async function seedSuperAdmin(): Promise<void> {
   const email = env.SEED_SUPER_ADMIN_EMAIL;
-  const existing = await prisma.user.findUnique({ where: { email }, select: { id: true, role: true } });
+  const existing = await prisma.user.findFirst({ where: { email, username: null }, select: { id: true, role: true } });
 
   if (existing) {
     if (existing.role !== UserRole.SUPER_ADMIN) {

@@ -6,6 +6,7 @@ import { prisma } from "../../../config/prisma.js";
 import { Prisma } from "../../../generated/prisma/client.js";
 import { authService } from "../../auth/services/auth.service.js";
 import { revokePasswordResetToken } from "../../auth/utils/password-reset.js";
+import { emailTaken } from "../../auth/utils/login-email.js";
 import type {
   ClientDetailsInput,
   ClientListQuery,
@@ -165,7 +166,7 @@ export class ClientService {
       if (!email && !owner.username) {
         throw new AppError(400, "Email is required for clients who log in with their email.", "EMAIL_REQUIRED");
       }
-      await this.assertLoginAvailable({ email, username }, owner.id);
+      await this.assertLoginAvailable({ email, username: username ?? owner.username }, owner.id);
     }
 
     try {
@@ -279,11 +280,12 @@ export class ClientService {
     login: { email: string | null; username: string | null },
     exceptUserId?: string,
   ): Promise<void> {
-    const [emailOwner, usernameOwner] = await Promise.all([
-      login.email ? prisma.user.findUnique({ where: { email: login.email }, select: { id: true } }) : null,
+    // Username logins may share an email (e.g. the agency's inbox for login codes); email logins need their own.
+    const [emailUsed, usernameOwner] = await Promise.all([
+      login.email && !login.username ? emailTaken(login.email, exceptUserId) : false,
       login.username ? prisma.user.findUnique({ where: { username: login.username }, select: { id: true } }) : null,
     ]);
-    if (emailOwner && emailOwner.id !== exceptUserId) throw EMAIL_TAKEN();
+    if (emailUsed) throw EMAIL_TAKEN();
     if (usernameOwner && usernameOwner.id !== exceptUserId) throw USERNAME_TAKEN();
   }
 

@@ -36,6 +36,8 @@ import {
   revokePasswordResetToken,
 } from "../utils/password-reset.js";
 import { loginOtpService } from "./login-otp.service.js";
+import { loginOtpRecipientsService } from "./login-otp-recipients.service.js";
+import { emailTaken, loginUserIdByEmail, NO_USER_ID } from "../utils/login-email.js";
 import { clearPendingEmail, getPendingEmail, storePendingEmail } from "../utils/pending-email.js";
 import {
   assertCodeAccepted,
@@ -100,8 +102,9 @@ function canUsePasswordLink(status: UserStatus): boolean {
 }
 
 /** Usernames can't contain "@", so anything with one is treated as an email. */
-function identifierWhere(identifier: string): Prisma.UserWhereUniqueInput {
-  return identifier.includes("@") ? { email: identifier } : { username: identifier };
+async function identifierWhere(identifier: string): Promise<Prisma.UserWhereUniqueInput> {
+  if (!identifier.includes("@")) return { username: identifier };
+  return { id: (await loginUserIdByEmail(identifier)) ?? NO_USER_ID };
 }
 
 /** Prefixed so a typed identifier can never collide with a known account's user-id key. */
@@ -122,8 +125,7 @@ function lockedError(lockedUntil: Date) {
 export class AuthService {
   async signup(input: SignupInput): Promise<VerificationDispatch> {
     const email = input.email.toLowerCase();
-    const existing = await prisma.user.findUnique({ where: { email }, select: { id: true } });
-    if (existing) {
+    if (await emailTaken(email)) {
       throw new AppError(409, "An account with this email already exists.", "EMAIL_TAKEN");
     }
 
@@ -171,7 +173,10 @@ export class AuthService {
 
   async resendVerification(rawEmail: string): Promise<VerificationDispatch> {
     const email = rawEmail.toLowerCase();
-    const user = await prisma.user.findUnique({ where: { email }, include: { client: clientSelect } });
+    const user = await prisma.user.findUnique({
+      where: { id: (await loginUserIdByEmail(email)) ?? NO_USER_ID },
+      include: { client: clientSelect },
+    });
 
     // Unknown or already-verified addresses get the same response, without sending anything.
     if (!user || user.status !== UserStatus.PENDING_VERIFICATION) {
@@ -189,7 +194,10 @@ export class AuthService {
 
   async verifyEmail(rawEmail: string, code: string): Promise<AuthResult> {
     const email = rawEmail.toLowerCase();
-    const user = await prisma.user.findUnique({ where: { email }, include: { client: clientSelect } });
+    const user = await prisma.user.findUnique({
+      where: { id: (await loginUserIdByEmail(email)) ?? NO_USER_ID },
+      include: { client: clientSelect },
+    });
 
     if (!user) {
       throw new AppError(400, "The code is incorrect.", "INVALID_CODE");
@@ -214,7 +222,7 @@ export class AuthService {
   async login(input: LoginInput): Promise<AuthResult | LoginOtpChallenge> {
     const identifier = input.identifier.trim().toLowerCase();
     const user = await prisma.user.findUnique({
-      where: identifierWhere(identifier),
+      where: await identifierWhere(identifier),
       include: { client: clientSelect },
     });
     const lockKey = lockoutKey(user, identifier);
@@ -239,8 +247,10 @@ export class AuthService {
     }
 
     if (env.LOGIN_OTP_ENABLED) {
-      if (user.email) return loginOtpService.start(user, input.remember);
-      // Username-only accounts have nowhere to receive a code.
+      if ((await loginOtpRecipientsService.recipientsFor(user)).length > 0) {
+        return loginOtpService.start(user, input.remember);
+      }
+      // Username-only accounts without any email have nowhere to receive a code.
       logger.warn({ userId: user.id }, "Login code skipped: account has no email");
     }
 
@@ -341,7 +351,7 @@ export class AuthService {
   /** Always resolves without revealing whether the account exists. */
   async requestPasswordReset(rawEmail: string): Promise<void> {
     const email = rawEmail.toLowerCase();
-    const user = await prisma.user.findUnique({ where: { email } });
+    const user = await prisma.user.findUnique({ where: { id: (await loginUserIdByEmail(email)) ?? NO_USER_ID } });
     if (!user || !canUsePasswordLink(user.status)) {
       logger.info({ email }, "Password reset requested for unknown or suspended account");
       return;
@@ -446,8 +456,8 @@ export class AuthService {
     if (email === user.email) {
       throw new AppError(400, "This is already your email address.", "EMAIL_UNCHANGED");
     }
-    const taken = await prisma.user.findUnique({ where: { email }, select: { id: true } });
-    if (taken) {
+    // Username logins may share an email (e.g. the agency's inbox); email logins need their own.
+    if (!user.username && (await emailTaken(email, user.id))) {
       throw new AppError(409, "An account with this email already exists.", "EMAIL_TAKEN");
     }
 
@@ -483,13 +493,16 @@ export class AuthService {
 
   /** Step 2: the code proves the user owns the new address, so it's saved as verified. */
   async confirmEmailChange(userId: string, code: string): Promise<PublicUser> {
-    await this.findActiveUser(userId);
+    const current = await this.findActiveUser(userId);
     const email = await getPendingEmail(userId);
     if (!email) {
       throw new AppError(400, "The code has expired. Request a new one.", "CODE_EXPIRED");
     }
     assertCodeAccepted(await checkVerificationCode(userId, code, "email-change"));
     await clearPendingEmail(userId);
+    if (!current.username && (await emailTaken(email, userId))) {
+      throw new AppError(409, "An account with this email already exists.", "EMAIL_TAKEN");
+    }
 
     let user: UserWithClient;
     try {
