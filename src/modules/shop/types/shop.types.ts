@@ -130,7 +130,7 @@ export type PublicShopList = {
   group?: string;
   /** Selected food mark ("" = both). */
   diet?: ProductDiet | "";
-  /** Whether any product in this list carries a food mark (shows the Veg / Non-veg filter). */
+  /** Whether this list has both veg and non-veg products (shows the Veg / Non-veg filter). */
   hasDiet?: boolean;
   /** Categories with products, in site order, with their shelf group and tile note. */
   categoryInfo?: { name: string; group: string | null; note: string | null }[];

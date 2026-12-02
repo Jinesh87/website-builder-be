@@ -177,8 +177,9 @@ export class ShopPublicCatalogService {
         shop,
       ),
     );
-    // Before the food-mark filter: the Veg / Non-veg filter shows whenever this list has marked products.
-    const hasDiet = light.some((product) => product.diet);
+    // Before the food-mark filter: the Veg / Non-veg filter only helps when this list (category, group,
+    // search) has both kinds, e.g. not on Pork where everything is non-veg.
+    const hasDiet = light.some((product) => product.diet === "veg") && light.some((product) => product.diet === "nonveg");
     const paged = pagePublicCatalog(light, query);
     const categories = categoryRows.map((row) => row.name).sort((left, right) => left.localeCompare(right));
     const resolvedCategory =
