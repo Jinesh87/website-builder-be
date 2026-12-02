@@ -147,7 +147,7 @@ export function variantPhotos(
 
 export function toPublicProduct(
   product: ProductRow,
-  shop: { shopReturnDays: number | null; shopGstPercent: number; shopPriceIncludesGst: boolean },
+  shop: { shopReturnDays: number | null; shopGstPercent: number; shopPriceIncludesGst: boolean; shopShowStockCount?: boolean },
 ): PublicShopProduct {
   const optionSets = readOptionSets(product.optionSets);
   const gst = effectiveGst(product, shop);
@@ -175,6 +175,7 @@ export function toPublicProduct(
     returnDays: effectiveReturnDays(shop.shopReturnDays, product),
     images: readImages(product.images).map(({ url, alt }) => ({ url, alt })),
     variants,
+    ...(shop.shopShowStockCount === false ? { hideStockCount: true as const } : {}),
   };
 }
 

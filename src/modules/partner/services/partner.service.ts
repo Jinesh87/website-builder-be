@@ -21,6 +21,7 @@ import {
 } from "../../../generated/prisma/client.js";
 import { emailService } from "../../email/services/email.service.js";
 import { authService } from "../../auth/services/auth.service.js";
+import { loginUserIdByEmail, NO_USER_ID } from "../../auth/utils/login-email.js";
 import {
   createPasswordResetToken,
   INVITE_TOKEN_TTL_SECONDS,
@@ -730,7 +731,7 @@ export class PartnerService {
 
     if (!userId) {
       const existingUser = await prisma.user.findUnique({
-        where: { email: partner.email },
+        where: { id: (await loginUserIdByEmail(partner.email)) ?? NO_USER_ID },
       });
       if (existingUser) {
         userId = existingUser.id;

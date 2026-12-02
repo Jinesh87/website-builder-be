@@ -56,9 +56,16 @@ export class LoginOtpRecipientsService {
     if (count === 0) throw new AppError(404, "Email not found.", "NOT_FOUND");
   }
 
-  /** Every inbox the login code goes to for this user: Super Admin gets the extra list, everyone else only their own email. */
-  async recipientsFor(user: { role: string; email: string | null }): Promise<string[]> {
+  /**
+   * Every inbox the login code goes to: Super Admin gets the extra list; a client user also gets the
+   * client's other emails (e.g. the agency's inbox); everyone else only their own email.
+   */
+  async recipientsFor(user: { id: string; role: string; email: string | null }): Promise<string[]> {
     const own = user.email ? [user.email.toLowerCase()] : [];
+    if (user.role === UserRole.CLIENT) {
+      const row = await prisma.user.findUnique({ where: { id: user.id }, select: { client: { select: { otherEmails: true } } } });
+      return [...new Set([...own, ...(row?.client?.otherEmails ?? []).map((email) => email.toLowerCase())])];
+    }
     if (user.role !== UserRole.SUPER_ADMIN) return own;
     const extra = await prisma.loginOtpRecipient.findMany({ select: { email: true } });
     return [...new Set([...own, ...extra.map((row) => row.email)])];

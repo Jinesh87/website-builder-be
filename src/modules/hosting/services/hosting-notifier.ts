@@ -82,8 +82,9 @@ function adminMessage(event: HostingEvent, site: string, clientName: string): Me
   }
 }
 
-async function recipients(clientId: string) {
-  return prisma.user.findMany({
+/** Users with an email, plus the client's other emails (e.g. the agency's inbox), each address once. */
+async function recipients(clientId: string, client: { businessName: string; otherEmails: string[] } | null) {
+  const users = await prisma.user.findMany({
     where: {
       status: UserStatus.ACTIVE,
       email: { not: null },
@@ -91,11 +92,17 @@ async function recipients(clientId: string) {
     },
     select: { email: true, fullName: true, role: true },
   });
+  const seen = new Set(users.map((user) => user.email!.toLowerCase()));
+  const extra = (client?.otherEmails ?? [])
+    .map((email) => email.toLowerCase())
+    .filter((email) => !seen.has(email) && seen.add(email))
+    .map((email) => ({ email, fullName: client!.businessName, role: UserRole.CLIENT as string }));
+  return [...users, ...extra];
 }
 
 /** Emails can't be sent everywhere (not configured, admin-issued logins without email); in-app notices always are. */
 export async function notifyHosting(target: HostingNoticeTarget, event: HostingEvent): Promise<void> {
-  const client = await prisma.client.findUnique({ where: { id: target.clientId }, select: { businessName: true } });
+  const client = await prisma.client.findUnique({ where: { id: target.clientId }, select: { businessName: true, otherEmails: true } });
   const clientName = client?.businessName ?? "Client";
   const resolved = await hostingEmailTemplatesService.resolveClientEmail(event, target.websiteName, clientName);
   const forClient: Message = {
@@ -113,7 +120,7 @@ export async function notifyHosting(target: HostingNoticeTarget, event: HostingE
     notificationService.notifyAdmins({ kind, title: forAdmin.title, body: forAdmin.body, link: path, clientId: target.clientId }),
   ]);
 
-  const users = await recipients(target.clientId);
+  const users = await recipients(target.clientId, client);
   await Promise.all(
     users.map(async (user) => {
       const isAdmin = user.role === UserRole.SUPER_ADMIN;
