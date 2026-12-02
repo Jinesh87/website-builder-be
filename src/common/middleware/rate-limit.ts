@@ -1,3 +1,4 @@
+import type { UserRole } from "../constants/roles.js";
 import type { NextFunction, Request, Response } from "express";
 import { logger } from "../../config/logger.js";
 import { redis } from "../../config/redis.js";
@@ -8,12 +9,21 @@ type RateLimitOptions = {
   name: string;
   max: number;
   windowSeconds: number;
+  /** Count per signed-in user instead of per IP (falls back to the IP when no one is signed in). */
+  perUser?: boolean;
+  /** Requests these roles make are never limited. Needs `authenticate` to run first. */
+  exemptRoles?: readonly UserRole[];
 };
 
-/** Fixed-window limiter per client IP, backed by Redis. Fails open if Redis is unavailable. */
-export function rateLimit({ name, max, windowSeconds }: RateLimitOptions) {
+/** Fixed-window limiter per client IP (or per user), backed by Redis. Fails open if Redis is unavailable. */
+export function rateLimit({ name, max, windowSeconds, perUser, exemptRoles }: RateLimitOptions) {
   return async (req: Request, res: Response, next: NextFunction) => {
-    const key = `ratelimit:${name}:${req.ip ?? "unknown"}`;
+    if (req.user && exemptRoles?.includes(req.user.role)) {
+      next();
+      return;
+    }
+    const who = perUser && req.user ? `user:${req.user.id}` : (req.ip ?? "unknown");
+    const key = `ratelimit:${name}:${who}`;
     try {
       const count = await redis.incr(key);
       if (count === 1) {

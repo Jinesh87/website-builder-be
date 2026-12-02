@@ -106,7 +106,13 @@ websitesRouter.post(
 );
 websitesRouter.post(
   "/import-html",
-  rateLimit({ name: "website-import-html", max: 10, windowSeconds: 60 * 60 }),
+  rateLimit({
+    name: "website-import-html",
+    max: 10,
+    windowSeconds: 60 * 60,
+    perUser: true,
+    exemptRoles: [UserRole.SUPER_ADMIN],
+  }),
   receiveImportFile,
   validate(importHtmlWebsiteSchema),
   websiteController.importHtml,
