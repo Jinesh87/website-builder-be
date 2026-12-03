@@ -1,3 +1,4 @@
+import { sanitizeSvg } from "./svg-file.js";
 import { randomUUID } from "node:crypto";
 import { MediaKind } from "../../../common/constants/media.js";
 import { UserRole } from "../../../common/constants/roles.js";
@@ -338,18 +339,22 @@ export class MediaService {
     fileName: string;
     altText?: string;
   }): Promise<MediaFileView> {
-    // Imports may also carry the web fonts their CSS uses.
+    // Imports may also carry the web fonts their CSS uses, and SVG images (text, so they're cleaned first).
     const media = detectFile(input.buffer);
+    const svg = media ? null : sanitizeSvg(input.buffer);
+    const buffer = svg?.buffer ?? input.buffer;
     const detected =
-      media && (media.kind === MediaKind.IMAGE || media.kind === MediaKind.VIDEO) ? media : (detectIcon(input.buffer) ?? detectFont(input.buffer));
+      media && (media.kind === MediaKind.IMAGE || media.kind === MediaKind.VIDEO)
+        ? media
+        : (svg?.detected ?? detectIcon(input.buffer) ?? detectFont(input.buffer));
     if (!detected) {
       throw new AppError(400, `Unsupported media file in the import: ${input.fileName}`, "IMPORT_MEDIA_UNSUPPORTED");
     }
-    if (input.buffer.length > MAX_BYTES_BY_KIND[detected.kind]) {
+    if (buffer.length > MAX_BYTES_BY_KIND[detected.kind]) {
       throw new AppError(413, `File too large in the import: ${input.fileName}`, "IMPORT_MEDIA_TOO_LARGE");
     }
     return this.store(
-      { buffer: input.buffer, size: input.buffer.length, originalName: input.fileName },
+      { buffer, size: buffer.length, originalName: input.fileName },
       detected,
       {
         clientId: input.clientId,
