@@ -94,6 +94,9 @@ model Website {
   shopInvoiceDesign       ShopInvoiceDesign?
   shopCoupons             ShopCoupon[]
   shopCouponRedemptions   ShopCouponRedemption[]
+  shopWhatsApp            ShopWhatsAppConfig?
+  shopWhatsAppCampaigns   ShopWhatsAppCampaign[]
+  shopWhatsAppTemplates   ShopWhatsAppTemplate[]
 
   /// Target for (websiteId, clientId) foreign keys, which guarantee child rows
   /// can never point at a website owned by a different client.

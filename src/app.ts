@@ -31,6 +31,11 @@ import templateCategoriesRouter from "./modules/websites/template-category.route
 import shopRouter, { shopRazorpayWebhookRouter } from "./modules/shop/shop.routes.js";
 import { shopRazorpayOAuthRouter, shopRazorpayPartnerWebhookRouter } from "./modules/shop/shop-razorpay.routes.js";
 import shopAuthRouter from "./modules/shop/shop-auth.routes.js";
+import {
+  shopperWhatsAppOffersRouter,
+  shopWhatsAppAdminRouter,
+  shopWhatsAppWebhookRouter,
+} from "./modules/shop-whatsapp/shop-whatsapp.routes.js";
 import websitesRouter from "./modules/websites/website.routes.js";
 import adminEnquiriesRouter from "./modules/contact/admin-enquiry.routes.js";
 import contactRouter from "./modules/contact/contact.routes.js";
@@ -77,6 +82,7 @@ app.use("/api/shop/razorpay/webhook", shopRazorpayWebhookRouter);
 app.use("/api/shop/razorpay/partner-webhook", shopRazorpayPartnerWebhookRouter);
 app.use("/api/shop/razorpay/oauth", shopRazorpayOAuthRouter);
 app.use("/api/whatsapp/webhook", whatsappWebhookRouter);
+app.use("/api/shop/whatsapp/webhook/:websiteId", shopWhatsAppWebhookRouter);
 // Editor saves parse their own (larger) JSON body after sign-in; see EDITOR_SAVE_BODY_LIMIT.
 const EDITOR_SAVE_PATH = /^\/api\/websites\/[^/]+\/(draft|pages\/[^/]+\/content|imported-html\/rebuild)\/?$/;
 const jsonBody = express.json({ limit: "1mb" });
@@ -125,7 +131,9 @@ app.use("/api/pricing", publicPricingRouter);
 app.use("/api/internal/domains", domainSyncRouter);
 app.use("/api/websites/:id/domains", websiteDomainsRouter);
 app.use("/api/websites/:id/hosting", websiteHostingRouter);
+app.use("/api/shop/:websiteId/auth/whatsapp-offers", shopperWhatsAppOffersRouter);
 app.use("/api/shop/:websiteId/auth", shopAuthRouter);
+app.use("/api/websites/:id/shop/whatsapp", shopWhatsAppAdminRouter);
 app.use("/api/websites/:id/shop", shopRouter);
 app.use("/api/websites", websitesRouter);
 app.use("/api/media", mediaRouter);

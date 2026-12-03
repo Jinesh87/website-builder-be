@@ -172,6 +172,11 @@ model ShopCustomer {
   status          UserStatus @default(PENDING_VERIFICATION)
   emailVerifiedAt DateTime?  @db.Timestamptz(6)
   lastSignedInAt  DateTime?  @db.Timestamptz(6)
+  /// The shopper ticked "Send me offers on WhatsApp". Only they can turn it on; a STOP reply turns it off.
+  whatsappOffers  Boolean    @default(false)
+  /// When they last turned it on (proof of consent) and when they last turned it off.
+  whatsappOffersAt     DateTime? @db.Timestamptz(6)
+  whatsappOffersStopAt DateTime? @db.Timestamptz(6)
   createdAt       DateTime   @default(now()) @db.Timestamptz(6)
   updatedAt       DateTime   @updatedAt @db.Timestamptz(6)
 
@@ -182,6 +187,7 @@ model ShopCustomer {
   orders        ShopOrder[]
   addresses     ShopCustomerAddress[]
   couponRedemptions ShopCouponRedemption[]
+  whatsappMessages  ShopWhatsAppMessage[]
 
   @@unique([websiteId, email])
   @@index([websiteId, status])

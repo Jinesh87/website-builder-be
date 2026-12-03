@@ -9,6 +9,7 @@
  * Meta's rules checked by validateBody: no placeholder at the very start or end, a length limit, and slot
  * values without line breaks (see cleanParam).
  */
+import { compileNamedBody, NAMED_PLACEHOLDER, templateTextProblem } from "./whatsapp-template-rules.js";
 import { formatInr } from "../../wallet/services/wallet.service.js";
 import type { AutopayStopReason, HostingEvent } from "../../hosting/types/hosting-events.js";
 import { formatBillingDate, formatPeriod } from "../../hosting/services/hosting-period.js";
@@ -118,31 +119,14 @@ export function templateDef(kind: HostingNoticeKind): WhatsAppTemplateDef {
   return HOSTING_TEMPLATES.find((item) => item.kind === kind)!;
 }
 
-const PLACEHOLDER = /\{([A-Za-z]+)\}/g;
-
 /** "Hello {name}" → { metaBody: "Hello {{1}}", keys: ["name"] }. Each use of a placeholder is its own slot. */
 export function compileBody(body: string): { metaBody: string; keys: string[] } {
-  const keys: string[] = [];
-  const metaBody = body.replace(PLACEHOLDER, (_, key: string) => {
-    keys.push(key);
-    return `{{${keys.length}}}`;
-  });
-  return { metaBody, keys };
+  return compileNamedBody(body);
 }
 
 /** Why Meta would reject this text, or null when it's fine to submit. */
 export function validateBody(kind: HostingNoticeKind, body: string): string | null {
-  const text = body.trim();
-  if (!text) return "Enter the message text.";
-  if (text.length > MAX_BODY_LENGTH) return `Keep the message under ${MAX_BODY_LENGTH} characters.`;
-  const allowed = new Set(templateDef(kind).placeholders.map((item) => item.key));
-  const unknown = [...text.matchAll(PLACEHOLDER)].map((match) => match[1]!).filter((key) => !allowed.has(key));
-  if (unknown.length) return `Unknown placeholder {${unknown[0]}}. Use: ${[...allowed].map((key) => `{${key}}`).join(", ")}.`;
-  if (/\{\{|\}\}/.test(text)) return "Use named placeholders like {name}, not {{1}}.";
-  if (/^\{[A-Za-z]+\}/.test(text)) return "WhatsApp doesn't allow a placeholder at the very start. Add a word before it.";
-  if (/\{[A-Za-z]+\}$/.test(text)) return "WhatsApp doesn't allow a placeholder at the very end. Add a few words after it.";
-  if (/\{[A-Za-z]+\} ?\{[A-Za-z]+\}/.test(text)) return "Put some words between two placeholders.";
-  return null;
+  return templateTextProblem(body, templateDef(kind).placeholders.map((item) => item.key), MAX_BODY_LENGTH);
 }
 
 const AUTOPAY_STOPPED_REASON: Record<AutopayStopReason, string> = {
@@ -213,5 +197,5 @@ export function paramsFor(body: string, values: Record<string, string>): string[
 
 /** The text with placeholders filled, for previews. */
 export function fillBody(body: string, values: Record<string, string>): string {
-  return body.replace(PLACEHOLDER, (match, key: string) => values[key] ?? match);
+  return body.replace(NAMED_PLACEHOLDER, (match, key: string) => values[key] ?? match);
 }

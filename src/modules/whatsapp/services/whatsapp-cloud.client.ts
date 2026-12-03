@@ -25,7 +25,7 @@ export function graphErrorMessage(body: unknown, httpStatus: number): string {
   return `${text ?? "WhatsApp API request failed."}${error.code ? ` (code ${error.code})` : ""}`.slice(0, 300);
 }
 
-async function graph<T>(path: string, token: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+export async function graph<T>(path: string, token: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`${GRAPH}${path}`, {

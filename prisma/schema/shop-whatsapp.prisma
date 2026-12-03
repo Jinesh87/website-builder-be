@@ -1,0 +1,122 @@
+/// A shop's own WhatsApp Cloud API number, pasted by the shop owner (like their Razorpay keys), used to send
+/// offers to shoppers who opted in. Secrets are AES-256-GCM encrypted.
+model ShopWhatsAppConfig {
+  websiteId          String    @id @db.Uuid
+  clientId           String    @db.Uuid
+  phoneNumberId      String    @db.VarChar(64)
+  businessAccountId  String    @db.VarChar(64)
+  /// Meta app ID; template sample images are uploaded through it.
+  appId              String    @db.VarChar(64)
+  accessTokenCipher  String    @db.Text
+  /// Meta app secret; signs this shop's webhook calls.
+  appSecretCipher    String    @db.Text
+  webhookVerifyToken String    @db.VarChar(64)
+  /// The number as WhatsApp shows it, read from Meta when the keys are saved.
+  displayPhone       String    @db.VarChar(40)
+  verifiedName       String    @db.VarChar(200)
+  enabled            Boolean   @default(true)
+  /// Last time Meta called the webhook; shows the owner the webhook is connected.
+  webhookSeenAt      DateTime? @db.Timestamptz(6)
+  createdAt          DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @db.Timestamptz(6)
+
+  website Website @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
+
+  @@unique([websiteId, clientId])
+  @@index([clientId])
+  @@map("shop_whatsapp_configs")
+}
+
+/// An offer layout the shop owner sends with: one product, or a carousel of a fixed number of products.
+/// Its text is edited in versions; each version is a separate template at Meta ("offer_ab12cd34_v2").
+model ShopWhatsAppTemplate {
+  id         String    @id @default(uuid()) @db.Uuid
+  websiteId  String    @db.Uuid
+  clientId   String    @db.Uuid
+  /// The owner's name for it, e.g. "Weekend sale".
+  label      String    @db.VarChar(60)
+  /// "SINGLE" (one product) or "CAROUSEL" (cardCount products as swipeable cards).
+  kind       String    @db.VarChar(10)
+  /// Products per offer: 1 for SINGLE, 2–10 for CAROUSEL. Meta fixes this when it approves the template.
+  cardCount  Int       @default(1)
+  archivedAt DateTime? @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt  DateTime  @updatedAt @db.Timestamptz(6)
+
+  website   Website                       @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
+  versions  ShopWhatsAppTemplateVersion[]
+  campaigns ShopWhatsAppCampaign[]
+
+  @@index([websiteId, createdAt])
+  @@index([clientId])
+  @@map("shop_whatsapp_templates")
+}
+
+/// One text of a template. Versions are never changed: an edit is a new version, submitted to Meta for review,
+/// while the newest approved version keeps sending.
+model ShopWhatsAppTemplateVersion {
+  id          String    @id @default(uuid()) @db.Uuid
+  templateId  String    @db.Uuid
+  version     Int
+  /// Meta template name.
+  metaName    String    @db.VarChar(100)
+  /// Message text with named placeholders. For a carousel, the text above the cards.
+  body        String    @db.Text
+  /// Carousel only: the text on every card, e.g. "*{product}* now {price}".
+  cardBody    String?   @db.Text
+  /// The live site address its Buy now buttons open.
+  baseUrl     String    @db.VarChar(300)
+  /// Null until it's sent to Meta for review.
+  submittedAt DateTime? @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(6)
+
+  template ShopWhatsAppTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+
+  @@unique([templateId, version])
+  @@map("shop_whatsapp_template_versions")
+}
+
+/// One offer the shop owner sent: one or more products and their offer line, to every shopper opted in at the time.
+model ShopWhatsAppCampaign {
+  id          String   @id @default(uuid()) @db.Uuid
+  websiteId   String   @db.Uuid
+  clientId    String   @db.Uuid
+  templateId  String?  @db.Uuid
+  /// `[{ productId, name, priceText }]` in card order; copied so the history still reads after products change.
+  products    Json     @default("[]")
+  offerText   String   @db.VarChar(300)
+  /// The Meta template version it went out with.
+  template    String   @db.VarChar(100)
+  recipients  Int
+  createdById String?  @db.Uuid
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  website       Website               @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
+  offerTemplate ShopWhatsAppTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  messages      ShopWhatsAppMessage[]
+
+  @@index([websiteId, createdAt])
+  @@index([clientId])
+  @@map("shop_whatsapp_campaigns")
+}
+
+/// One offer message to one shopper, with its delivery status from the shop's webhook.
+model ShopWhatsAppMessage {
+  id          String                @id @default(uuid()) @db.Uuid
+  campaignId  String                @db.Uuid
+  customerId  String?               @db.Uuid
+  /// Digits only, with country code.
+  toPhone     String                @db.VarChar(20)
+  status      WhatsAppMessageStatus
+  waMessageId String?               @unique @db.VarChar(128)
+  error       String?               @db.VarChar(300)
+  createdAt   DateTime              @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime              @updatedAt @db.Timestamptz(6)
+
+  campaign ShopWhatsAppCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  customer ShopCustomer?        @relation(fields: [customerId], references: [id], onDelete: SetNull)
+
+  @@index([campaignId])
+  @@index([customerId])
+  @@map("shop_whatsapp_messages")
+}

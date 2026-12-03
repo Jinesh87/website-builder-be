@@ -8,7 +8,7 @@ import { prisma } from "../../../config/prisma.js";
 import { webhookStatus, whatsappMessageLog } from "./whatsapp-message-log.js";
 import { toWhatsAppNumber } from "./whatsapp-phone.js";
 
-const OPT_OUT_WORDS = new Set(["stop", "unsubscribe", "stop notifications"]);
+const OPT_OUT_WORDS = new Set(["stop", "unsubscribe", "stop notifications", "stop offers"]);
 
 /** X-Hub-Signature-256 is "sha256=" + HMAC-SHA256 of the raw body with the Meta app secret. */
 export function isValidSignature(rawBody: Buffer, header: string | undefined, appSecret: string): boolean {
