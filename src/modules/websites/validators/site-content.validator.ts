@@ -783,7 +783,16 @@ export const footerSchema = Joi.object({
   tagline: optionalText(200),
   description: optionalText(500),
   columns: Joi.array()
-    .items(Joi.object({ title: text(60).required(), links: Joi.array().items(link).max(12).required() }))
+    .items(
+      Joi.object({
+        title: text(60).required(),
+        links: Joi.array().items(link).max(12).required(),
+        iconLayout: Joi.string()
+          .valid("row", "stack")
+          .optional()
+          .description("Icon-only links: side by side (row, default) or one per line (stack)"),
+      }),
+    )
     .max(6)
     .required(),
   menu: Joi.array().items(link).max(12).optional(),
