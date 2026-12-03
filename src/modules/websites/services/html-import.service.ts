@@ -36,7 +36,7 @@ const MAX_FILES = 300;
 /** A lone .html upload may be as big as the package (it often embeds its images); each page in a zip is capped lower. */
 const MAX_SINGLE_HTML_BYTES = MAX_PACKAGE_BYTES;
 const MAX_ZIP_HTML_BYTES = 5 * MB;
-const MAX_PAGES = 20;
+const MAX_PAGES = 50;
 const MAX_CSS_BYTES = 2 * MB;
 const MAX_SAVED_COMPONENTS = 40;
 
@@ -204,9 +204,11 @@ function makeLinkRewriter(table: LinkTable, htmlPath: string): (href: string) =>
     }
     const resolved = resolveRelative(htmlPath, trimmed);
     if (!resolved) return trimmed;
-    const fileSlug = table.files.get(resolved);
-    if (!fileSlug) return trimmed;
     const fragment = trimmed.includes("#") ? trimmed.slice(trimmed.indexOf("#") + 1).toLowerCase() : "";
+    const fileSlug = table.files.get(resolved);
+    // A page that wasn't imported (or isn't in the package) still gets a site path, e.g. "treatments.html" →
+    // "/treatments": a bare file name isn't a valid link and would stop the whole site from saving.
+    if (!fileSlug) return /\.html?$/i.test(resolved) ? `${planForFile(resolved).slug}${fragment ? `#${fragment}` : ""}` : trimmed;
     if (fragment && table.views.has(fragment)) return table.views.get(fragment)!;
     return fragment ? `${fileSlug}#${fragment}` : fileSlug;
   };
