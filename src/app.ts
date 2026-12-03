@@ -22,6 +22,7 @@ import {
   websiteHostingRouter,
 } from "./modules/hosting/hosting.routes.js";
 import notificationsRouter from "./modules/notifications/notification.routes.js";
+import { whatsappSettingsRouter, whatsappWebhookRouter } from "./modules/whatsapp/whatsapp.routes.js";
 import mediaRouter from "./modules/media/media.routes.js";
 import adminTemplatesRouter from "./modules/websites/admin-template.routes.js";
 import publicTemplatesRouter from "./modules/websites/public-template.routes.js";
@@ -75,6 +76,7 @@ app.use("/api/payments/razorpay/webhook", razorpayWebhookRouter);
 app.use("/api/shop/razorpay/webhook", shopRazorpayWebhookRouter);
 app.use("/api/shop/razorpay/partner-webhook", shopRazorpayPartnerWebhookRouter);
 app.use("/api/shop/razorpay/oauth", shopRazorpayOAuthRouter);
+app.use("/api/whatsapp/webhook", whatsappWebhookRouter);
 // Editor saves parse their own (larger) JSON body after sign-in; see EDITOR_SAVE_BODY_LIMIT.
 const EDITOR_SAVE_PATH = /^\/api\/websites\/[^/]+\/(draft|pages\/[^/]+\/content|imported-html\/rebuild)\/?$/;
 const jsonBody = express.json({ limit: "1mb" });
@@ -102,6 +104,7 @@ app.use("/api/auth", authRouter);
 app.use("/api/admin/settings/email", emailSettingsRouter);
 app.use("/api/admin/settings/login-otp", loginOtpRecipientsRouter);
 app.use("/api/admin/settings/ai", aiSettingsRouter);
+app.use("/api/admin/settings/whatsapp", whatsappSettingsRouter);
 app.use("/api/account/ai-settings", clientAiSettingsRouter);
 app.use("/api/account/email", clientEmailRouter);
 app.use("/api/account/wallet", walletRouter);

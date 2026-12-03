@@ -8,6 +8,11 @@ model User {
   passwordHash    String     @db.VarChar(255)
   fullName        String     @db.VarChar(120)
   phone           String?    @db.VarChar(32)
+  /// Hosting notices also go to `phone` on WhatsApp. On by default when a phone is given; cleared when they reply STOP.
+  whatsappNotices Boolean    @default(false)
+  /// When the person turned WhatsApp notices off themselves (account switch or STOP reply). While set,
+  /// only they can turn them on again; a Super Admin can't.
+  whatsappOptedOutAt DateTime? @db.Timestamptz(6)
   role            UserRole
   status          UserStatus @default(PENDING_VERIFICATION)
   emailVerifiedAt DateTime?  @db.Timestamptz(6)

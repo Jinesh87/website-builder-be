@@ -4,6 +4,7 @@ import { logger } from "../../../config/logger.js";
 import { prisma } from "../../../config/prisma.js";
 import { emailService } from "../../email/services/email.service.js";
 import { notificationService } from "../../notifications/services/notification.service.js";
+import { notifyHostingByWhatsApp } from "../../whatsapp/services/whatsapp-hosting-notifier.js";
 import { formatConnects, formatInr } from "../../wallet/services/wallet.service.js";
 import type { AutoRenewal, AutopayStopReason, HostingEvent } from "../types/hosting-events.js";
 import { hostingEmailTemplatesService } from "./hosting-email-templates.service.js";
@@ -100,7 +101,10 @@ async function recipients(clientId: string, client: { businessName: string; othe
   return [...users, ...extra];
 }
 
-/** Emails can't be sent everywhere (not configured, admin-issued logins without email); in-app notices always are. */
+/**
+ * Emails can't be sent everywhere (not configured, admin-issued logins without email); in-app notices always are.
+ * WhatsApp goes to the client's users who turned it on, when the Super Admin has set it up.
+ */
 export async function notifyHosting(target: HostingNoticeTarget, event: HostingEvent): Promise<void> {
   const client = await prisma.client.findUnique({ where: { id: target.clientId }, select: { businessName: true, otherEmails: true } });
   const clientName = client?.businessName ?? "Client";
@@ -119,6 +123,10 @@ export async function notifyHosting(target: HostingNoticeTarget, event: HostingE
     notificationService.notifyClient(target.clientId, { kind, title: forClient.title, body: forClient.body, link: path }),
     notificationService.notifyAdmins({ kind, title: forAdmin.title, body: forAdmin.body, link: path, clientId: target.clientId }),
   ]);
+
+  const whatsapp = notifyHostingByWhatsApp(target, event).catch((error: unknown) => {
+    logger.warn({ err: error, websiteId: target.websiteId, kind }, "Hosting WhatsApp notices not sent");
+  });
 
   const users = await recipients(target.clientId, client);
   await Promise.all(
@@ -141,6 +149,7 @@ export async function notifyHosting(target: HostingNoticeTarget, event: HostingE
       }
     }),
   );
+  await whatsapp;
 }
 
 /** Notices never block billing: a failure is logged and the payment or status change stands. */

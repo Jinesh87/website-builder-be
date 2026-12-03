@@ -1,3 +1,4 @@
+import { newAccountConsent, selfConsent } from "../../whatsapp/services/whatsapp-consent.js";
 import { randomUUID } from "node:crypto";
 import { AppError } from "../../../common/errors/AppError.js";
 import { ClientSource, UserRole, UserStatus } from "../../../common/constants/roles.js";
@@ -81,6 +82,7 @@ function toPublicUser(user: UserWithClient): PublicUser {
     username: user.username,
     fullName: user.fullName,
     phone: user.phone,
+    whatsappNotices: user.whatsappNotices,
     role: user.role,
     status: user.status,
     emailVerified: user.emailVerifiedAt !== null,
@@ -137,6 +139,7 @@ export class AuthService {
           passwordHash: await hashPassword(input.password),
           fullName: input.fullName.trim(),
           phone: input.phone?.trim() || null,
+          ...newAccountConsent(input.phone),
           role: UserRole.CLIENT,
           status: UserStatus.PENDING_VERIFICATION,
           client: {
@@ -438,12 +441,16 @@ export class AuthService {
     await clearLoginLockout(userLockoutKey(userId));
   }
 
-  /** Phone is contact info only, so it's saved without verification. */
+  /**
+   * Phone is contact info only, so it's saved without verification. WhatsApp notices follow the
+   * person's own choice (see whatsapp-consent.ts): adding a phone turns them on unless they opted out.
+   */
   async updateProfile(userId: string, input: UpdateProfileInput): Promise<PublicUser> {
-    await this.findActiveUser(userId);
+    const current = await this.findActiveUser(userId);
+    const phone = input.phone === undefined ? current.phone : input.phone.trim() || null;
     const user = await prisma.user.update({
       where: { id: userId },
-      data: { phone: input.phone.trim() || null },
+      data: { phone, ...selfConsent(current, { phone, whatsappNotices: input.whatsappNotices }) },
       include: { client: clientSelect },
     });
     return toPublicUser(user);

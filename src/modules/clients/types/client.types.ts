@@ -7,6 +7,10 @@ export type ClientOwner = {
   /** Set only for clients whose login was created by a Super Admin. */
   username: string | null;
   phone: string | null;
+  /** Hosting notices also go to `phone` on WhatsApp. */
+  whatsappNotices: boolean;
+  /** Set when the client turned WhatsApp off themselves; the admin can't turn it on again then. */
+  whatsappOptedOutAt: string | null;
   status: UserStatus;
   emailVerified: boolean;
   lastSignedInAt: string | null;
@@ -49,6 +53,8 @@ export type ClientDetailsInput = {
   /** Only for clients that already log in with a username. */
   username?: string;
   phone?: string;
+  /** Omitted = the default (on when a phone is given) or unchanged. */
+  whatsappNotices?: boolean;
   address?: string;
   /** More contact emails; replaces the saved list when sent. */
   otherEmails?: string[];

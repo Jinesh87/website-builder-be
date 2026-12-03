@@ -12,6 +12,8 @@ const clientDetails = {
     .optional()
     .messages({ "string.pattern.base": "Enter a valid phone number" }),
   address: Joi.string().trim().max(500).allow("").optional(),
+  /** Omitted = the default (on when a phone is given) or unchanged. */
+  whatsappNotices: Joi.boolean().optional(),
   otherEmails: Joi.array()
     .items(Joi.string().trim().lowercase().email().max(255).messages({ "string.email": "Enter a valid email address" }))
     .max(10)

@@ -1,0 +1,72 @@
+/// Singleton (id = "default"), managed by the Super Admin: the platform's own WhatsApp Cloud API number,
+/// used for notices to clients (hosting reminders, payments). Secrets are AES-256-GCM encrypted.
+model WhatsAppConfig {
+  id                 String   @id @default("default") @db.VarChar(50)
+  /// "Phone number ID" from WhatsApp Manager / the Meta app (not the phone number itself).
+  phoneNumberId      String   @db.VarChar(64)
+  /// WhatsApp Business Account ID; templates are created and listed under it.
+  businessAccountId  String   @db.VarChar(64)
+  /// Permanent system-user access token.
+  accessTokenCipher  String   @db.Text
+  /// Meta app secret; signs webhook calls (X-Hub-Signature-256). Null = webhook not set up.
+  appSecretCipher    String?  @db.Text
+  /// Echoed back to Meta when it verifies the webhook URL.
+  webhookVerifyToken String   @db.VarChar(64)
+  enabled            Boolean  @default(false)
+  /// Per notice switch, e.g. {"RENEWAL_REMINDER": true}. Missing = on.
+  events             Json     @default("{}")
+  createdAt          DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime @updatedAt @db.Timestamptz(6)
+
+  @@map("whatsapp_config")
+}
+
+/// Meta reports a message as sent, then delivered, then read; failed can come at any point.
+enum WhatsAppMessageStatus {
+  SENT
+  DELIVERED
+  READ
+  FAILED
+}
+
+/// One WhatsApp message the platform sent, with its delivery status from the webhook.
+model WhatsAppMessage {
+  id          String                @id @default(uuid()) @db.Uuid
+  userId      String?               @db.Uuid
+  clientId    String?               @db.Uuid
+  /// Digits only, with country code, e.g. "919876543210".
+  toPhone     String                @db.VarChar(20)
+  /// What it was about, e.g. "HOSTING_RENEWAL_REMINDER" or "TEST".
+  kind        String                @db.VarChar(50)
+  template    String                @db.VarChar(100)
+  status      WhatsAppMessageStatus
+  /// Meta's message id ("wamid…"); null when the send itself failed.
+  waMessageId String?               @unique @db.VarChar(128)
+  error       String?               @db.VarChar(300)
+  createdAt   DateTime              @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime              @updatedAt @db.Timestamptz(6)
+
+  @@index([createdAt])
+  @@index([clientId, createdAt])
+  @@map("whatsapp_messages")
+}
+
+/// A Super Admin's edited text for one hosting notice. Every edit is submitted to Meta as a new template
+/// (e.g. "hosting_renewal_reminder_v2"), so the last approved text keeps sending while Meta reviews it.
+/// The built-in text is version 1 and lives in code (whatsapp-hosting-templates.ts).
+model WhatsAppTemplateVersion {
+  id        String    @id @default(uuid()) @db.Uuid
+  /// Hosting notice kind, e.g. "RENEWAL_REMINDER".
+  kind      String    @db.VarChar(40)
+  version   Int
+  /// Meta template name.
+  name      String    @unique @db.VarChar(100)
+  /// Text with named placeholders, e.g. "Hello {name}, …".
+  body      String    @db.Text
+  /// Set by "Reset to default"; retired versions are never sent again.
+  retiredAt DateTime? @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@unique([kind, version])
+  @@map("whatsapp_template_versions")
+}
