@@ -22,13 +22,13 @@ function escapeAttr(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-function absolute(url: string): string {
+export function absolute(url: string): string {
   if (url.startsWith("/") && !url.startsWith("//")) return `${env.API_PUBLIC_URL}${url}`;
   return url;
 }
 
 /** The file type for the `type` attribute: from a data URI, the media library row, or the extension. */
-async function mimeTypeOf(url: string): Promise<string | null> {
+export async function mimeTypeOf(url: string): Promise<string | null> {
   const dataType = /^data:(image\/[a-z0-9.+-]+)[;,]/i.exec(url)?.[1];
   if (dataType) return dataType.toLowerCase();
   const mediaId = MEDIA_FILE_URL.exec(url)?.[1];

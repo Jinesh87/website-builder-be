@@ -158,6 +158,24 @@ export class PublicSiteController {
     }
   };
 
+  /** Phone app files (/manifest.webmanifest, /sw.js). Revalidated every time so turning the app off reaches phones. */
+  serveAppFile = (file: "manifest" | "worker") => async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const identifier = extractIdentifier(req);
+      if (!identifier) {
+        return next();
+      }
+      const result = await liveSiteEngineService.renderAppFile(identifier, file, req.baseUrl || "");
+      res.status(result.statusCode);
+      res.setHeader("Content-Type", result.contentType);
+      res.setHeader("Cache-Control", "no-cache");
+      res.setHeader("X-Robots-Tag", "noindex");
+      res.send(result.html);
+    } catch (error) {
+      next(error);
+    }
+  };
+
   serveRobots = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const identifier = extractIdentifier(req);

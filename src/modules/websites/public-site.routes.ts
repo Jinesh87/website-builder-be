@@ -27,6 +27,12 @@ publicSiteRouter.use("/live/:subdomain", (req, res, next) => {
   if (req.path === "/robots.txt") {
     return publicSiteController.serveRobots(req, res, next);
   }
+  if (req.path === "/manifest.webmanifest") {
+    return publicSiteController.serveAppFile("manifest")(req, res, next);
+  }
+  if (req.path === "/sw.js") {
+    return publicSiteController.serveAppFile("worker")(req, res, next);
+  }
   return publicSiteController.servePage(req, res, next);
 });
 
@@ -55,6 +61,13 @@ publicSiteRouter.use((req, res, next) => {
   }
   if (req.path === "/robots.txt") {
     return publicSiteController.serveRobots(req, res, next);
+  }
+  // Phone app (PWA) files
+  if (req.path === "/manifest.webmanifest") {
+    return publicSiteController.serveAppFile("manifest")(req, res, next);
+  }
+  if (req.path === "/sw.js") {
+    return publicSiteController.serveAppFile("worker")(req, res, next);
   }
 
   // Skip internal API routes if any match

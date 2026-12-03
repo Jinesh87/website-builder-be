@@ -555,6 +555,16 @@ function flexibleVariant<T extends string>(
 
 export const themeSchema = Joi.object({
   favicon: image.optional().description("Browser-tab icon (square PNG or ICO). Leave out to use the website logo."),
+  app: Joi.object({
+    enabled: Joi.boolean().required(),
+    name: Joi.string().trim().max(45).allow("").optional(),
+    shortName: Joi.string().trim().max(12).allow("").optional(),
+    icon: image.optional(),
+    themeColor: Joi.string().pattern(HEX_COLOR).allow("").optional(),
+    installButton: Joi.boolean().optional(),
+  })
+    .optional()
+    .description("Phone app (installable PWA). Unset = not asked yet; enabled false = not an app."),
   language: Joi.string()
     .trim()
     .pattern(/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/)

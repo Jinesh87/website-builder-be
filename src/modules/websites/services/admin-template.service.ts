@@ -81,6 +81,7 @@ function toView(template: TemplateRow): AdminTemplateView {
     sourceWebsiteId: template.sourceWebsiteId,
     pages: (template.pages as unknown as TemplatePage[]).map(({ name, slug }) => ({ name, slug })),
     hasUnpublishedChanges: hasUnpublishedDesign(template.sourceWebsite?.draftUpdatedAt, template.sourceDraftUpdatedAt),
+    appReady: template.appReady,
     createdByName: template.createdBy?.fullName ?? null,
     updatedByName: template.updatedBy?.fullName ?? null,
     createdAt: template.createdAt.toISOString(),
@@ -305,18 +306,22 @@ export class AdminTemplateService {
     return toView(updated);
   }
 
-  /** Built-in templates can only be shown or hidden: the seeder rewrites their other fields on every boot. */
+  /** Built-in templates can only be shown or hidden (and offer the phone app): the seeder rewrites their other fields on every boot. */
   async updateDetails(templateId: string, input: PatchPlatformTemplateInput, actor: AuthUser): Promise<AdminTemplateView> {
     const template = await this.findPlatformOrThrow(templateId);
     if (template.archivedAt) throw new AppError(409, "Restore this template before editing it.", "TEMPLATE_ARCHIVED");
-    const { isActive, ...details } = input;
+    const { isActive, appReady, ...details } = input;
     if (templateOrigin(template) === "BUILT_IN" && Object.values(details).some((value) => value !== undefined)) {
       throw new AppError(400, "Built-in templates can only be shown or hidden.", "TEMPLATE_BUILT_IN");
     }
 
     const updated = await prisma.websiteTemplate.update({
       where: { id: template.id },
-      data: { ...(await detailsData({ ...details, isActive })), updatedById: actor.id },
+      data: {
+        ...(await detailsData({ ...details, isActive })),
+        ...(appReady !== undefined ? { appReady } : {}),
+        updatedById: actor.id,
+      },
       include: templateInclude,
     });
     logger.info({ templateId: updated.id, actorId: actor.id, fields: Object.keys(input) }, "Platform template details updated");

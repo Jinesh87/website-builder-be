@@ -260,6 +260,15 @@ function toPage(page: WebsiteWithPages["pages"][number]): PageView {
   };
 }
 
+/** Offers the phone app when the site was made from a template the Super Admin marked app-ready. */
+async function withAppReady(detail: WebsiteDetail): Promise<WebsiteDetail> {
+  if (detail.appReady) return detail;
+  const key = detail.draft.pages.find((page) => page.templateKey)?.templateKey;
+  if (!key) return detail;
+  const template = await prisma.websiteTemplate.findUnique({ where: { key }, select: { appReady: true } });
+  return template?.appReady ? { ...detail, appReady: true } : detail;
+}
+
 function toDetail(website: WebsiteWithPages, billingEnabled = false, reminderDays = 0): WebsiteDetail {
   let header = (website.header && typeof website.header === "object"
     ? website.header
@@ -360,6 +369,7 @@ function toDetail(website: WebsiteWithPages, billingEnabled = false, reminderDay
       website.shopCodEnabled === true ||
       readDeliverySlotSetup(website.shopDeliverySlots) !== null ||
       readDeliveryAreas(website.shopDeliveryAreas).length > 0,
+    appReady: theme.app !== undefined,
     draft: {
       theme,
       header: header ?? BLANK_HEADER,
@@ -722,7 +732,7 @@ export class WebsiteService {
       loadHostingRules(),
     ]);
     if (!website) throw NOT_FOUND();
-    return toDetail(website, rules.enabled, rules.reminderDays);
+    return withAppReady(toDetail(website, rules.enabled, rules.reminderDays));
   }
 
   /** `templateStudio` puts the website in the internal Template Studio; only the admin template API sets it. */
@@ -868,7 +878,7 @@ export class WebsiteService {
       "Website created",
     );
     const rules = await loadHostingRules();
-    return toDetail(website, rules.enabled, rules.reminderDays);
+    return withAppReady(toDetail(website, rules.enabled, rules.reminderDays));
   }
 
   async update(id: string, input: UpdateWebsiteInput, actor: AuthUser): Promise<WebsiteDetail> {
@@ -964,7 +974,7 @@ export class WebsiteService {
     const hostnames = (website.domains || []).map((d) => d.hostname);
     await liveSiteEngineService.purgeWebsiteCache(website.subdomain, hostnames);
     const rules = await loadHostingRules();
-    return toDetail(website, rules.enabled, rules.reminderDays);
+    return withAppReady(toDetail(website, rules.enabled, rules.reminderDays));
   }
 
   async delete(id: string, actor: AuthUser): Promise<void> {
