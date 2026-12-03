@@ -571,7 +571,8 @@ export type FooterData = {
   logoSize?: number;
   tagline?: string;
   description?: string;
-  columns: { title: string; links: LinkRef[] }[];
+  /** iconLayout: icon-only links side by side ("row", default) or one per line ("stack"). */
+  columns: { title: string; links: LinkRef[]; iconLayout?: "row" | "stack" }[];
   menu?: LinkRef[];
   contact?: FooterContact;
   social: LinkRef[];
