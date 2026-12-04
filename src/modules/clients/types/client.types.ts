@@ -25,6 +25,8 @@ export type ClientView = {
   source: ClientSource;
   /** When true, the client may turn a shop on for each website. */
   shopFeatureEnabled: boolean;
+  /** When true, the client may turn appointment booking on for each website. */
+  appointmentsFeatureEnabled: boolean;
   createdAt: string;
   updatedAt: string;
   /** The client's login account. Null only if the user row was removed manually. */

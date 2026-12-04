@@ -12,6 +12,7 @@ import {
   listClientsQuerySchema,
   setClientPasswordSchema,
   setShopFeatureSchema,
+  setAppointmentsFeatureSchema,
   updateClientSchema,
 } from "./validators/client.validator.js";
 
@@ -45,6 +46,12 @@ clientsRouter.get("/:id/ai-prices", byId, clientController.aiPrices);
 clientsRouter.put("/:id/ai-prices", byId, validate(updateClientPricingSchema), clientController.updateAiPrices);
 clientsRouter.patch("/:id", byId, validate(updateClientSchema), clientController.update);
 clientsRouter.patch("/:id/shop", byId, validate(setShopFeatureSchema), clientController.setShopFeature);
+clientsRouter.patch(
+  "/:id/appointments",
+  byId,
+  validate(setAppointmentsFeatureSchema),
+  clientController.setAppointmentsFeature,
+);
 clientsRouter.post("/:id/suspend", byId, clientController.suspend);
 clientsRouter.post("/:id/reactivate", byId, clientController.reactivate);
 clientsRouter.post(

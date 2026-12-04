@@ -61,3 +61,7 @@ export const setClientPasswordSchema = Joi.object({
 export const setShopFeatureSchema = Joi.object({
   shopFeatureEnabled: Joi.boolean().required(),
 });
+
+export const setAppointmentsFeatureSchema = Joi.object({
+  appointmentsFeatureEnabled: Joi.boolean().required(),
+});

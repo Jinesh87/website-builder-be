@@ -7,6 +7,7 @@ import { AppError } from "../../../common/errors/AppError.js";
 import type { AuthUser } from "../../../common/middleware/authenticate.js";
 import { logger } from "../../../config/logger.js";
 import { prisma } from "../../../config/prisma.js";
+import { appointmentsSwitch } from "./website-feature-switch.js";
 import {
   Prisma,
   WebsiteOfflineReason,
@@ -53,7 +54,7 @@ import { ensureTemplateStudio } from "./template-studio.js";
 
 
 const summaryInclude = {
-  client: { select: { businessName: true, isInternal: true, shopFeatureEnabled: true } },
+  client: { select: { businessName: true, isInternal: true, shopFeatureEnabled: true, appointmentsFeatureEnabled: true } },
   _count: { select: { pages: true } },
   generation: true,
   hosting: {
@@ -196,6 +197,8 @@ function toSummary(website: WebsiteWithSummary, billingEnabled: boolean, reminde
     isTemplateStudio: website.client?.isInternal ?? false,
     shopFeatureEnabled: website.client?.shopFeatureEnabled ?? false,
     shopEnabled: website.shopEnabled ?? false,
+    appointmentsFeatureEnabled: website.client?.appointmentsFeatureEnabled ?? false,
+    appointmentsEnabled: website.appointmentsEnabled ?? false,
     shopAllowGuestCheckout: website.shopAllowGuestCheckout ?? false,
     shopPosEnabled: website.shopPosEnabled ?? false,
     shopCancelUntilStatus:
@@ -893,6 +896,7 @@ export class WebsiteService {
       }
       data.shopEnabled = input.shopEnabled;
     }
+    Object.assign(data, await appointmentsSwitch(id, input));
     if (input.shopAllowGuestCheckout !== undefined) {
       data.shopAllowGuestCheckout = input.shopAllowGuestCheckout;
     }
