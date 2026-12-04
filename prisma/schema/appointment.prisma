@@ -1,0 +1,19 @@
+/// A time a visitor can book on a website that has appointments on. Times are stored as instants;
+/// the dashboard shows and creates them in Indian time.
+model AppointmentSlot {
+  id        String   @id @default(uuid()) @db.Uuid
+  websiteId String   @db.Uuid
+  clientId  String   @db.Uuid
+  startsAt  DateTime @db.Timestamptz(6)
+  endsAt    DateTime @db.Timestamptz(6)
+  /// How many people can book this slot.
+  capacity  Int      @default(1)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+
+  website Website @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
+
+  @@unique([websiteId, startsAt])
+  @@index([clientId])
+  @@map("appointment_slots")
+}

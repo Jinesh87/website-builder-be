@@ -1,6 +1,8 @@
 import type { Request, Response, NextFunction } from "express";
 import { env } from "../../../config/env.js";
 import { logger } from "../../../config/logger.js";
+import { createChallenge, verifyProof } from "../../contact-guard/contact-proof.js";
+import { spamVerdict } from "../../contact-guard/contact-spam.js";
 import { websiteEnquiryService } from "../../website-enquiries/website-enquiry.service.js";
 import {
   findContactFormFields,
@@ -16,6 +18,8 @@ import type { PublishSnapshot } from "../types/website.types.js";
 const THANK_YOU = "Thank you! Your message has been received.";
 /** Hidden input on contact forms; people never fill it, form-filling bots usually do. */
 const HONEYPOT_FIELD = "_wb_hp";
+/** The solved anti-bot challenge the live-site script sends with every form. */
+const PROOF_FIELD = "_wb_pow";
 
 /**
  * Client-only query flags must not enter the live-page cache key.
@@ -190,6 +194,19 @@ export class PublicSiteController {
     }
   };
 
+  /** A new anti-bot challenge for this website's contact forms. */
+  contactChallenge = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const identifier = extractIdentifier(req);
+      const website = identifier ? await liveSiteEngineService.resolveWebsite(identifier) : null;
+      if (!website) return res.status(404).json({ error: "Website not found or not published" });
+      res.setHeader("Cache-Control", "no-store");
+      return res.json(createChallenge(website.id));
+    } catch (error) {
+      next(error);
+    }
+  };
+
   submitContact = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const identifier = extractIdentifier(req);
@@ -241,10 +258,19 @@ export class PublicSiteController {
         };
       }
 
+      // Bots get the same thank-you as people, so they can't tell what stopped them.
+      const verdict = spamVerdict(await verifyProof(body[PROOF_FIELD], website.id), content.message);
+      if (verdict.action === "drop") {
+        logger.info({ websiteId: website.id, reason: verdict.reason }, "Contact submission dropped by the anti-bot check");
+        return res.status(200).json({ ok: true, message: THANK_YOU });
+      }
+
       // Saved for the owner's Enquiries tab, then emailed to the website's inbox; a failed email doesn't lose it.
-      const { enquiry, emailed } = await websiteEnquiryService.record(website.id, content);
+      const { enquiry, emailed } = await websiteEnquiryService.record(website.id, content, {
+        spamReason: verdict.action === "spam" ? verdict.reason : undefined,
+      });
       logger.info(
-        { websiteId: website.id, enquiryId: enquiry.id, fieldCount: content.fields.length, emailed },
+        { websiteId: website.id, enquiryId: enquiry.id, fieldCount: content.fields.length, emailed, verdict: verdict.action },
         "Contact lead submitted",
       );
 

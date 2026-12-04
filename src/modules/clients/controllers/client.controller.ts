@@ -38,6 +38,15 @@ export class ClientController {
     }
   };
 
+  setAppointmentsFeature = async (req: Request<IdParams>, res: Response, next: NextFunction) => {
+    try {
+      const { appointmentsFeatureEnabled } = req.body as { appointmentsFeatureEnabled: boolean };
+      res.json({ client: await clientService.setAppointmentsFeature(req.params.id, appointmentsFeatureEnabled, req.user!.id) });
+    } catch (error) {
+      next(error);
+    }
+  };
+
   setShopFeature = async (req: Request<IdParams>, res: Response, next: NextFunction) => {
     try {
       const { shopFeatureEnabled } = req.body as { shopFeatureEnabled: boolean };

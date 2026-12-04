@@ -12,6 +12,8 @@ model Website {
   seoToolsEnabled Boolean               @default(false)
   /// Client turned the shop on. Ignored unless the company's shop feature is enabled.
   shopEnabled     Boolean               @default(false)
+  /// Client turned appointment booking on. Ignored unless the company has the feature. Never on together with the shop.
+  appointmentsEnabled Boolean           @default(false)
   /// When true, shoppers can cart and checkout without creating an account.
   shopAllowGuestCheckout Boolean        @default(false)
   /// When true, the shop owner can sell in store from the POS till (Shop → POS).
@@ -98,6 +100,7 @@ model Website {
   shopWhatsAppCampaigns   ShopWhatsAppCampaign[]
   shopWhatsAppTemplates   ShopWhatsAppTemplate[]
   enquiries               WebsiteEnquiry[]
+  appointmentSlots        AppointmentSlot[]
 
   /// Target for (websiteId, clientId) foreign keys, which guarantee child rows
   /// can never point at a website owned by a different client.

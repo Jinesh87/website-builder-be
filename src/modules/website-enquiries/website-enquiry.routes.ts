@@ -5,7 +5,7 @@ import { authenticate, authorize } from "../../common/middleware/authenticate.js
 import { rateLimit } from "../../common/middleware/rate-limit.js";
 import { validate } from "../../common/middleware/validate.js";
 import { addEnquiryNoteSchema, enquiryReplySchema, listEnquiriesQuerySchema, updateEnquirySchema } from "../contact/contact.validator.js";
-import { websiteService } from "../websites/services/website.service.js";
+import { scopeFor, websiteService } from "../websites/services/website.service.js";
 import { websiteEnquiryService } from "./website-enquiry.service.js";
 import type { EnquiryListQuery, EnquiryReplyInput, UpdateEnquiryInput } from "./website-enquiry.types.js";
 
@@ -94,3 +94,14 @@ websiteEnquiriesRouter.delete(
 );
 
 export default websiteEnquiriesRouter;
+
+/** /api/website-enquiries/summary — New enquiries across the user's websites (sidebar badge, website picker). */
+export const websiteEnquiriesSummaryRouter = Router();
+websiteEnquiriesSummaryRouter.get(
+  "/summary",
+  authenticate,
+  authorize(UserRole.SUPER_ADMIN, UserRole.CLIENT, UserRole.PARTNER),
+  handle(async (req, res) => {
+    res.json(await websiteEnquiryService.newCounts(scopeFor(req.user!)));
+  }),
+);

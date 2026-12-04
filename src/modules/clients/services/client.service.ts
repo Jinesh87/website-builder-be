@@ -45,6 +45,7 @@ function toView(client: ClientWithOwner): ClientView {
     otherEmails: client.otherEmails,
     source: client.source,
     shopFeatureEnabled: client.shopFeatureEnabled,
+    appointmentsFeatureEnabled: client.appointmentsFeatureEnabled,
     createdAt: client.createdAt.toISOString(),
     updatedAt: client.updatedAt.toISOString(),
     owner: owner
@@ -153,6 +154,13 @@ export class ClientService {
     await this.findOrThrow(id);
     await prisma.client.update({ where: { id }, data: { shopFeatureEnabled } });
     logger.info({ clientId: id, actorId, shopFeatureEnabled }, "Client shop feature updated");
+    return this.get(id);
+  }
+
+  async setAppointmentsFeature(id: string, appointmentsFeatureEnabled: boolean, actorId: string): Promise<ClientView> {
+    await this.findOrThrow(id);
+    await prisma.client.update({ where: { id }, data: { appointmentsFeatureEnabled } });
+    logger.info({ clientId: id, actorId, appointmentsFeatureEnabled }, "Client appointments feature updated");
     return this.get(id);
   }
 

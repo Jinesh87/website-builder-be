@@ -38,7 +38,8 @@ import {
 } from "./modules/shop-whatsapp/shop-whatsapp.routes.js";
 import websitesRouter from "./modules/websites/website.routes.js";
 import adminEnquiriesRouter from "./modules/contact/admin-enquiry.routes.js";
-import websiteEnquiriesRouter from "./modules/website-enquiries/website-enquiry.routes.js";
+import websiteEnquiriesRouter, { websiteEnquiriesSummaryRouter } from "./modules/website-enquiries/website-enquiry.routes.js";
+import appointmentSlotsRouter from "./modules/appointments/appointment-slot.routes.js";
 import { searchConsoleSettingsRouter } from "./modules/search-console/search-console-settings.routes.js";
 import { searchConsoleSummaryRouter, websiteSearchConsoleRouter } from "./modules/search-console/search-console.routes.js";
 import contactRouter from "./modules/contact/contact.routes.js";
@@ -138,6 +139,8 @@ app.use("/api/websites/:id/hosting", websiteHostingRouter);
 app.use("/api/websites/:id/enquiries", websiteEnquiriesRouter);
 app.use("/api/websites/:id/search-console", websiteSearchConsoleRouter);
 app.use("/api/search-console", searchConsoleSummaryRouter);
+app.use("/api/websites/:id/appointments/slots", appointmentSlotsRouter);
+app.use("/api/website-enquiries", websiteEnquiriesSummaryRouter);
 app.use("/api/shop/:websiteId/auth/whatsapp-offers", shopperWhatsAppOffersRouter);
 app.use("/api/shop/:websiteId/auth", shopAuthRouter);
 app.use("/api/websites/:id/shop/whatsapp", shopWhatsAppAdminRouter);

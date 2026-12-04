@@ -9,8 +9,14 @@ const contactLimit = rateLimit({ name: "site-contact", max: 10, windowSeconds: 1
 const submitContact = (req: Request, res: Response, next: NextFunction) =>
   contactLimit(req, res, (error?: unknown) => (error ? next(error) : publicSiteController.submitContact(req, res, next)));
 
-// Public contact form endpoint for client websites
+const challengeLimit = rateLimit({ name: "site-contact-challenge", max: 60, windowSeconds: 10 * 60 });
+const contactChallenge = (req: Request, res: Response, next: NextFunction) =>
+  challengeLimit(req, res, (error?: unknown) => (error ? next(error) : publicSiteController.contactChallenge(req, res, next)));
+const isChallenge = (req: Request) => req.method === "GET" && (req.path === "/contact/challenge" || req.path === "/api/contact/challenge");
+
+// Public contact form endpoint for client websites, and its anti-bot challenge
 publicSiteRouter.post("/api/public/site/:subdomain/contact", submitContact);
+publicSiteRouter.get("/api/public/site/:subdomain/contact/challenge", contactChallenge);
 
 // Shared stylesheet and runtime of the live renderer, identical for every site.
 publicSiteRouter.get("/_wb/site.css", publicSiteController.serveAsset("css"));
@@ -21,6 +27,7 @@ publicSiteRouter.use("/live/:subdomain", (req, res, next) => {
   if (req.method === "POST" && (req.path === "/contact" || req.path === "/api/contact")) {
     return submitContact(req, res, next);
   }
+  if (isChallenge(req)) return contactChallenge(req, res, next);
   if (req.path === "/sitemap.xml") {
     return publicSiteController.serveSitemap(req, res, next);
   }
@@ -54,6 +61,7 @@ publicSiteRouter.use((req, res, next) => {
   if (req.method === "POST" && (req.path === "/contact" || req.path === "/api/contact")) {
     return submitContact(req, res, next);
   }
+  if (isChallenge(req)) return contactChallenge(req, res, next);
 
   // Intercept root sitemap & robots for the domain
   if (req.path === "/sitemap.xml") {
