@@ -123,9 +123,20 @@ export class WebsiteEnquiryService {
     return { items: rows.map(toView), total, page: query.page, pageSize: query.pageSize, counts };
   }
 
-  /** Enquiries still marked New, for the tab badge. */
+  /** Enquiries still marked New on one website, for its picker. */
   async newCount(websiteId: string): Promise<number> {
     return prisma.websiteEnquiry.count({ where: { websiteId, status: ContactInquiryStatus.NEW } });
+  }
+
+  /** New enquiries across every website the user may manage, per website, for the sidebar badge. */
+  async newCounts(websites: Prisma.WebsiteWhereInput): Promise<{ total: number; byWebsite: Record<string, number> }> {
+    const grouped = await prisma.websiteEnquiry.groupBy({
+      by: ["websiteId"],
+      where: { status: ContactInquiryStatus.NEW, website: websites },
+      _count: { _all: true },
+    });
+    const byWebsite = Object.fromEntries(grouped.map((group) => [group.websiteId, group._count._all]));
+    return { total: grouped.reduce((sum, group) => sum + group._count._all, 0), byWebsite };
   }
 
   async detail(websiteId: string, id: string): Promise<WebsiteEnquiryDetail> {
