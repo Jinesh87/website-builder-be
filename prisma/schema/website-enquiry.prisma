@@ -1,0 +1,50 @@
+/// A message sent from a contact form on a client's website. Kept even when the email to the owner fails.
+model WebsiteEnquiry {
+  id            String               @id @default(uuid()) @db.Uuid
+  websiteId     String               @db.Uuid
+  clientId      String               @db.Uuid
+  /// Counts per website: ENQ-1, ENQ-2, …
+  enquiryNumber Int
+  name          String               @db.VarChar(120)
+  /// Null when a customized form has no email field.
+  email         String?              @db.VarChar(255)
+  phone         String?              @db.VarChar(50)
+  subject       String               @db.VarChar(200)
+  /// Plain-text message; for a customized form, every answer as "Label: value" lines.
+  message       String               @db.VarChar(10000)
+  /// Customized forms only: `[{ label, value }]` in form order.
+  fields        Json                 @default("[]")
+  status        ContactInquiryStatus @default(NEW)
+  emailStatus   InquiryEmailStatus   @default(PENDING)
+  /// Short reason when the email to the website's inbox was not sent.
+  emailError    String?              @db.VarChar(300)
+  /// When the owner first opened it; null means unread.
+  readAt        DateTime?            @db.Timestamptz(6)
+  createdAt     DateTime             @default(now()) @db.Timestamptz(6)
+
+  website  Website                  @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
+  activity WebsiteEnquiryActivity[]
+
+  @@unique([websiteId, enquiryNumber])
+  @@index([websiteId, status, createdAt])
+  @@index([websiteId, createdAt])
+  @@index([clientId])
+  @@map("website_enquiries")
+}
+
+/// Timeline of a website enquiry: notes, replies, status changes and email attempts.
+model WebsiteEnquiryActivity {
+  id        String                     @id @default(uuid()) @db.Uuid
+  enquiryId String                     @db.Uuid
+  kind      ContactInquiryActivityKind
+  body      String?                    @db.VarChar(5000)
+  /// Null for automatic entries.
+  actorId   String?                    @db.Uuid
+  createdAt DateTime                   @default(now()) @db.Timestamptz(6)
+
+  enquiry WebsiteEnquiry @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+  actor   User?          @relation("WebsiteEnquiryActivityActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([enquiryId, createdAt])
+  @@map("website_enquiry_activity")
+}

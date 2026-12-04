@@ -1,10 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
-import { AppError } from "../../../common/errors/AppError.js";
 import { env } from "../../../config/env.js";
 import { logger } from "../../../config/logger.js";
-import { prisma } from "../../../config/prisma.js";
-import { clientEmailService, type WebsiteLead } from "../../email/services/client-email.service.js";
-import { emailService } from "../../email/services/email.service.js";
+import { websiteEnquiryService } from "../../website-enquiries/website-enquiry.service.js";
 import {
   findContactFormFields,
   leadFromEntries,
@@ -244,34 +241,12 @@ export class PublicSiteController {
         };
       }
 
-      // Identify destination recipient
-      let targetRecipient = website.contactEmail?.trim();
-      if (!targetRecipient) {
-        const client = await prisma.client.findUnique({
-          where: { id: website.clientId },
-          include: { users: { select: { email: true } } },
-        });
-        targetRecipient = client?.users?.[0]?.email ?? undefined;
-      }
-
-      const siteName = website.businessName || website.name;
+      // Saved for the owner's Enquiries tab, then emailed to the website's inbox; a failed email doesn't lose it.
+      const { enquiry, emailed } = await websiteEnquiryService.record(website.id, content);
       logger.info(
-        { websiteId: website.id, senderEmail: content.senderEmail, fieldCount: content.fields.length, targetRecipient },
+        { websiteId: website.id, enquiryId: enquiry.id, fieldCount: content.fields.length, emailed },
         "Contact lead submitted",
       );
-
-      if (targetRecipient) {
-        const lead: WebsiteLead = { to: targetRecipient, siteName, ...content };
-        try {
-          const sentByClient = await clientEmailService.sendWebsiteLead(website.clientId, lead);
-          if (!sentByClient) await emailService.sendContactFormLead(lead);
-        } catch (mailErr) {
-          logger.warn({ err: mailErr, websiteId: website.id }, "Failed to dispatch contact form notification email");
-          return next(mailErr);
-        }
-      } else {
-        return next(new AppError(422, "This site has no contact email yet. Add one in the website settings.", "CONTACT_EMAIL_MISSING"));
-      }
 
       return res.status(200).json({ ok: true, message: THANK_YOU });
     } catch (error) {

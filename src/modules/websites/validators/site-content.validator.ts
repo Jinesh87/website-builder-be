@@ -145,12 +145,28 @@ export type FieldMeta = {
 const meta = (value: FieldMeta) => value;
 const locked = meta({ ai: "locked" });
 
-const subMenuItem = Joi.object({
-  label: text(80).required(),
-  href: text(2048)
+/**
+ * "treatments.html" / "pages/about-us.htm" → "/treatments" / "/pages-about-us": a page file name left in a menu
+ * by an HTML import becomes the site path the import gives that page, instead of blocking the save.
+ */
+export function pageFileToPath(href: string): string {
+  const match = href.match(/^(?:\.\/)?([a-z0-9][a-z0-9/_ .-]*?)\.html?(#[^\s]*)?$/i);
+  if (!match || /^[a-z][a-z0-9+.-]*:/i.test(href)) return href;
+  const base = match[1]!.replace(/\/index$/i, "").replace(/^index$/i, "");
+  const slug = base.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  return `/${slug}${match[2] ?? ""}`;
+}
+
+const menuHref = () =>
+  text(2048)
+    .custom((value: string) => pageFileToPath(value))
     .pattern(SAFE_HREF)
     .required()
-    .messages({ "string.pattern.base": SAFE_HREF_MESSAGE }),
+    .messages({ "string.pattern.base": SAFE_HREF_MESSAGE });
+
+const subMenuItem = Joi.object({
+  label: text(80).required(),
+  href: menuHref(),
   description: optionalText(140),
   badge: optionalText(30),
   icon: optionalText(40),
@@ -158,10 +174,7 @@ const subMenuItem = Joi.object({
 
 const menuItem = Joi.object({
   label: text(80).required(),
-  href: text(2048)
-    .pattern(SAFE_HREF)
-    .required()
-    .messages({ "string.pattern.base": SAFE_HREF_MESSAGE }),
+  href: menuHref(),
   description: optionalText(140),
   badge: optionalText(30),
   icon: optionalText(40),

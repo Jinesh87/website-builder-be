@@ -7,6 +7,8 @@ export type PublicUser = {
   username: string | null;
   fullName: string;
   phone: string | null;
+  /** Hosting notices also go to `phone` on WhatsApp. */
+  whatsappNotices: boolean;
   role: UserRole;
   status: UserStatus;
   emailVerified: boolean;
@@ -43,8 +45,9 @@ export type ChangePasswordInput = {
 };
 
 export type UpdateProfileInput = {
-  /** Empty string clears the phone number. */
-  phone: string;
+  /** Empty string clears the phone number (and turns WhatsApp notices off). Omitted = unchanged. */
+  phone?: string;
+  whatsappNotices?: boolean;
 };
 
 export type VerificationDispatch = {

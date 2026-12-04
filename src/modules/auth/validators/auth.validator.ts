@@ -75,8 +75,9 @@ export const changePasswordSchema = Joi.object({
 });
 
 export const updateProfileSchema = Joi.object({
-  phone: phone.required(),
-});
+  phone: phone.optional(),
+  whatsappNotices: Joi.boolean().optional(),
+}).or("phone", "whatsappNotices");
 
 export const verifyEmailChangeSchema = Joi.object({
   code: verificationCode.required(),

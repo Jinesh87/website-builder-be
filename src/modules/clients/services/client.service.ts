@@ -7,6 +7,7 @@ import { Prisma } from "../../../generated/prisma/client.js";
 import { authService } from "../../auth/services/auth.service.js";
 import { revokePasswordResetToken } from "../../auth/utils/password-reset.js";
 import { emailTaken } from "../../auth/utils/login-email.js";
+import { adminConsent } from "../../whatsapp/services/whatsapp-consent.js";
 import type {
   ClientDetailsInput,
   ClientListQuery,
@@ -53,6 +54,8 @@ function toView(client: ClientWithOwner): ClientView {
           email: owner.email,
           username: owner.username,
           phone: owner.phone,
+          whatsappNotices: owner.whatsappNotices,
+          whatsappOptedOutAt: owner.whatsappOptedOutAt?.toISOString() ?? null,
           status: owner.status,
           emailVerified: owner.emailVerifiedAt !== null,
           lastSignedInAt: owner.lastSignedInAt?.toISOString() ?? null,
@@ -129,6 +132,7 @@ export class ClientService {
               passwordHash: await hashPassword(input.password),
               fullName: input.fullName.trim(),
               phone: emptyToNull(input.phone),
+              whatsappNotices: Boolean(emptyToNull(input.phone)) && input.whatsappNotices !== false,
               role: UserRole.CLIENT,
               status: UserStatus.ACTIVE,
             },
@@ -187,6 +191,7 @@ export class ClientService {
                   fullName: input.fullName.trim(),
                   email,
                   phone: emptyToNull(input.phone),
+                  ...adminConsent(owner, { phone: emptyToNull(input.phone), whatsappNotices: input.whatsappNotices }),
                   ...(username ? { username } : {}),
                 },
               }),

@@ -1,0 +1,39 @@
+/**
+ * A shop's WhatsApp webhook (/api/shop/whatsapp/webhook/:websiteId): delivery statuses for its offers, and
+ * Stop offers / STOP replies, which turn offers off for that shopper.
+ */
+import { prisma } from "../../../config/prisma.js";
+import { isStatusAdvance, webhookStatus } from "../../whatsapp/services/whatsapp-message-log.js";
+import { toWhatsAppNumber } from "../../whatsapp/services/whatsapp-phone.js";
+import { parseWebhook } from "../../whatsapp/services/whatsapp-webhook.js";
+
+async function applyStatus(websiteId: string, waMessageId: string, status: string, error: string | null): Promise<void> {
+  const next = webhookStatus(status);
+  if (!next) return;
+  const message = await prisma.shopWhatsAppMessage.findFirst({
+    where: { waMessageId, campaign: { websiteId } },
+    select: { id: true, status: true },
+  });
+  if (!message || !isStatusAdvance(message.status, next)) return;
+  await prisma.shopWhatsAppMessage.update({ where: { id: message.id }, data: { status: next, error: error?.slice(0, 300) ?? null } });
+}
+
+/** Turns offers off for every shopper of this shop whose phone is this WhatsApp number. */
+export async function stopOffers(websiteId: string, waNumber: string): Promise<number> {
+  const customers = await prisma.shopCustomer.findMany({
+    where: { websiteId, whatsappOffers: true, phone: { not: null } },
+    select: { id: true, phone: true },
+  });
+  const ids = customers.filter((customer) => toWhatsAppNumber(customer.phone) === waNumber).map((customer) => customer.id);
+  if (ids.length) {
+    await prisma.shopCustomer.updateMany({ where: { id: { in: ids } }, data: { whatsappOffers: false, whatsappOffersStopAt: new Date() } });
+  }
+  return ids.length;
+}
+
+export async function applyShopWebhook(websiteId: string, payload: unknown): Promise<void> {
+  const { statuses, optOuts } = parseWebhook(payload);
+  await prisma.shopWhatsAppConfig.updateMany({ where: { websiteId }, data: { webhookSeenAt: new Date() } });
+  for (const update of statuses) await applyStatus(websiteId, update.waMessageId, update.status, update.error);
+  for (const number of optOuts) await stopOffers(websiteId, number);
+}
