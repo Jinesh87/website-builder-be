@@ -95,10 +95,16 @@ export class WebsiteEnquiryService {
    * Saves a visitor's message, then emails the website's inbox. The enquiry is kept even if the email fails,
    * so the owner still sees it in the dashboard.
    */
-  async record(websiteId: string, input: WebsiteEnquiryInput): Promise<{ enquiry: WebsiteEnquiryView; emailed: boolean }> {
+  async record(
+    websiteId: string,
+    input: WebsiteEnquiryInput,
+    options: { spamReason?: string } = {},
+  ): Promise<{ enquiry: WebsiteEnquiryView; emailed: boolean }> {
     const site = await prisma.website.findUniqueOrThrow({ where: { id: websiteId }, select: enquirySiteSelect });
-    const row = await this.createNumbered(site, input);
-    logger.info({ websiteId, enquiryId: row.id, enquiryNumber: row.enquiryNumber }, "Website enquiry received");
+    const row = await this.createNumbered(site, input, options.spamReason);
+    logger.info({ websiteId, enquiryId: row.id, enquiryNumber: row.enquiryNumber, spam: Boolean(options.spamReason) }, "Website enquiry received");
+    // Likely spam waits in the Spam tab; the owner isn't emailed about it.
+    if (options.spamReason) return { enquiry: toView(row), emailed: false };
     const outcome = await this.notifyOwner(site, row, null);
     return { enquiry: toView({ ...row, ...outcome }), emailed: outcome.emailStatus === InquiryEmailStatus.SENT };
   }
@@ -225,7 +231,7 @@ export class WebsiteEnquiryService {
   }
 
   /** Numbers count up per website; two enquiries arriving together retry on the unique (websiteId, number). */
-  private async createNumbered(site: EnquirySite, input: WebsiteEnquiryInput): Promise<EnquiryRow> {
+  private async createNumbered(site: EnquirySite, input: WebsiteEnquiryInput, spamReason?: string): Promise<EnquiryRow> {
     const data = {
       websiteId: site.id,
       clientId: site.clientId,
@@ -235,6 +241,14 @@ export class WebsiteEnquiryService {
       subject: subjectOf(input.fields),
       message: input.message.trim().slice(0, 10_000),
       fields: input.fields,
+      ...(spamReason
+        ? {
+            status: ContactInquiryStatus.SPAM,
+            emailStatus: InquiryEmailStatus.SKIPPED,
+            emailError: "Not emailed: marked as spam automatically",
+            activity: { create: { kind: ContactInquiryActivityKind.NOTE, body: `Marked as spam automatically: ${spamReason}.` } },
+          }
+        : {}),
     };
     for (let attempt = 1; ; attempt += 1) {
       const { _max } = await prisma.websiteEnquiry.aggregate({ where: { websiteId: site.id }, _max: { enquiryNumber: true } });
