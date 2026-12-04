@@ -94,7 +94,7 @@ export const env = {
    * Unset = the "Search" tab says reports aren't set up yet.
    */
   GSC_SERVICE_ACCOUNT_JSON: process.env.GSC_SERVICE_ACCOUNT_JSON?.trim() || "",
-  /** Search Console property covering every *.PUBLIC_SITE_DOMAIN site. Default: sc-domain:<PUBLIC_SITE_DOMAIN>. */
+  /** Search Console property covering every platform site, e.g. sc-domain:bytezoraai.com. Unset = tried automatically. */
   GSC_PLATFORM_PROPERTY: process.env.GSC_PLATFORM_PROPERTY?.trim() || "",
 
   /** Renders live pages with the editor's components (frontend `site-renderer`). Falls back to the built-in renderer when unreachable. */

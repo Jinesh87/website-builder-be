@@ -13,8 +13,8 @@ export type GscQuery = {
   endDate: string;
   dimensions?: ("date" | "query" | "page")[];
   rowLimit?: number;
-  /** Only pages on this host (a property such as sc-domain:bytezora.site covers every subdomain). */
-  host?: string;
+  /** Only pages whose URL matches this regex (one property such as sc-domain:bytezoraai.com covers every site). */
+  pagePattern?: string;
 };
 
 /** Google refused: the service account can't read this property (not added as a user, or not verified). */
@@ -22,10 +22,19 @@ export class GscAccessError extends Error {}
 
 const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** Page filter for one host, with or without www, http or https. */
-export function hostFilter(host: string) {
-  const bare = host.replace(/^www\./, "");
-  return [{ filters: [{ dimension: "page", operator: "includingRegex", expression: `^https?://(www\\.)?${escapeRegex(bare)}(/|$)` }] }];
+/** URL regex for every page on one host, with or without www, http or https. */
+export function hostPattern(host: string): string {
+  return `^https?://(www\\.)?${escapeRegex(host.replace(/^www\./, ""))}(/|$)`;
+}
+
+/** URL regex for a site served under a path, e.g. https://api.bytezoraai.com/live/ayush-kameeya/… */
+export function livePathPattern(baseHost: string, subdomain: string): string {
+  return `^https?://${escapeRegex(baseHost)}/live/${escapeRegex(subdomain)}(/|\\?|#|$)`;
+}
+
+/** Google's page filter for a URL regex. */
+export function pageFilter(pattern: string) {
+  return [{ filters: [{ dimension: "page", operator: "includingRegex", expression: pattern }] }];
 }
 
 export class SearchConsoleClient {
@@ -63,7 +72,7 @@ export class SearchConsoleClient {
       dimensions: query.dimensions ?? [],
       rowLimit: query.rowLimit ?? 1000,
       dataState: "all",
-      ...(query.host ? { dimensionFilterGroups: hostFilter(query.host) } : {}),
+      ...(query.pagePattern ? { dimensionFilterGroups: pageFilter(query.pagePattern) } : {}),
     };
     const data = await this.call<{ rows?: GscRow[] }>(`/sites/${encodeURIComponent(property)}/searchAnalytics/query`, {
       method: "POST",

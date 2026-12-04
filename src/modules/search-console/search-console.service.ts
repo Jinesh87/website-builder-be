@@ -1,6 +1,7 @@
 /**
  * Website-wise Google Search Console reports. One Bytezora service account reads Search Console:
- * - subdomain sites (shop.bytezora.site) come from the platform property, filtered to that host;
+ * - platform sites (https://api.bytezoraai.com/live/<subdomain>, or <subdomain>.<PUBLIC_SITE_DOMAIN>) come from the
+ *   platform property (e.g. sc-domain:bytezoraai.com), filtered to that site's pages;
  * - a site on its own domain uses that domain's property when the service account has been added to it.
  * Results are cached for an hour (Google's data is 2–3 days behind anyway).
  */
@@ -11,7 +12,7 @@ import { logger } from "../../config/logger.js";
 import { prisma } from "../../config/prisma.js";
 import { redis } from "../../config/redis.js";
 import { scopeFor, websiteService } from "../websites/services/website.service.js";
-import { GscAccessError, SearchConsoleClient } from "./search-console.client.js";
+import { GscAccessError, SearchConsoleClient, hostPattern, livePathPattern } from "./search-console.client.js";
 import { buildReport, emptyReport } from "./search-console.report.js";
 import type { SearchRange, SearchReport, SearchSummaryRow } from "./search-console.types.js";
 
@@ -19,7 +20,32 @@ const CACHE_SECONDS = 3600;
 const SITES_TTL_MS = 10 * 60_000;
 
 type SiteRow = { id: string; name: string; subdomain: string; domains: { hostname: string }[] };
-type Target = { property: string; host: string };
+/** host: the address shown to the user; pagePattern: which page URLs belong to this site. */
+type Target = { property: string; host: string; pagePattern: string };
+
+const apiHost = () => new URL(env.API_PUBLIC_URL).hostname;
+const apexOf = (host: string) => host.split(".").slice(-2).join(".");
+
+/** Properties that may cover every platform site, most specific setting first. */
+export function platformCandidates(): string[] {
+  const api = apiHost();
+  return [
+    env.GSC_PLATFORM_PROPERTY,
+    `sc-domain:${apexOf(api)}`,
+    `https://${api}/`,
+    `sc-domain:${env.PUBLIC_SITE_DOMAIN}`,
+  ].filter(Boolean);
+}
+
+/** Where a platform site lives today: https://<api host>/live/<subdomain>; also matches <subdomain>.<PUBLIC_SITE_DOMAIN>. */
+function platformTarget(property: string, subdomain: string): Target {
+  const api = apiHost();
+  return {
+    property,
+    host: `${api}/live/${subdomain}`,
+    pagePattern: `(${livePathPattern(api, subdomain)})|(${hostPattern(`${subdomain}.${env.PUBLIC_SITE_DOMAIN}`)})`,
+  };
+}
 
 const siteSelect = {
   id: true,
@@ -47,10 +73,10 @@ export class SearchConsoleService {
       const bare = custom.replace(/^www\./, "");
       const candidates = [`sc-domain:${bare}`, `https://${custom}/`, `https://www.${bare}/`, `https://${bare}/`];
       const property = candidates.find((candidate) => properties.has(candidate));
-      if (property) return { property, host: custom };
+      if (property) return { property, host: custom, pagePattern: hostPattern(custom) };
     }
-    const platform = env.GSC_PLATFORM_PROPERTY || `sc-domain:${env.PUBLIC_SITE_DOMAIN}`;
-    return properties.has(platform) ? { property: platform, host: `${site.subdomain}.${env.PUBLIC_SITE_DOMAIN}` } : null;
+    const platform = platformCandidates().find((candidate) => properties.has(candidate));
+    return platform ? platformTarget(platform, site.subdomain) : null;
   }
 
   private async cached<T>(key: string, load: () => Promise<T>): Promise<T> {
@@ -65,13 +91,13 @@ export class SearchConsoleService {
   }
 
   private async reportFor(site: SiteRow, range: SearchRange): Promise<SearchReport> {
-    const fallbackHost = site.domains[0]?.hostname ?? `${site.subdomain}.${env.PUBLIC_SITE_DOMAIN}`;
+    const fallbackHost = site.domains[0]?.hostname ?? `${apiHost()}/live/${site.subdomain}`;
     if (!this.client.configured) return emptyReport("not_configured", fallbackHost, range);
     try {
       const target = await this.targetFor(site);
       if (!target) return emptyReport("not_verified", fallbackHost, range);
-      return await this.cached(`gsc:v1:report:${target.property}:${target.host}:${range.from}:${range.to}`, async () => {
-        const base = { startDate: range.from, endDate: range.to, host: target.host };
+      return await this.cached(`gsc:v2:report:${target.property}:${target.host}:${range.from}:${range.to}`, async () => {
+        const base = { startDate: range.from, endDate: range.to, pagePattern: target.pagePattern };
         const [totals, daily, queries, pages] = await Promise.all([
           this.client.query(target.property, base),
           this.client.query(target.property, { ...base, dimensions: ["date"] }),

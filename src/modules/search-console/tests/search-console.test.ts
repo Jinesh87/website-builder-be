@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createVerify, generateKeyPairSync } from "node:crypto";
 import { test } from "node:test";
 import { readServiceAccount, resetTokenCache, signedAssertion } from "../google-token.js";
-import { SearchConsoleClient, hostFilter } from "../search-console.client.js";
+import { SearchConsoleClient, hostPattern, livePathPattern } from "../search-console.client.js";
 import { buildReport, datesBetween } from "../search-console.report.js";
 import { rangeQuerySchema } from "../search-console.routes.js";
 import { SearchConsoleService } from "../search-console.service.js";
@@ -28,8 +28,17 @@ test("the sign-in token is a valid RS256 JWT for read-only Search Console", () =
   assert.equal(body.exp - body.iat, 3600);
 });
 
+test("live path filter matches only that site's pages under /live/<subdomain>", () => {
+  const regex = new RegExp(livePathPattern("api.bytezoraai.com", "ayush-kameeya"));
+  assert.ok(regex.test("https://api.bytezoraai.com/live/ayush-kameeya"));
+  assert.ok(regex.test("https://api.bytezoraai.com/live/ayush-kameeya/treatments"));
+  assert.ok(regex.test("https://api.bytezoraai.com/live/ayush-kameeya?x=1"));
+  assert.ok(!regex.test("https://api.bytezoraai.com/live/ayush-kameeya-2/"));
+  assert.ok(!regex.test("https://api.bytezoraai.com/live/other/"));
+});
+
 test("host filter matches only that site, with or without www", () => {
-  const regex = new RegExp(hostFilter("www.ara.bytezora.site")[0]!.filters[0]!.expression);
+  const regex = new RegExp(hostPattern("www.ara.bytezora.site"));
   assert.ok(regex.test("https://ara.bytezora.site/shop"));
   assert.ok(regex.test("https://www.ara.bytezora.site/"));
   assert.ok(!regex.test("https://ara.bytezora.site.evil.com/"));
@@ -79,9 +88,15 @@ test("picks the site's own domain property first, else the platform property fil
   const google = fakeGoogle(["sc-domain:bytezora.site", "sc-domain:arafresh.in"]);
   const service = new SearchConsoleService(new SearchConsoleClient(account, google.fetcher));
   const own = await service.targetFor({ id: "1", name: "ARA", subdomain: "ara", domains: [{ hostname: "www.arafresh.in" }] });
-  assert.deepEqual(own, { property: "sc-domain:arafresh.in", host: "www.arafresh.in" });
+  assert.equal(own?.property, "sc-domain:arafresh.in");
+  assert.equal(own?.host, "www.arafresh.in");
   const sub = await service.targetFor({ id: "2", name: "Gym", subdomain: "gym", domains: [{ hostname: "gymfit.com" }] });
-  assert.deepEqual(sub, { property: "sc-domain:bytezora.site", host: "gym.bytezora.site" });
+  assert.equal(sub?.property, "sc-domain:bytezora.site");
+  assert.match(sub!.host, /\/live\/gym$/);
+  const pattern = new RegExp(sub!.pagePattern);
+  assert.ok(pattern.test(`http://${sub!.host}/about`), "matches /live/gym pages");
+  assert.ok(pattern.test("https://gym.bytezora.site/"), "also matches the subdomain address");
+  assert.ok(!pattern.test(`http://${sub!.host.replace("gym", "gym2")}/`));
 });
 
 test("no access to any property → null (dashboard shows 'not connected yet')", async () => {
@@ -94,7 +109,7 @@ test("queries send dates, dimensions and the page filter to Google", async () =>
   resetTokenCache();
   const google = fakeGoogle([]);
   const client = new SearchConsoleClient(account, google.fetcher);
-  const rows = await client.query("sc-domain:bytezora.site", { startDate: "2026-11-01", endDate: "2026-11-28", dimensions: ["query"], host: "ara.bytezora.site" });
+  const rows = await client.query("sc-domain:bytezora.site", { startDate: "2026-11-01", endDate: "2026-11-28", dimensions: ["query"], pagePattern: hostPattern("ara.bytezora.site") });
   assert.equal(rows.length, 1);
   const call = google.calls.find((entry) => entry.url.includes("searchAnalytics"))!;
   assert.ok(call.url.includes(encodeURIComponent("sc-domain:bytezora.site")));
