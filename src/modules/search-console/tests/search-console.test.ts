@@ -117,3 +117,8 @@ test("queries send dates, dimensions and the page filter to Google", async () =>
   assert.deepEqual(body.dimensions, ["query"]);
   assert.equal(body.dimensionFilterGroups[0].filters[0].dimension, "page");
 });
+
+test("the connect email is the service account email, and empty when no key is set", () => {
+  assert.equal(new SearchConsoleClient(account, fakeGoogle([]).fetcher).email, account.client_email);
+  assert.equal(new SearchConsoleClient(null, fakeGoogle([]).fetcher).email, null);
+});

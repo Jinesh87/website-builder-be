@@ -41,6 +41,18 @@ websiteSearchConsoleRouter.get(
   }),
 );
 
+/** POST /api/websites/:id/search-console/recheck — after the owner connected their domain, look again. */
+websiteSearchConsoleRouter.post(
+  "/recheck",
+  authenticate,
+  roles,
+  validate(Joi.object({ id: Joi.string().guid().required() }), "params"),
+  handle(async (req, res) => {
+    await searchConsoleService.recheck(String(req.params.id), req.user!);
+    res.json({ ok: true });
+  }),
+);
+
 /** /api/search-console/summary?from&to — totals per website for the dashboard. */
 export const searchConsoleSummaryRouter = Router();
 searchConsoleSummaryRouter.get(

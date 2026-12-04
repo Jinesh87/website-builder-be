@@ -26,6 +26,10 @@ export type SearchReport = SearchRange & {
   queries: (SearchTotals & { query: string })[];
   /** Top pages, most clicks first. */
   pages: (SearchTotals & { page: string })[];
+  /** The website's own domain, when it has one (its owner connects it in their Search Console). */
+  customDomain?: string | null;
+  /** Email the owner adds as a user in their Search Console so we can read it. */
+  connectEmail?: string | null;
 };
 
 /** Website-wise overview for the client dashboard. */

@@ -116,7 +116,14 @@ export class SearchConsoleService {
   async report(websiteId: string, actor: AuthUser, range: SearchRange): Promise<SearchReport> {
     await websiteService.assertAccessible(websiteId, actor);
     const site = await prisma.website.findUniqueOrThrow({ where: { id: websiteId }, select: siteSelect });
-    return this.reportFor(site, range);
+    const report = await this.reportFor(site, range);
+    return { ...report, customDomain: site.domains[0]?.hostname ?? null, connectEmail: this.client.email };
+  }
+
+  /** "I've connected it": forget the cached property list so the next report asks Google again. */
+  async recheck(websiteId: string, actor: AuthUser): Promise<void> {
+    await websiteService.assertAccessible(websiteId, actor);
+    this.sites = null;
   }
 
   /** Totals for each published website the user may see (client dashboard). */

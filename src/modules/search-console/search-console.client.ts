@@ -47,6 +47,11 @@ export class SearchConsoleClient {
     return this.account !== null;
   }
 
+  /** The service account email a domain owner adds as a user in their own Search Console (not a secret). */
+  get email(): string | null {
+    return this.account?.client_email ?? null;
+  }
+
   private async call<T>(path: string, init: RequestInit = {}): Promise<T> {
     if (!this.account) throw new GscAccessError("Search Console is not set up");
     const token = await accessToken(this.account, this.fetcher);
