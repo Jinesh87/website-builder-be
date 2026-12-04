@@ -137,6 +137,15 @@ export class ClientEmailService {
     return true;
   }
 
+  /** Sends a ready email through the client's account. Returns false when they haven't switched one on. */
+  async sendRendered(clientId: string, params: { to: string; replyTo?: string; email: RenderedEmail }): Promise<boolean> {
+    const config = await prisma.clientEmailConfig.findUnique({ where: { clientId } });
+    if (!config?.enabled) return false;
+    const replyTo = params.replyTo ? { email: params.replyTo, name: config.fromName } : undefined;
+    await this.dispatch(config, { to: params.to, replyTo, email: params.email });
+    return true;
+  }
+
   async sendTest(clientId: string, to: string): Promise<void> {
     const config = await prisma.clientEmailConfig.findUnique({ where: { clientId } });
     if (!config) throw new AppError(400, "Save your email settings first.", "EMAIL_NOT_CONFIGURED");

@@ -374,11 +374,12 @@ export class EmailService {
     html: string;
     text: string;
     attachments?: EmailAttachment[];
+    replyTo?: string;
   }) {
     await this.send(
       params.to,
       () => ({ subject: params.subject, html: params.html, text: params.text }),
-      { attachments: params.attachments },
+      { attachments: params.attachments, replyTo: params.replyTo },
     );
   }
 

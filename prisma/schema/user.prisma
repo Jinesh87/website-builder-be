@@ -46,6 +46,7 @@ model User {
   inventoryMovements   InventoryMovement[]
   shopOrderStatusEvents ShopOrderStatusEvent[]
   enquiryActivity      ContactInquiryActivity[] @relation("ContactInquiryActivityActor")
+  websiteEnquiryActivity WebsiteEnquiryActivity[] @relation("WebsiteEnquiryActivityActor")
   questionnaireActivity QuestionnaireActivity[] @relation("QuestionnaireActivityActor")
   partner              Partner?                 @relation("PartnerUser")
   partnerReferrals     PartnerReferral[]        @relation("PartnerReferralUser")
