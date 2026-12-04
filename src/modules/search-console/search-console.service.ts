@@ -1,0 +1,121 @@
+/**
+ * Website-wise Google Search Console reports. One Bytezora service account reads Search Console:
+ * - subdomain sites (shop.bytezora.site) come from the platform property, filtered to that host;
+ * - a site on its own domain uses that domain's property when the service account has been added to it.
+ * Results are cached for an hour (Google's data is 2–3 days behind anyway).
+ */
+import type { AuthUser } from "../../common/middleware/authenticate.js";
+import { DomainStatus, WebsiteStatus } from "../../common/constants/website.js";
+import { env } from "../../config/env.js";
+import { logger } from "../../config/logger.js";
+import { prisma } from "../../config/prisma.js";
+import { redis } from "../../config/redis.js";
+import { scopeFor, websiteService } from "../websites/services/website.service.js";
+import { GscAccessError, SearchConsoleClient } from "./search-console.client.js";
+import { buildReport, emptyReport } from "./search-console.report.js";
+import type { SearchRange, SearchReport, SearchSummaryRow } from "./search-console.types.js";
+
+const CACHE_SECONDS = 3600;
+const SITES_TTL_MS = 10 * 60_000;
+
+type SiteRow = { id: string; name: string; subdomain: string; domains: { hostname: string }[] };
+type Target = { property: string; host: string };
+
+const siteSelect = {
+  id: true,
+  name: true,
+  subdomain: true,
+  domains: { where: { status: DomainStatus.ACTIVE }, orderBy: { isPrimary: "desc" as const }, select: { hostname: true } },
+};
+
+export class SearchConsoleService {
+  private sites: { list: string[]; at: number } | null = null;
+
+  constructor(private readonly client = new SearchConsoleClient()) {}
+
+  private async readableProperties(): Promise<string[]> {
+    if (this.sites && Date.now() - this.sites.at < SITES_TTL_MS) return this.sites.list;
+    this.sites = { list: await this.client.listSites(), at: Date.now() };
+    return this.sites.list;
+  }
+
+  /** Which property and host to read for this website; null when Google gives us nothing for it. */
+  async targetFor(site: SiteRow): Promise<Target | null> {
+    const properties = new Set(await this.readableProperties());
+    const custom = site.domains[0]?.hostname;
+    if (custom) {
+      const bare = custom.replace(/^www\./, "");
+      const candidates = [`sc-domain:${bare}`, `https://${custom}/`, `https://www.${bare}/`, `https://${bare}/`];
+      const property = candidates.find((candidate) => properties.has(candidate));
+      if (property) return { property, host: custom };
+    }
+    const platform = env.GSC_PLATFORM_PROPERTY || `sc-domain:${env.PUBLIC_SITE_DOMAIN}`;
+    return properties.has(platform) ? { property: platform, host: `${site.subdomain}.${env.PUBLIC_SITE_DOMAIN}` } : null;
+  }
+
+  private async cached<T>(key: string, load: () => Promise<T>): Promise<T> {
+    const ready = redis.status === "ready";
+    if (ready) {
+      const hit = await redis.get(key).catch(() => null);
+      if (hit) return JSON.parse(hit) as T;
+    }
+    const value = await load();
+    if (ready) await redis.set(key, JSON.stringify(value), "EX", CACHE_SECONDS).catch(() => undefined);
+    return value;
+  }
+
+  private async reportFor(site: SiteRow, range: SearchRange): Promise<SearchReport> {
+    const fallbackHost = site.domains[0]?.hostname ?? `${site.subdomain}.${env.PUBLIC_SITE_DOMAIN}`;
+    if (!this.client.configured) return emptyReport("not_configured", fallbackHost, range);
+    try {
+      const target = await this.targetFor(site);
+      if (!target) return emptyReport("not_verified", fallbackHost, range);
+      return await this.cached(`gsc:v1:report:${target.property}:${target.host}:${range.from}:${range.to}`, async () => {
+        const base = { startDate: range.from, endDate: range.to, host: target.host };
+        const [totals, daily, queries, pages] = await Promise.all([
+          this.client.query(target.property, base),
+          this.client.query(target.property, { ...base, dimensions: ["date"] }),
+          this.client.query(target.property, { ...base, dimensions: ["query"], rowLimit: 50 }),
+          this.client.query(target.property, { ...base, dimensions: ["page"], rowLimit: 50 }),
+        ]);
+        return buildReport(target.host, range, { totals, daily, queries, pages });
+      });
+    } catch (error) {
+      if (error instanceof GscAccessError) return emptyReport("not_verified", fallbackHost, range);
+      throw error;
+    }
+  }
+
+  /** Full report for one website the user may see. */
+  async report(websiteId: string, actor: AuthUser, range: SearchRange): Promise<SearchReport> {
+    await websiteService.assertAccessible(websiteId, actor);
+    const site = await prisma.website.findUniqueOrThrow({ where: { id: websiteId }, select: siteSelect });
+    return this.reportFor(site, range);
+  }
+
+  /** Totals for each published website the user may see (client dashboard). */
+  async summary(actor: AuthUser, range: SearchRange): Promise<SearchSummaryRow[]> {
+    const sites = await prisma.website.findMany({
+      where: { ...scopeFor(actor), status: WebsiteStatus.PUBLISHED },
+      orderBy: { updatedAt: "desc" },
+      take: 30,
+      select: siteSelect,
+    });
+    const rows: SearchSummaryRow[] = [];
+    for (let i = 0; i < sites.length; i += 4) {
+      const batch = await Promise.all(
+        sites.slice(i, i + 4).map(async (site) => {
+          const report = await this.reportFor(site, range).catch((error: unknown) => {
+            logger.warn({ err: error, websiteId: site.id }, "Search Console summary failed for a website");
+            return emptyReport("not_verified", null, range);
+          });
+          return { websiteId: site.id, name: site.name, host: report.host, status: report.status, totals: report.totals };
+        }),
+      );
+      rows.push(...batch);
+    }
+    return rows;
+  }
+}
+
+export const searchConsoleService = new SearchConsoleService();

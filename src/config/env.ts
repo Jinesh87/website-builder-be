@@ -89,6 +89,14 @@ export const env = {
   OPENAI_MODEL: process.env.OPENAI_MODEL?.trim() || "gpt-4o-mini",
   PUBLIC_SITE_DOMAIN: (process.env.PUBLIC_SITE_DOMAIN?.trim() || "bytezora.site").toLowerCase().replace(/^https?:\/\//, "").replace(/\/$/, ""),
 
+  /**
+   * Google Search Console reports: the Bytezora service account key (the JSON Google gives, as-is or base64).
+   * Unset = the "Search" tab says reports aren't set up yet.
+   */
+  GSC_SERVICE_ACCOUNT_JSON: process.env.GSC_SERVICE_ACCOUNT_JSON?.trim() || "",
+  /** Search Console property covering every *.PUBLIC_SITE_DOMAIN site. Default: sc-domain:<PUBLIC_SITE_DOMAIN>. */
+  GSC_PLATFORM_PROPERTY: process.env.GSC_PLATFORM_PROPERTY?.trim() || "",
+
   /** Renders live pages with the editor's components (frontend `site-renderer`). Falls back to the built-in renderer when unreachable. */
   SITE_RENDERER_URL: (process.env.SITE_RENDERER_URL?.trim() || "http://127.0.0.1:3100").replace(/\/$/, ""),
   /**
