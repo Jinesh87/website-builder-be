@@ -39,6 +39,7 @@ import {
 import websitesRouter from "./modules/websites/website.routes.js";
 import adminEnquiriesRouter from "./modules/contact/admin-enquiry.routes.js";
 import websiteEnquiriesRouter from "./modules/website-enquiries/website-enquiry.routes.js";
+import { searchConsoleSettingsRouter } from "./modules/search-console/search-console-settings.routes.js";
 import { searchConsoleSummaryRouter, websiteSearchConsoleRouter } from "./modules/search-console/search-console.routes.js";
 import contactRouter from "./modules/contact/contact.routes.js";
 import adminQuestionnairesRouter from "./modules/questionnaire/admin-questionnaire.routes.js";
@@ -119,6 +120,7 @@ app.use("/api/account/wallet", walletRouter);
 app.use("/api/admin/settings/payments", paymentSettingsRouter);
 app.use("/api/admin/settings/billing", billingSettingsRouter);
 app.use("/api/admin/settings/hosting", hostingSettingsRouter);
+app.use("/api/admin/settings/search-console", searchConsoleSettingsRouter);
 app.use("/api/admin/wallet", adminWalletRouter);
 app.use("/api/admin/hosting", adminHostingRouter);
 app.use("/api/notifications", notificationsRouter);

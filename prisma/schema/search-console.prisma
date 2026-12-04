@@ -1,0 +1,12 @@
+/// Google Search Console connection, set by the Super Admin in Settings (one row, id "default").
+model SearchConsoleConfig {
+  id                   String   @id @default("default") @db.VarChar(50)
+  /// The Google service account JSON key, AES-256-GCM encrypted with APP_ENCRYPTION_KEY.
+  serviceAccountCipher String?  @db.Text
+  /// Optional: the property that covers every platform site, e.g. sc-domain:bytezoraai.com.
+  platformProperty     String?  @db.VarChar(200)
+  createdAt            DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt            DateTime @updatedAt @db.Timestamptz(6)
+
+  @@map("search_console_config")
+}
