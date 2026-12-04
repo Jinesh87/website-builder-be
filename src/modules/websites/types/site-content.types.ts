@@ -399,10 +399,27 @@ export type IconName = (typeof ICON_NAMES)[number];
 export type SectionType = (typeof SECTION_TYPES)[number];
 export type GridColumns = 1 | 2 | 3 | 4;
 
+/** Lets visitors install the site on their phone like an app. Goes live on publish. */
+export type SiteAppSettings = {
+  enabled: boolean;
+  /** Full app name; empty uses the business name. */
+  name?: string;
+  /** Name under the home-screen icon (max 12 letters); empty uses the app name. */
+  shortName?: string;
+  /** Square PNG, 512 × 512; empty uses the favicon, then the logo. */
+  icon?: ImageRef;
+  /** Phone status-bar colour; empty uses the theme primary colour. */
+  themeColor?: string;
+  /** Small "Install app" button (Android) / "Add to Home Screen" hint (iPhone). Default on. */
+  installButton?: boolean;
+};
+
 export type ThemeSettings = {
   language?: string;
   /** Browser-tab icon. Unset falls back to the website logo. */
   favicon?: ImageRef;
+  /** Phone app (installable PWA). Unset = the owner hasn't been asked yet; off = not an app. */
+  app?: SiteAppSettings;
   colors: {
     primary: string;
     secondary: string;

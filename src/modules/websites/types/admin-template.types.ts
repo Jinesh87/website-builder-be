@@ -20,6 +20,8 @@ export type AdminTemplateView = {
   pages: { name: string; slug: string }[];
   /** The Template Studio design was edited after it was last saved into the template. */
   hasUnpublishedChanges: boolean;
+  /** Sites made from it are offered "Install as phone app" (PWA). */
+  appReady: boolean;
   createdByName: string | null;
   updatedByName: string | null;
   createdAt: string;
@@ -67,4 +69,7 @@ export type TemplateDetailsInput = {
 
 export type CreatePlatformTemplateInput = TemplateDetailsInput & { websiteId: string };
 
-export type PatchPlatformTemplateInput = Partial<TemplateDetailsInput>;
+export type PatchPlatformTemplateInput = Partial<TemplateDetailsInput> & {
+  /** Offer "Install as phone app" on sites made from it. */
+  appReady?: boolean;
+};

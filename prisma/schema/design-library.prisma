@@ -58,6 +58,8 @@ model WebsiteTemplate {
   /// Ordered [{ name, slug, pageType, sections }].
   pages                Json
   isActive             Boolean   @default(true)
+  /// Sites made from it are offered "Install as phone app" (PWA). Super Admin switches it per template.
+  appReady             Boolean   @default(false)
   sortOrder            Int       @default(0)
   /// Template Studio website the Super Admin designs this template in; one template per website.
   sourceWebsiteId      String?   @unique @db.Uuid

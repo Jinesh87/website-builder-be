@@ -68,4 +68,5 @@ export const patchPlatformTemplateSchema = Joi.object({
   categoryId: categoryId.optional(),
   description: description.optional(),
   isActive: Joi.boolean().optional(),
+  appReady: Joi.boolean().optional(),
 }).min(1);

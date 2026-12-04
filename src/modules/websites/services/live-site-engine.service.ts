@@ -11,6 +11,7 @@ import type { PublicShopList, PublicShopListQuery, PublicShopProduct } from "../
 import { cancelUntilLabel } from "../../shop/utils/shop-order-cancel.js";
 import type { PublishSnapshot } from "../types/website.types.js";
 import { faviconHeadTags } from "./live-site-favicon.js";
+import { appFiles, appHeadTags } from "./live-site-app.js";
 import type { Section } from "../types/site-content.types.js";
 import { shopPage } from "../ai/shop-pages.js";
 import { toPlainText } from "../../../common/utils/rich-text.js";
@@ -490,6 +491,30 @@ Sitemap: ${domain}/sitemap.xml
     return txt;
   }
 
+  /**
+   * Phone app files: /manifest.webmanifest (404 when the app is off) and /sw.js (always served: when the app
+   * is off or the site is gone it removes itself from phones). Cached with the site's pages; publish purges them.
+   */
+  async renderAppFile(identifier: string, file: "manifest" | "worker", basePath = ""): Promise<CachedPage> {
+    const path = `${basePath}/${file === "manifest" ? "manifest.webmanifest" : "sw.js"}`;
+    const contentType = file === "manifest" ? "application/manifest+json; charset=utf-8" : "text/javascript; charset=utf-8";
+    const allowed = await this.allowsIdentifierServe(identifier);
+    const cached = allowed ? await siteCacheService.getPage(identifier, path) : null;
+    if (cached) return cached;
+    const website = allowed ? await this.resolveWebsite(identifier) : null;
+    const snapshot = website?.liveVersion?.snapshot as unknown as PublishSnapshot | undefined;
+    const files = await appFiles(website ? snapshot?.theme : null, website ?? { name: "" }, basePath);
+    const body = file === "manifest" ? (files.manifest ? JSON.stringify(files.manifest) : "") : files.worker;
+    const page: CachedPage = {
+      html: body || "Not found",
+      statusCode: body ? 200 : 404,
+      contentType: body ? contentType : "text/plain; charset=utf-8",
+      cachedAt: Date.now(),
+    };
+    if (website) await siteCacheService.setPage(identifier, path, page);
+    return page;
+  }
+
   /** `basePath` is the URL prefix in preview mode ("/live/<subdomain>"); empty when served on the site's own host. */
   async renderPage(
     identifier: string,
@@ -895,10 +920,12 @@ Sitemap: ${domain}/sitemap.xml
     if (siteKitPage) {
       const assetQuery = `?v=${encodeURIComponent(siteKitPage.assetsVersion)}`;
       const body = prefixLocalHrefs(siteKitPage.body, basePath);
+      const appTags = await appHeadTags(snapshot.theme, website, basePath);
       const html = `<!DOCTYPE html>
 <html lang="${htmlLang}">
   <head>
     ${seoHead}
+    ${appTags}
     <link rel="stylesheet" href="/_wb/site.css${assetQuery}" />
     ${siteKitPage.head}
   </head>
