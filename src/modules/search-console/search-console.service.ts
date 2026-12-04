@@ -13,6 +13,7 @@ import { prisma } from "../../config/prisma.js";
 import { redis } from "../../config/redis.js";
 import { scopeFor, websiteService } from "../websites/services/website.service.js";
 import { GscAccessError, SearchConsoleClient, hostPattern, livePathPattern } from "./search-console.client.js";
+import { currentSetup, type GscSetup } from "./search-console.setup.js";
 import { buildReport, emptyReport } from "./search-console.report.js";
 import type { SearchRange, SearchReport, SearchSummaryRow } from "./search-console.types.js";
 
@@ -27,10 +28,10 @@ const apiHost = () => new URL(env.API_PUBLIC_URL).hostname;
 const apexOf = (host: string) => host.split(".").slice(-2).join(".");
 
 /** Properties that may cover every platform site, most specific setting first. */
-export function platformCandidates(): string[] {
+export function platformCandidates(property: string | null = env.GSC_PLATFORM_PROPERTY): string[] {
   const api = apiHost();
   return [
-    env.GSC_PLATFORM_PROPERTY,
+    property ?? "",
     `sc-domain:${apexOf(api)}`,
     `https://${api}/`,
     `sc-domain:${env.PUBLIC_SITE_DOMAIN}`,
@@ -55,19 +56,25 @@ const siteSelect = {
 };
 
 export class SearchConsoleService {
-  private sites: { list: string[]; at: number } | null = null;
+  private sites: { list: string[]; at: number; client: SearchConsoleClient } | null = null;
 
-  constructor(private readonly client = new SearchConsoleClient()) {}
+  /** Tests pass a fixed client; otherwise the key saved in Settings (or .env) is used. */
+  constructor(private readonly fixed?: SearchConsoleClient) {}
 
-  private async readableProperties(): Promise<string[]> {
-    if (this.sites && Date.now() - this.sites.at < SITES_TTL_MS) return this.sites.list;
-    this.sites = { list: await this.client.listSites(), at: Date.now() };
+  private setup(): Promise<GscSetup> {
+    return this.fixed ? Promise.resolve({ client: this.fixed, property: null, source: "env" }) : currentSetup();
+  }
+
+  private async readableProperties(client: SearchConsoleClient): Promise<string[]> {
+    if (this.sites?.client === client && Date.now() - this.sites.at < SITES_TTL_MS) return this.sites.list;
+    this.sites = { list: await client.listSites(), at: Date.now(), client };
     return this.sites.list;
   }
 
   /** Which property and host to read for this website; null when Google gives us nothing for it. */
   async targetFor(site: SiteRow): Promise<Target | null> {
-    const properties = new Set(await this.readableProperties());
+    const { client, property: platformProperty } = await this.setup();
+    const properties = new Set(await this.readableProperties(client));
     const custom = site.domains[0]?.hostname;
     if (custom) {
       const bare = custom.replace(/^www\./, "");
@@ -75,7 +82,7 @@ export class SearchConsoleService {
       const property = candidates.find((candidate) => properties.has(candidate));
       if (property) return { property, host: custom, pagePattern: hostPattern(custom) };
     }
-    const platform = platformCandidates().find((candidate) => properties.has(candidate));
+    const platform = platformCandidates(platformProperty ?? undefined).find((candidate) => properties.has(candidate));
     return platform ? platformTarget(platform, site.subdomain) : null;
   }
 
@@ -92,17 +99,18 @@ export class SearchConsoleService {
 
   private async reportFor(site: SiteRow, range: SearchRange): Promise<SearchReport> {
     const fallbackHost = site.domains[0]?.hostname ?? `${apiHost()}/live/${site.subdomain}`;
-    if (!this.client.configured) return emptyReport("not_configured", fallbackHost, range);
+    const { client } = await this.setup();
+    if (!client.configured) return emptyReport("not_configured", fallbackHost, range);
     try {
       const target = await this.targetFor(site);
       if (!target) return emptyReport("not_verified", fallbackHost, range);
       return await this.cached(`gsc:v2:report:${target.property}:${target.host}:${range.from}:${range.to}`, async () => {
         const base = { startDate: range.from, endDate: range.to, pagePattern: target.pagePattern };
         const [totals, daily, queries, pages] = await Promise.all([
-          this.client.query(target.property, base),
-          this.client.query(target.property, { ...base, dimensions: ["date"] }),
-          this.client.query(target.property, { ...base, dimensions: ["query"], rowLimit: 50 }),
-          this.client.query(target.property, { ...base, dimensions: ["page"], rowLimit: 50 }),
+          client.query(target.property, base),
+          client.query(target.property, { ...base, dimensions: ["date"] }),
+          client.query(target.property, { ...base, dimensions: ["query"], rowLimit: 50 }),
+          client.query(target.property, { ...base, dimensions: ["page"], rowLimit: 50 }),
         ]);
         return buildReport(target.host, range, { totals, daily, queries, pages });
       });
@@ -117,7 +125,7 @@ export class SearchConsoleService {
     await websiteService.assertAccessible(websiteId, actor);
     const site = await prisma.website.findUniqueOrThrow({ where: { id: websiteId }, select: siteSelect });
     const report = await this.reportFor(site, range);
-    return { ...report, customDomain: site.domains[0]?.hostname ?? null, connectEmail: this.client.email };
+    return { ...report, customDomain: site.domains[0]?.hostname ?? null, connectEmail: (await this.setup()).client.email };
   }
 
   /** "I've connected it": forget the cached property list so the next report asks Google again. */

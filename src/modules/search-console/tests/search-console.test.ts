@@ -5,7 +5,8 @@ import { readServiceAccount, resetTokenCache, signedAssertion } from "../google-
 import { SearchConsoleClient, hostPattern, livePathPattern } from "../search-console.client.js";
 import { buildReport, datesBetween } from "../search-console.report.js";
 import { rangeQuerySchema } from "../search-console.routes.js";
-import { SearchConsoleService } from "../search-console.service.js";
+import { SearchConsoleService, platformCandidates } from "../search-console.service.js";
+import { searchConsoleSettingsSchema } from "../search-console-settings.routes.js";
 
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const account = { client_email: "reports@bytezora.iam.gserviceaccount.com", private_key: privateKey.export({ type: "pkcs8", format: "pem" }).toString() };
@@ -121,4 +122,14 @@ test("queries send dates, dimensions and the page filter to Google", async () =>
 test("the connect email is the service account email, and empty when no key is set", () => {
   assert.equal(new SearchConsoleClient(account, fakeGoogle([]).fetcher).email, account.client_email);
   assert.equal(new SearchConsoleClient(null, fakeGoogle([]).fetcher).email, null);
+});
+
+test("settings form: property must look like sc-domain:… or https://…/, key may be left empty", () => {
+  assert.equal(searchConsoleSettingsSchema.validate({ serviceAccountJson: "", platformProperty: "sc-domain:bytezoraai.com" }).error, undefined);
+  assert.equal(searchConsoleSettingsSchema.validate({ platformProperty: "https://api.bytezoraai.com/" }).error, undefined);
+  assert.ok(searchConsoleSettingsSchema.validate({ platformProperty: "bytezoraai.com" }).error);
+});
+
+test("the property saved in Settings is tried first", () => {
+  assert.equal(platformCandidates("sc-domain:saved.com")[0], "sc-domain:saved.com");
 });
