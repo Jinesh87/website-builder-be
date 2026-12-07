@@ -14,6 +14,8 @@ model Client {
   appointmentsFeatureEnabled Boolean @default(false)
   /// When true, the client may turn the AI chat assistant on for each of their websites.
   chatbotFeatureEnabled Boolean @default(false)
+  /// When true, the client may show their websites in extra languages (AI translated).
+  languagesFeatureEnabled Boolean @default(false)
   /// AI model chosen by the client; null = use the platform default from AiConfig.
   aiModel            String?      @db.VarChar(100)
   /// Overrides plan-level automatic website backup cadence in days. Null = use package setting.

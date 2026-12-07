@@ -48,6 +48,7 @@ function toView(client: ClientWithOwner): ClientView {
     shopFeatureEnabled: client.shopFeatureEnabled,
     appointmentsFeatureEnabled: client.appointmentsFeatureEnabled,
     chatbotFeatureEnabled: client.chatbotFeatureEnabled,
+    languagesFeatureEnabled: client.languagesFeatureEnabled,
     createdAt: client.createdAt.toISOString(),
     updatedAt: client.updatedAt.toISOString(),
     owner: owner
@@ -173,6 +174,19 @@ export class ClientService {
     // The widget is in cached live pages; turning the feature off must take it off every site now.
     const websites = await prisma.website.findMany({ where: { clientId: id, chatbot: { enabled: true } }, select: { id: true } });
     for (const website of websites) purgeWebsitePages(website.id, "chatbot feature");
+    return this.get(id);
+  }
+
+  async setLanguagesFeature(id: string, languagesFeatureEnabled: boolean, actorId: string): Promise<ClientView> {
+    await this.findOrThrow(id);
+    await prisma.client.update({ where: { id }, data: { languagesFeatureEnabled } });
+    logger.info({ clientId: id, actorId, languagesFeatureEnabled }, "Client languages feature updated");
+    // The language switcher is in cached live pages; turning the feature off must take it off every site now.
+    const websites = await prisma.website.findMany({
+      where: { clientId: id, languageConfig: { languages: { isEmpty: false } } },
+      select: { id: true },
+    });
+    for (const website of websites) purgeWebsitePages(website.id, "languages feature");
     return this.get(id);
   }
 

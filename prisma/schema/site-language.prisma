@@ -1,0 +1,43 @@
+/// The extra languages a website is shown in, and how far their AI translation has got.
+model SiteLanguageConfig {
+  websiteId    String    @id @db.Uuid
+  clientId     String    @db.Uuid
+  /// Language the site is written in (a code from SITE_LANGUAGES, e.g. "en").
+  mainLanguage String    @default("en") @db.VarChar(10)
+  /// Extra languages visitors can switch to, in the order the switcher lists them.
+  languages    String[]  @default([])
+  /// IDLE | RUNNING | READY | FAILED
+  status       String    @default("IDLE") @db.VarChar(16)
+  error        String?   @db.VarChar(300)
+  /// Last time a translation run finished.
+  syncedAt     DateTime? @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt    DateTime  @updatedAt @db.Timestamptz(6)
+
+  website Website @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
+
+  @@unique([websiteId, clientId])
+  @@index([clientId])
+  @@map("site_language_configs")
+}
+
+/// One piece of site text in another language, keyed by the exact source text it replaces.
+/// Text no longer on the live site is simply unused, so earlier work isn't lost when content changes back.
+model SiteTranslation {
+  id         String   @id @default(uuid()) @db.Uuid
+  websiteId  String   @db.Uuid
+  language   String   @db.VarChar(10)
+  /// sha256 of `source`.
+  sourceHash String   @db.Char(64)
+  source     String   @db.Text
+  text       String   @db.Text
+  /// Fixed by the owner: AI runs never overwrite it.
+  manual     Boolean  @default(false)
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @db.Timestamptz(6)
+
+  website Website @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+
+  @@unique([websiteId, language, sourceHash])
+  @@map("site_translations")
+}

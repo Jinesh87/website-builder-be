@@ -38,6 +38,15 @@ export class ClientController {
     }
   };
 
+  setLanguagesFeature = async (req: Request<IdParams>, res: Response, next: NextFunction) => {
+    try {
+      const { languagesFeatureEnabled } = req.body as { languagesFeatureEnabled: boolean };
+      res.json({ client: await clientService.setLanguagesFeature(req.params.id, languagesFeatureEnabled, req.user!.id) });
+    } catch (error) {
+      next(error);
+    }
+  };
+
   setChatbotFeature = async (req: Request<IdParams>, res: Response, next: NextFunction) => {
     try {
       const { chatbotFeatureEnabled } = req.body as { chatbotFeatureEnabled: boolean };

@@ -51,11 +51,12 @@ import { liveSiteEngineService } from "./live-site-engine.service.js";
 import { buildPublishSnapshot } from "./publish-snapshot.js";
 import { liftSiteChrome } from "./site-chrome.js";
 import { ensureTemplateStudio } from "./template-studio.js";
+import { translationSyncService } from "../../site-languages/services/translation-sync.service.js";
 import { knowledgeSyncService } from "../../chatbot/services/knowledge-sync.service.js";
 
 
 const summaryInclude = {
-  client: { select: { businessName: true, isInternal: true, shopFeatureEnabled: true, appointmentsFeatureEnabled: true, chatbotFeatureEnabled: true } },
+  client: { select: { businessName: true, isInternal: true, shopFeatureEnabled: true, appointmentsFeatureEnabled: true, chatbotFeatureEnabled: true, languagesFeatureEnabled: true } },
   _count: { select: { pages: true } },
   generation: true,
   hosting: {
@@ -200,6 +201,7 @@ function toSummary(website: WebsiteWithSummary, billingEnabled: boolean, reminde
     shopEnabled: website.shopEnabled ?? false,
     appointmentsFeatureEnabled: website.client?.appointmentsFeatureEnabled ?? false,
     chatbotFeatureEnabled: website.client?.chatbotFeatureEnabled ?? false,
+    languagesFeatureEnabled: website.client?.languagesFeatureEnabled ?? false,
     appointmentsEnabled: website.appointmentsEnabled ?? false,
     shopAllowGuestCheckout: website.shopAllowGuestCheckout ?? false,
     shopPosEnabled: website.shopPosEnabled ?? false,
@@ -1190,6 +1192,7 @@ export class WebsiteService {
     const hostnames = (website.domains || []).map((d) => d.hostname);
     await liveSiteEngineService.purgeWebsiteCache(website.subdomain, hostnames);
     void knowledgeSyncService.scheduleIfEnabled(website.id, actor.id).catch(() => undefined);
+    void translationSyncService.scheduleIfEnabled(website.id, actor.id).catch(() => undefined);
     return this.get(id, actor);
   }
 
@@ -1266,6 +1269,7 @@ export class WebsiteService {
     const hostnames = (website.domains || []).map((d) => d.hostname);
     await liveSiteEngineService.purgeWebsiteCache(website.subdomain, hostnames);
     void knowledgeSyncService.scheduleIfEnabled(website.id, actor.id).catch(() => undefined);
+    void translationSyncService.scheduleIfEnabled(website.id, actor.id).catch(() => undefined);
     return this.get(id, actor);
   }
 

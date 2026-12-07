@@ -13,6 +13,7 @@ import type { PublishSnapshot } from "../types/website.types.js";
 import { faviconHeadTags } from "./live-site-favicon.js";
 import { appFiles, appHeadTags } from "./live-site-app.js";
 import { chatbotBodyTags } from "./live-site-chatbot.js";
+import { liveLanguagePrefixes, resolveLiveLanguage } from "./live-site-languages.js";
 import type { Section } from "../types/site-content.types.js";
 import { shopPage } from "../ai/shop-pages.js";
 import { toPlainText } from "../../../common/utils/rich-text.js";
@@ -415,8 +416,10 @@ export class LiveSiteEngineService {
     const lastMod = (website.publishedAt || website.liveVersion.createdAt).toISOString().split("T")[0];
 
     const visiblePages = snapshot.pages.filter((p) => (p as { visible?: boolean }).visible !== false);
-    const urls = visiblePages.map((p) => {
-      const slug = p.slug === "/" ? "" : p.slug.startsWith("/") ? p.slug : `/${p.slug}`;
+    // Each extra language ("/hi") repeats every page under its prefix.
+    const prefixes = await liveLanguagePrefixes(website.id);
+    const urls = prefixes.flatMap((prefix) => visiblePages.map((p) => {
+      const slug = `${prefix}${p.slug === "/" ? "" : p.slug.startsWith("/") ? p.slug : `/${p.slug}`}`;
       const priority = p.slug === "/" ? "1.0" : "0.8";
       const changefreq = p.slug === "/" ? "daily" : "weekly";
       const pageLastMod = p.lastModified ? p.lastModified.split("T")[0] : lastMod;
@@ -426,7 +429,7 @@ export class LiveSiteEngineService {
     <changefreq>${changefreq}</changefreq>
     <priority>${priority}</priority>
   </url>`;
-    });
+    }));
 
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
@@ -623,10 +626,13 @@ Sitemap: ${domain}/sitemap.xml
       }
     }
 
-    const snapshot = website.liveVersion.snapshot as unknown as PublishSnapshot;
+    // "/hi/about" on a site with Hindi: the About page, translated. Links in the page keep the prefix.
+    const language = await resolveLiveLanguage(website.id, cleanSlug, website.liveVersion.snapshot as unknown as PublishSnapshot);
+    const snapshot = language.snapshot;
+    const pageSlug = language.slug;
     const shopOpen = Boolean(website.shopEnabled && website.client.shopFeatureEnabled);
     const pages = shopOpen ? withShopperAuthPages(snapshot.pages, website.businessName || website.name) : snapshot.pages;
-    const resolved = resolvePublishedPage(pages, cleanSlug);
+    const resolved = resolvePublishedPage(pages, pageSlug);
     if (!resolved) {
       const notFoundHtml = this.renderNotFoundHtml(identifier, website.name);
       return { html: notFoundHtml, statusCode: 404, contentType: "text/html; charset=utf-8", cachedAt: Date.now() };
@@ -729,8 +735,8 @@ Sitemap: ${domain}/sitemap.xml
       : undefined;
 
     const domain = this.getPublicDomain(website);
-    const publicPath = resolved.productSlug ? cleanSlug : targetPage.slug;
-    const pageUrl = `${domain}${publicPath === "/" ? "" : publicPath}`;
+    const publicPath = resolved.productSlug ? pageSlug : targetPage.slug;
+    const pageUrl = `${domain}${language.prefix}${publicPath === "/" ? "" : publicPath}`;
 
     const businessName = website.businessName || website.name;
     const businessDesc = website.description || "";
@@ -915,12 +921,12 @@ Sitemap: ${domain}/sitemap.xml
     <!-- JSON-LD Structured Data for Google Rich Snippets -->
     ${schemaScripts}`;
 
-    const htmlLang = escapeHtml(String(siteLang));
+    const htmlLang = escapeHtml(language.prefix ? language.code : String(siteLang));
 
     const siteKitPage = await this.renderWithSiteKit({ ...snapshot, pages, shop }, targetPage.slug, identifier);
     if (siteKitPage) {
       const assetQuery = `?v=${encodeURIComponent(siteKitPage.assetsVersion)}`;
-      const body = prefixLocalHrefs(siteKitPage.body, basePath);
+      const body = prefixLocalHrefs(siteKitPage.body, `${basePath}${language.prefix}`);
       const appTags = await appHeadTags(snapshot.theme, website, basePath);
       // The widget script comes from the renderer too, so the legacy fallback page goes without it.
       const chatTags = await chatbotBodyTags(website.id, targetPage.slug, basePath, siteKitPage.assetsVersion);
@@ -928,12 +934,14 @@ Sitemap: ${domain}/sitemap.xml
 <html lang="${htmlLang}">
   <head>
     ${seoHead}
+    ${language.headTags(domain, publicPath)}
     ${appTags}
     <link rel="stylesheet" href="/_wb/site.css${assetQuery}" />
     ${siteKitPage.head}
   </head>
   <body data-wb-contact="${escapeHtml(`${basePath}/contact`)}">
     ${body}
+    ${language.switcher(basePath, publicPath)}
     <script src="/_wb/site.js${assetQuery}" defer></script>
     ${chatTags}
   </body>

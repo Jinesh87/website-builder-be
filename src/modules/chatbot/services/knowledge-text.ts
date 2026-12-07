@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { toPlainText } from "../../../common/utils/rich-text.js";
+import { isVisibleText, NON_TEXT_KEY } from "../../../common/utils/site-text.js";
 import type { PublishSnapshot } from "../../websites/types/website.types.js";
 import type { ChatbotFaq } from "../chatbot.types.js";
 
@@ -30,11 +31,6 @@ const PAGE_CHARS = 20_000;
 /** Pieces per website at most, which keeps the in-memory search fast and the embedding cost small. */
 export const MAX_PIECES = 400;
 
-/** Keys whose values are never visitor-facing text: links, media, styling and layout settings. */
-const SKIP_KEY = /(^id$|Id$|url|href|src|image|img|icon|color|colour|^bg|background|style|variant|layout|align|size|width|height|class|anchor|target|video|embed|^lat|^lng|font|animation|theme|mode|design|settings|logo|avatar|slug|^type$|display|position|columns|ratio|overlay|opacity|radius|shadow|spacing|padding|margin)/i;
-const NOT_TEXT = /^(https?:|\/|#|mailto:|tel:|data:|rgba?\(|var\()/i;
-const ENUM_LIKE = /^[a-z0-9_-]+$/;
-
 function cleanText(value: string): string {
   const plain = /<[a-z!/]/i.test(value)
     ? value
@@ -58,10 +54,8 @@ function cleanText(value: string): string {
 /** Every visitor-facing string inside a section's data, in document order. */
 export function collectText(value: unknown, into: string[] = []): string[] {
   if (typeof value === "string") {
-    const text = value.trim();
-    // Lowercase single tokens ("grid-3", "left", "primary") are setting values, not text.
-    if (text.length >= 2 && /\p{L}/u.test(text) && !NOT_TEXT.test(text) && !ENUM_LIKE.test(text)) {
-      const cleaned = cleanText(text);
+    if (isVisibleText(value)) {
+      const cleaned = cleanText(value.trim());
       if (cleaned) into.push(cleaned);
     }
     return into;
@@ -72,7 +66,7 @@ export function collectText(value: unknown, into: string[] = []): string[] {
   }
   if (value && typeof value === "object") {
     for (const [childKey, child] of Object.entries(value)) {
-      if (SKIP_KEY.test(childKey)) continue;
+      if (NON_TEXT_KEY.test(childKey)) continue;
       collectText(child, into);
     }
   }
