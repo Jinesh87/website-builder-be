@@ -65,3 +65,11 @@ export const setShopFeatureSchema = Joi.object({
 export const setAppointmentsFeatureSchema = Joi.object({
   appointmentsFeatureEnabled: Joi.boolean().required(),
 });
+
+export const setChatbotFeatureSchema = Joi.object({
+  chatbotFeatureEnabled: Joi.boolean().required(),
+});
+
+export const setLanguagesFeatureSchema = Joi.object({
+  languagesFeatureEnabled: Joi.boolean().required(),
+});

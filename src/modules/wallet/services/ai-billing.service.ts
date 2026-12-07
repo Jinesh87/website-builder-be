@@ -13,6 +13,9 @@ const CONFIG_CACHE_TTL_MS = 60_000;
 
 const FEATURE_LABELS: Record<string, string> = {
   site_copilot: "Site copilot",
+  chatbot: "Website chatbot",
+  chatbot_test: "Chatbot test",
+  chatbot_knowledge: "Chatbot knowledge",
   site_copilot_image: "Copilot image",
   media_image_variations: "Image variations",
   site_plan: "Site plan",

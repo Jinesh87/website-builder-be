@@ -103,6 +103,9 @@ model Website {
   appointmentSlots        AppointmentSlot[]
   appointmentBookings     AppointmentBooking[]
   appointmentSettings     AppointmentSettings?
+  chatbot                 ChatbotConfig?
+  languageConfig          SiteLanguageConfig?
+  translations            SiteTranslation[]
 
   /// Target for (websiteId, clientId) foreign keys, which guarantee child rows
   /// can never point at a website owned by a different client.
