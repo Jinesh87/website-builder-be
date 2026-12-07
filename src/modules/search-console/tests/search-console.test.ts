@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { readServiceAccount, resetTokenCache, signedAssertion } from "../google-token.js";
 import { SearchConsoleClient, hostPattern, livePathPattern } from "../search-console.client.js";
 import { buildReport, datesBetween } from "../search-console.report.js";
+import { sampleReport } from "../search-console.sample.js";
 import { rangeQuerySchema } from "../search-console.routes.js";
 import { SearchConsoleService, platformCandidates } from "../search-console.service.js";
 import { searchConsoleSettingsSchema } from "../search-console-settings.routes.js";
@@ -132,4 +133,17 @@ test("settings form: property must look like sc-domain:… or https://…/, key 
 
 test("the property saved in Settings is tried first", () => {
   assert.equal(platformCandidates("sc-domain:saved.com")[0], "sc-domain:saved.com");
+});
+
+test("sample data: labelled, same numbers for the same site, one row per day, totals add up", () => {
+  const range = { from: "2026-11-01", to: "2026-11-28" };
+  const site = { id: "b4216778-dc02-46d9-9291-ec83200c9132", name: "Ayush Kameeya" };
+  const first = sampleReport(site, "api.bytezoraai.com/live/ayush", range);
+  assert.equal(first.sample, true);
+  assert.deepEqual(sampleReport(site, "api.bytezoraai.com/live/ayush", range), first);
+  assert.equal(first.daily.length, 28);
+  assert.equal(first.totals.clicks, first.daily.reduce((sum, day) => sum + day.clicks, 0));
+  assert.ok(first.totals.impressions > first.totals.clicks && first.totals.clicks > 0);
+  assert.equal(first.queries[0]?.query, "ayush kameeya");
+  assert.notDeepEqual(sampleReport({ ...site, id: "other" }, null, range).totals, first.totals);
 });

@@ -3,7 +3,7 @@ import Joi from "joi";
 import { UserRole } from "../../common/constants/roles.js";
 import { authenticate, authorize } from "../../common/middleware/authenticate.js";
 import { validate } from "../../common/middleware/validate.js";
-import { searchConsoleService } from "./search-console.service.js";
+import { searchConsoleService, setAllSamples, setWebsiteSample } from "./search-console.service.js";
 import type { SearchRange } from "./search-console.types.js";
 
 type Handler = (req: Request, res: Response) => Promise<void>;
@@ -53,6 +53,21 @@ websiteSearchConsoleRouter.post(
   }),
 );
 
+const showSchema = Joi.object({ show: Joi.boolean().required() });
+
+/** POST /api/websites/:id/search-console/sample {show} — clear (false) or bring back (true) this website's sample data. */
+websiteSearchConsoleRouter.post(
+  "/sample",
+  authenticate,
+  roles,
+  validate(Joi.object({ id: Joi.string().guid().required() }), "params"),
+  validate(showSchema),
+  handle(async (req, res) => {
+    await setWebsiteSample(String(req.params.id), req.user!, Boolean(req.body.show));
+    res.json({ ok: true });
+  }),
+);
+
 /** /api/search-console/summary?from&to — totals per website for the dashboard. */
 export const searchConsoleSummaryRouter = Router();
 searchConsoleSummaryRouter.get(
@@ -63,5 +78,17 @@ searchConsoleSummaryRouter.get(
   handle(async (req, res) => {
     const range = { from: String(req.query.from), to: String(req.query.to) };
     res.json({ websites: await searchConsoleService.summary(req.user!, range) });
+  }),
+);
+
+/** POST /api/search-console/sample {show} — clear or bring back sample data for all of this user's websites. */
+searchConsoleSummaryRouter.post(
+  "/sample",
+  authenticate,
+  roles,
+  validate(showSchema),
+  handle(async (req, res) => {
+    await setAllSamples(req.user!, Boolean(req.body.show));
+    res.json({ ok: true });
   }),
 );
