@@ -8,6 +8,7 @@ import type { AuthUser } from "../../../common/middleware/authenticate.js";
 import { logger } from "../../../config/logger.js";
 import { prisma } from "../../../config/prisma.js";
 import { appointmentsSwitch } from "./website-feature-switch.js";
+import { createTemplateProducts } from "./template-shop-products.js";
 import {
   Prisma,
   WebsiteOfflineReason,
@@ -833,6 +834,7 @@ export class WebsiteService {
           header: header as Prisma.InputJsonValue,
           footer: footer as Prisma.InputJsonValue,
           ...(shopDefaults?.codEnabled ? { shopCodEnabled: true } : {}),
+          ...(shopDefaults?.hideStockCount ? { shopShowStockCount: false } : {}),
           ...(shopDefaults?.deliverySlots
             ? { shopDeliverySlots: shopDefaults.deliverySlots as unknown as Prisma.InputJsonValue }
             : {}),
@@ -875,6 +877,8 @@ export class WebsiteService {
       if (isUniqueViolation(error)) throw SUBDOMAIN_TAKEN();
       throw error;
     }
+
+    if (shopDefaults?.products?.length) await createTemplateProducts(website.id, clientId, actor.id, shopDefaults.products);
 
     logger.info(
       { websiteId: website.id, clientId, actorId: actor.id, template: template?.key ?? "blank" },

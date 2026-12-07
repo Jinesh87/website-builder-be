@@ -18,6 +18,24 @@ export type TemplateShopDefaults = {
   deliveryAreas?: { name: string; pincode?: string }[];
   /** Shop categories created with the website (name, shelf group, tile note, order). */
   categories?: { name: string; group?: string; note?: string; sortOrder?: number }[];
+  /** Hide "Only N left" on the live site (services such as poojas or donations have no real stock). */
+  hideStockCount?: boolean;
+  /** Sample products created with the website so it looks complete; the owner edits or deletes them. */
+  products?: TemplateSampleProduct[];
+};
+
+/** One sample product. Price in rupees. */
+export type TemplateSampleProduct = {
+  name: string;
+  category: string;
+  price: number;
+  description?: string;
+  /** Units in stock for each variant. */
+  stock: number;
+  /** One choice the buyer makes (e.g. Birth star). Same price for every value unless `prices` says otherwise. */
+  option?: { name: string; values: string[]; prices?: number[] };
+  /** Product photo saved to the website's media library (an SVG drawing; products sharing a fileName share it). */
+  image?: { fileName: string; svg: string };
 };
 
 export type WebsiteTemplateSeed = {
