@@ -188,6 +188,7 @@ model ShopCustomer {
   addresses     ShopCustomerAddress[]
   couponRedemptions ShopCouponRedemption[]
   whatsappMessages  ShopWhatsAppMessage[]
+  appointments      AppointmentBooking[]
 
   @@unique([websiteId, email])
   @@index([websiteId, status])

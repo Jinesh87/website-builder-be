@@ -11,9 +11,69 @@ model AppointmentSlot {
   createdAt DateTime @default(now()) @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @db.Timestamptz(6)
 
-  website Website @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
+  website  Website              @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
+  bookings AppointmentBooking[]
 
   @@unique([websiteId, startsAt])
   @@index([clientId])
   @@map("appointment_slots")
+}
+
+enum AppointmentStatus {
+  PENDING
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+}
+
+/// A visitor's booking of a slot. Times are copied from the slot so the booking keeps them if the slot is deleted.
+model AppointmentBooking {
+  id             String            @id @default(uuid()) @db.Uuid
+  websiteId      String            @db.Uuid
+  clientId       String            @db.Uuid
+  slotId         String?           @db.Uuid
+  customerId     String            @db.Uuid
+  startsAt       DateTime          @db.Timestamptz(6)
+  endsAt         DateTime          @db.Timestamptz(6)
+  status         AppointmentStatus @default(PENDING)
+  fullName       String            @db.VarChar(120)
+  email          String            @db.VarChar(255)
+  phone          String?           @db.VarChar(32)
+  /// What the visitor wrote when booking.
+  note           String?           @db.VarChar(1000)
+  /// "customer" or "admin".
+  cancelledBy    String?           @db.VarChar(16)
+  cancelReason   String?           @db.VarChar(500)
+  cancelledAt    DateTime?         @db.Timestamptz(6)
+  confirmedAt    DateTime?         @db.Timestamptz(6)
+  completedAt    DateTime?         @db.Timestamptz(6)
+  reminderSentAt DateTime?         @db.Timestamptz(6)
+  createdAt      DateTime          @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime          @updatedAt @db.Timestamptz(6)
+
+  website  Website          @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
+  slot     AppointmentSlot? @relation(fields: [slotId], references: [id], onDelete: SetNull)
+  customer ShopCustomer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([websiteId, startsAt])
+  @@index([slotId, status])
+  @@index([customerId, startsAt])
+  @@index([status, startsAt])
+  @@map("appointment_bookings")
+}
+
+/// Per-website booking rules, set by the website owner.
+model AppointmentSettings {
+  websiteId         String   @id @db.Uuid
+  /// New bookings are confirmed at once; otherwise they wait as Pending for the owner to approve.
+  autoConfirm       Boolean  @default(false)
+  /// Hours before the appointment to send the reminder email; 0 = no reminder.
+  reminderHours     Int      @default(24)
+  /// Visitors can cancel or reschedule until this many hours before the appointment.
+  changeCutoffHours Int      @default(2)
+  updatedAt         DateTime @updatedAt @db.Timestamptz(6)
+
+  website Website @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+
+  @@map("appointment_settings")
 }

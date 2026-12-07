@@ -146,7 +146,8 @@ export class ShopAuthService {
         subdomain: true,
         name: true,
         shopEnabled: true,
-        client: { select: { shopFeatureEnabled: true } },
+        appointmentsEnabled: true,
+        client: { select: { shopFeatureEnabled: true, appointmentsFeatureEnabled: true } },
         domains: {
           where: { status: DomainStatus.ACTIVE },
           orderBy: { isPrimary: "desc" },
@@ -155,7 +156,9 @@ export class ShopAuthService {
         },
       },
     });
-    if (!website?.shopEnabled || !website.client.shopFeatureEnabled) {
+    const shopOn = website?.shopEnabled && website.client.shopFeatureEnabled;
+    const appointmentsOn = website?.appointmentsEnabled && website.client.appointmentsFeatureEnabled;
+    if (!website || (!shopOn && !appointmentsOn)) {
       throw new AppError(404, "Shop is not available on this website.", "SHOP_DISABLED");
     }
     return {
