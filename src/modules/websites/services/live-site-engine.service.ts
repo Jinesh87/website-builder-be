@@ -12,6 +12,7 @@ import { cancelUntilLabel } from "../../shop/utils/shop-order-cancel.js";
 import type { PublishSnapshot } from "../types/website.types.js";
 import { faviconHeadTags } from "./live-site-favicon.js";
 import { appFiles, appHeadTags } from "./live-site-app.js";
+import { chatbotBodyTags } from "./live-site-chatbot.js";
 import type { Section } from "../types/site-content.types.js";
 import { shopPage } from "../ai/shop-pages.js";
 import { toPlainText } from "../../../common/utils/rich-text.js";
@@ -921,6 +922,8 @@ Sitemap: ${domain}/sitemap.xml
       const assetQuery = `?v=${encodeURIComponent(siteKitPage.assetsVersion)}`;
       const body = prefixLocalHrefs(siteKitPage.body, basePath);
       const appTags = await appHeadTags(snapshot.theme, website, basePath);
+      // The widget script comes from the renderer too, so the legacy fallback page goes without it.
+      const chatTags = await chatbotBodyTags(website.id, targetPage.slug, basePath, siteKitPage.assetsVersion);
       const html = `<!DOCTYPE html>
 <html lang="${htmlLang}">
   <head>
@@ -932,6 +935,7 @@ Sitemap: ${domain}/sitemap.xml
   <body data-wb-contact="${escapeHtml(`${basePath}/contact`)}">
     ${body}
     <script src="/_wb/site.js${assetQuery}" defer></script>
+    ${chatTags}
   </body>
 </html>`;
       return {

@@ -1,7 +1,8 @@
 import { Router, type NextFunction, type Request, type Response } from "express";
 import { rateLimit } from "../../common/middleware/rate-limit.js";
 import { env } from "../../config/env.js";
-import { publicSiteController } from "./controllers/public-site.controller.js";
+import { handleChatRequest, isChatRequest } from "../chatbot/chatbot-public.js";
+import { extractIdentifier, publicSiteController } from "./controllers/public-site.controller.js";
 
 export const publicSiteRouter = Router();
 
@@ -21,6 +22,7 @@ publicSiteRouter.get("/api/public/site/:subdomain/contact/challenge", contactCha
 // Shared stylesheet and runtime of the live renderer, identical for every site.
 publicSiteRouter.get("/_wb/site.css", publicSiteController.serveAsset("css"));
 publicSiteRouter.get("/_wb/site.js", publicSiteController.serveAsset("js"));
+publicSiteRouter.get("/_wb/chat.js", publicSiteController.serveAsset("chat"));
 
 // 1. Explicit path routes for previews & local testing (/live/:subdomain and inner slugs)
 publicSiteRouter.use("/live/:subdomain", (req, res, next) => {
@@ -28,6 +30,7 @@ publicSiteRouter.use("/live/:subdomain", (req, res, next) => {
     return submitContact(req, res, next);
   }
   if (isChallenge(req)) return contactChallenge(req, res, next);
+  if (isChatRequest(req)) return handleChatRequest(extractIdentifier(req), req, res, next);
   if (req.path === "/sitemap.xml") {
     return publicSiteController.serveSitemap(req, res, next);
   }
@@ -62,6 +65,8 @@ publicSiteRouter.use((req, res, next) => {
     return submitContact(req, res, next);
   }
   if (isChallenge(req)) return contactChallenge(req, res, next);
+  // Website chatbot
+  if (isChatRequest(req)) return handleChatRequest(extractIdentifier(req), req, res, next);
 
   // Intercept root sitemap & robots for the domain
   if (req.path === "/sitemap.xml") {

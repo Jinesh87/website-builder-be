@@ -47,7 +47,7 @@ const LIVE_SITE_CSP = [
   "frame-ancestors 'self'",
 ].join("; ");
 
-function extractIdentifier(req: Request): string {
+export function extractIdentifier(req: Request): string {
   // 1. Explicit path parameter (e.g. /site/:subdomain or /live/:subdomain)
   if (req.params.subdomain) {
     const raw = req.params.subdomain;
@@ -128,9 +128,11 @@ export class PublicSiteController {
   };
 
   /** /_wb/site.css and /_wb/site.js; a request carrying the current ?v= is cached for good. */
-  serveAsset = (kind: "css" | "js") => async (req: Request, res: Response) => {
+  serveAsset = (kind: "css" | "js" | "chat") => async (req: Request, res: Response) => {
     try {
       const assets = await siteRendererClient.assets();
+      // A renderer built before the chatbot has no chat script.
+      if (kind === "chat" && !assets.chat) throw new Error("No chat script");
       res.setHeader("Content-Type", kind === "css" ? "text/css; charset=utf-8" : "text/javascript; charset=utf-8");
       res.setHeader(
         "Cache-Control",

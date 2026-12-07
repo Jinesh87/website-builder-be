@@ -13,6 +13,7 @@ import {
   setClientPasswordSchema,
   setShopFeatureSchema,
   setAppointmentsFeatureSchema,
+  setChatbotFeatureSchema,
   updateClientSchema,
 } from "./validators/client.validator.js";
 
@@ -52,6 +53,7 @@ clientsRouter.patch(
   validate(setAppointmentsFeatureSchema),
   clientController.setAppointmentsFeature,
 );
+clientsRouter.patch("/:id/chatbot", byId, validate(setChatbotFeatureSchema), clientController.setChatbotFeature);
 clientsRouter.post("/:id/suspend", byId, clientController.suspend);
 clientsRouter.post("/:id/reactivate", byId, clientController.reactivate);
 clientsRouter.post(

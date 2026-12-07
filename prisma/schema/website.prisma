@@ -101,6 +101,7 @@ model Website {
   shopWhatsAppTemplates   ShopWhatsAppTemplate[]
   enquiries               WebsiteEnquiry[]
   appointmentSlots        AppointmentSlot[]
+  chatbot                 ChatbotConfig?
 
   /// Target for (websiteId, clientId) foreign keys, which guarantee child rows
   /// can never point at a website owned by a different client.

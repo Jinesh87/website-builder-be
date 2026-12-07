@@ -14,6 +14,7 @@ import { exchangeRateService } from "./modules/wallet/services/exchange-rate.ser
 import { hostingBillingWorker } from "./modules/hosting/services/hosting-billing.worker.js";
 import { websiteBackupWorker } from "./modules/websites/services/website-backup.worker.js";
 import { shopRazorpayTokenWorker } from "./modules/shop/services/shop-razorpay-token.worker.js";
+import { chatCleanupWorker } from "./modules/chatbot/services/chat-cleanup.worker.js";
 
 async function bootstrap() {
   await prisma.$connect();
@@ -34,6 +35,7 @@ async function bootstrap() {
   hostingBillingWorker.start();
   websiteBackupWorker.start();
   shopRazorpayTokenWorker.start();
+  chatCleanupWorker.start();
   if (env.NODE_ENV === "production" && env.SITE_SERVER_IPS.length === 0 && !env.SITE_CNAME_TARGET) {
     logger.warn("SITE_SERVER_IPS is not set: custom domains are verified by TXT record only and customers get no A record to add");
   }
@@ -46,6 +48,7 @@ async function bootstrap() {
     hostingBillingWorker.stop();
     websiteBackupWorker.stop();
     shopRazorpayTokenWorker.stop();
+    chatCleanupWorker.stop();
     server.close(() => {
       void Promise.allSettled([prisma.$disconnect(), redis.quit()]).finally(() => process.exit(0));
     });

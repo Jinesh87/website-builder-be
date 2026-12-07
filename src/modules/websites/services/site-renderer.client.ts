@@ -10,7 +10,8 @@ export type RenderedSitePage = {
   assetsVersion: string;
 };
 
-export type SiteAssets = { version: string; css: string; js: string };
+/** `chat` is the website chatbot widget, loaded only on sites that have it on. */
+export type SiteAssets = { version: string; css: string; js: string; chat?: string };
 
 const RENDER_TIMEOUT_MS = 10_000;
 

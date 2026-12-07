@@ -1,0 +1,121 @@
+export const LAUNCHER_STYLES = ["bubble", "pill", "bar", "minimal"] as const;
+export type LauncherStyle = (typeof LAUNCHER_STYLES)[number];
+
+export const CHATBOT_TONES = ["friendly", "professional", "casual"] as const;
+export type ChatbotTone = (typeof CHATBOT_TONES)[number];
+
+export type ChatbotAppearance = {
+  launcherStyle: LauncherStyle;
+  position: "right" | "left";
+  /** #rrggbb */
+  primaryColor: string;
+  /** Text on the pill and bar launchers. */
+  buttonLabel: string;
+  /** Second line of the bar launcher and the chat header. */
+  subtitle: string;
+  /** Empty = a chat icon. */
+  avatarUrl: string;
+  /** Questions offered before the visitor types, at most MAX_SUGGESTIONS. */
+  suggestions: string[];
+  hideOnMobile: boolean;
+};
+
+export type ChatbotFaq = { question: string; answer: string };
+
+export const DEFAULT_APPEARANCE: ChatbotAppearance = {
+  launcherStyle: "bubble",
+  position: "right",
+  primaryColor: "#2563eb",
+  buttonLabel: "Chat with us",
+  subtitle: "We usually reply instantly",
+  avatarUrl: "",
+  suggestions: [],
+  hideOnMobile: false,
+};
+
+export const CHATBOT_LIMITS = {
+  /** Characters in one visitor message. */
+  messageChars: 500,
+  /** Visitor messages per conversation. */
+  messagesPerConversation: 50,
+  /** Visitor messages per conversation per minute. */
+  messagesPerMinute: 10,
+  /** New conversations per IP address per hour. */
+  newChatsPerHourPerIp: 20,
+  /** A conversation with no messages for this long is over; the next message starts a new one. */
+  idleMinutes: 30,
+  /** Earlier messages sent to the AI with each question. */
+  historyMessages: 10,
+  /** Reply length cap in tokens (about 300 words). */
+  replyTokens: 400,
+  /** Owner-set daily cap range. */
+  dailyMin: 10,
+  dailyMax: 10_000,
+  /** Conversations are deleted after this many days. */
+  retentionDays: 90,
+  extraKnowledgeChars: 20_000,
+  faqs: 50,
+  suggestions: 4,
+} as const;
+
+export type KnowledgeStatus = "IDLE" | "SYNCING" | "READY" | "FAILED";
+
+/** What the dashboard's AI Chatbot tab shows and edits. */
+export type ChatbotSettingsView = {
+  enabled: boolean;
+  botName: string;
+  welcomeMessage: string;
+  instructions: string;
+  tone: ChatbotTone;
+  language: string;
+  extraKnowledge: string;
+  faqs: ChatbotFaq[];
+  appearance: ChatbotAppearance;
+  hiddenOnSlugs: string[];
+  dailyMessageLimit: number;
+};
+
+export type ChatbotOverview = {
+  settings: ChatbotSettingsView;
+  published: boolean;
+  pages: { name: string; slug: string }[];
+  knowledge: {
+    status: KnowledgeStatus;
+    error: string | null;
+    syncedAt: string | null;
+    /** The knowledge has the pages of the current live version. */
+    upToDate: boolean;
+    chunks: number;
+    pagesLearned: number;
+  };
+  usage: { today: number; limit: number };
+  /** The company's connects: visitor replies and knowledge updates are paid with them. */
+  connects: {
+    balance: number;
+    /** Platform minimum needed before any AI runs. */
+    minimum: number;
+    /** False when the balance is too low: the chat is paused for visitors and knowledge can't update. */
+    enough: boolean;
+  };
+};
+
+export type ChatbotSessionSummary = {
+  id: string;
+  pageUrl: string | null;
+  messageCount: number;
+  isTest: boolean;
+  firstMessage: string;
+  lastMessageAt: string;
+  createdAt: string;
+};
+
+export type ChatbotTranscriptMessage = { role: "user" | "assistant"; content: string; createdAt: string };
+
+/** Events of a streamed reply, one JSON object per line. */
+export type ChatStreamEvent =
+  | { type: "session"; token: string }
+  | { type: "delta"; text: string }
+  | { type: "done" }
+  | { type: "error"; code: ChatErrorCode; message: string };
+
+export type ChatErrorCode = "BUSY" | "SLOW_DOWN" | "CHAT_FULL" | "UNAVAILABLE" | "INVALID" | "FAILED";

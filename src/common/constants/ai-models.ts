@@ -110,6 +110,8 @@ export const AI_MODEL_PRICING: readonly ModelPrice[] = [
   ...LEGACY_PRICING,
   { id: "gpt-image-1", inputPerMillion: 5, outputPerMillion: 40 },
   { id: IMAGE_GENERATION_MODEL, inputPerMillion: 8, outputPerMillion: 30 },
+  // Website chatbot knowledge search; embeddings have no output tokens.
+  { id: "text-embedding-3-small", inputPerMillion: 0.02, outputPerMillion: 0 },
 ];
 
 /** `AI_MODEL_PRICING` with the Super Admin's prices applied. */

@@ -1,0 +1,104 @@
+/// A website's AI chat assistant: whether it is on, how it talks and how its widget looks.
+/// Visitor chats are paid for with the client's connects.
+model ChatbotConfig {
+  websiteId          String    @id @db.Uuid
+  clientId           String    @db.Uuid
+  /// The owner turned the assistant on. Ignored unless the company has the chatbot feature.
+  enabled            Boolean   @default(false)
+  botName            String    @default("Assistant") @db.VarChar(60)
+  welcomeMessage     String    @default("Hi! How can I help you today?") @db.VarChar(300)
+  /// The owner's own instructions, added to the platform's rules.
+  instructions       String    @default("") @db.VarChar(2000)
+  /// friendly | professional | casual
+  tone               String    @default("friendly") @db.VarChar(20)
+  /// "auto" replies in the visitor's language; otherwise a language name such as "English".
+  language           String    @default("auto") @db.VarChar(40)
+  /// Facts that aren't on the website (prices, policies, hours).
+  extraKnowledge     String    @default("") @db.Text
+  /// `[{ question, answer }]`
+  faqs               Json      @default("[]")
+  /// Widget look: `{ launcherStyle, position, primaryColor, buttonLabel, subtitle, avatarUrl, suggestions, hideOnMobile }`.
+  appearance         Json      @default("{}")
+  /// Page slugs the widget is not shown on.
+  hiddenOnSlugs      String[]  @default([])
+  /// Visitor messages accepted per day (Indian time) before the widget says it's busy.
+  dailyMessageLimit  Int       @default(500)
+  /// Live version whose pages are in the knowledge; null until the first sync.
+  knowledgeVersionId String?   @db.Uuid
+  /// IDLE | SYNCING | READY | FAILED
+  knowledgeStatus    String    @default("IDLE") @db.VarChar(16)
+  knowledgeError     String?   @db.VarChar(300)
+  knowledgeSyncedAt  DateTime? @db.Timestamptz(6)
+  createdAt          DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @db.Timestamptz(6)
+
+  website  Website                 @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
+  chunks   ChatbotKnowledgeChunk[]
+  sessions ChatbotSession[]
+
+  @@unique([websiteId, clientId])
+  @@index([clientId])
+  @@map("chatbot_configs")
+}
+
+/// One searchable piece of a website's knowledge and its OpenAI embedding.
+model ChatbotKnowledgeChunk {
+  id          String   @id @default(uuid()) @db.Uuid
+  websiteId   String   @db.Uuid
+  /// BUSINESS | PAGE | NOTES | FAQ
+  source      String   @db.VarChar(16)
+  /// Page name, "Business details", "FAQ" …
+  title       String   @db.VarChar(200)
+  /// Page path for PAGE chunks.
+  url         String?  @db.VarChar(300)
+  content     String   @db.Text
+  /// sha256 of source, title and content: unchanged pieces keep their embedding on a re-sync.
+  contentHash String   @db.VarChar(64)
+  embedding   Float[]  @db.Real
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  config ChatbotConfig @relation(fields: [websiteId], references: [websiteId], onDelete: Cascade)
+
+  @@index([websiteId])
+  @@map("chatbot_knowledge_chunks")
+}
+
+/// One visitor conversation. The visitor's browser holds the token; only its hash is stored.
+model ChatbotSession {
+  id            String    @id @default(uuid()) @db.Uuid
+  websiteId     String    @db.Uuid
+  clientId      String    @db.Uuid
+  tokenHash     String    @unique @db.VarChar(64)
+  /// Page the first message was sent from.
+  pageUrl       String?   @db.VarChar(500)
+  /// Visitor messages so far.
+  messageCount  Int       @default(0)
+  /// The owner's test chat in the dashboard.
+  isTest        Boolean   @default(false)
+  lastMessageAt DateTime  @default(now()) @db.Timestamptz(6)
+  createdAt     DateTime  @default(now()) @db.Timestamptz(6)
+
+  config   ChatbotConfig    @relation(fields: [websiteId], references: [websiteId], onDelete: Cascade)
+  messages ChatbotMessage[]
+
+  @@index([websiteId, lastMessageAt])
+  @@index([clientId])
+  @@index([lastMessageAt])
+  @@map("chatbot_sessions")
+}
+
+model ChatbotMessage {
+  id               String   @id @default(uuid()) @db.Uuid
+  sessionId        String   @db.Uuid
+  /// user | assistant
+  role             String   @db.VarChar(10)
+  content          String   @db.VarChar(4000)
+  promptTokens     Int      @default(0)
+  completionTokens Int      @default(0)
+  createdAt        DateTime @default(now()) @db.Timestamptz(6)
+
+  session ChatbotSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, createdAt])
+  @@map("chatbot_messages")
+}
