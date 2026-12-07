@@ -43,6 +43,7 @@ import appointmentSlotsRouter from "./modules/appointments/appointment-slot.rout
 import { adminAppointmentsRouter, siteAppointmentsRouter } from "./modules/appointments/appointment-booking.routes.js";
 import chatbotRouter from "./modules/chatbot/chatbot.routes.js";
 import siteLanguagesRouter from "./modules/site-languages/site-languages.routes.js";
+import templeScheduleRouter from "./modules/temple-schedule/temple-schedule.routes.js";
 import { searchConsoleSettingsRouter } from "./modules/search-console/search-console-settings.routes.js";
 import { searchConsoleSummaryRouter, websiteSearchConsoleRouter } from "./modules/search-console/search-console.routes.js";
 import contactRouter from "./modules/contact/contact.routes.js";
@@ -147,6 +148,7 @@ app.use("/api/websites/:id/appointments", adminAppointmentsRouter);
 app.use("/api/shop/:websiteId/appointments", siteAppointmentsRouter);
 app.use("/api/websites/:id/chatbot", chatbotRouter);
 app.use("/api/websites/:id/languages", siteLanguagesRouter);
+app.use("/api/websites/:id/temple-schedule", templeScheduleRouter);
 app.use("/api/website-enquiries", websiteEnquiriesSummaryRouter);
 app.use("/api/shop/:websiteId/auth/whatsapp-offers", shopperWhatsAppOffersRouter);
 app.use("/api/shop/:websiteId/auth", shopAuthRouter);

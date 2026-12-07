@@ -1,3 +1,4 @@
+import type { TempleSchedule } from "../../modules/temple-schedule/temple-schedule.types.js";
 import type {
   TemplateFooter,
   TemplateHeader,
@@ -48,6 +49,8 @@ export type WebsiteTemplateSeed = {
   footer: TemplateFooter;
   pages: TemplatePage[];
   shopDefaults?: TemplateShopDefaults;
+  /** Temple templates: the starting daily pooja schedule, managed in admin (Temple schedule tab). */
+  templeSchedule?: TempleSchedule;
 };
 
 export const WEBSITE_TEMPLATE_SEEDS: WebsiteTemplateSeed[] = [

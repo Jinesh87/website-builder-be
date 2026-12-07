@@ -54,6 +54,10 @@ import { liftSiteChrome } from "./site-chrome.js";
 import { ensureTemplateStudio } from "./template-studio.js";
 import { translationSyncService } from "../../site-languages/services/translation-sync.service.js";
 import { knowledgeSyncService } from "../../chatbot/services/knowledge-sync.service.js";
+import type { TempleSchedule } from "../../temple-schedule/temple-schedule.types.js";
+
+/** A template's starting temple schedule, stored as JSON on the new website. */
+const templeSchedule = (schedule: TempleSchedule) => structuredClone(schedule) as unknown as Prisma.InputJsonValue;
 
 
 const summaryInclude = {
@@ -200,6 +204,7 @@ function toSummary(website: WebsiteWithSummary, billingEnabled: boolean, reminde
     isTemplateStudio: website.client?.isInternal ?? false,
     shopFeatureEnabled: website.client?.shopFeatureEnabled ?? false,
     shopEnabled: website.shopEnabled ?? false,
+    hasTempleSchedule: website.templeSchedule != null,
     appointmentsFeatureEnabled: website.client?.appointmentsFeatureEnabled ?? false,
     chatbotFeatureEnabled: website.client?.chatbotFeatureEnabled ?? false,
     languagesFeatureEnabled: website.client?.languagesFeatureEnabled ?? false,
@@ -818,7 +823,8 @@ export class WebsiteService {
     const theme = (chosenTheme?.settings ?? templateTheme(template)) as Prisma.InputJsonValue;
 
     const subdomain = await pickSubdomain(input.subdomain, name);
-    const shopDefaults = template ? WEBSITE_TEMPLATE_SEEDS.find((seed) => seed.key === template.key)?.shopDefaults : undefined;
+    const templateSeed = template ? WEBSITE_TEMPLATE_SEEDS.find((seed) => seed.key === template.key) : undefined;
+    const shopDefaults = templateSeed?.shopDefaults;
     let website: WebsiteWithPages;
     try {
       website = await prisma.website.create({
@@ -837,6 +843,7 @@ export class WebsiteService {
           theme,
           header: header as Prisma.InputJsonValue,
           footer: footer as Prisma.InputJsonValue,
+          ...(templateSeed?.templeSchedule ? { templeSchedule: templeSchedule(templateSeed.templeSchedule) } : {}),
           ...(shopDefaults?.codEnabled ? { shopCodEnabled: true } : {}),
           ...(shopDefaults?.hideStockCount ? { shopShowStockCount: false } : {}),
           ...(shopDefaults?.deliverySlots

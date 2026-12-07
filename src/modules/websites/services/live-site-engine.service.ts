@@ -1,3 +1,5 @@
+import { applyTempleSchedule } from "../../temple-schedule/temple-schedule-render.js";
+import { readTempleSchedule } from "../../temple-schedule/temple-schedule.types.js";
 import { env } from "../../../config/env.js";
 import { logger } from "../../../config/logger.js";
 import { prisma } from "../../../config/prisma.js";
@@ -220,6 +222,7 @@ const renderStateSelect = {
   shopReturnDays: true,
   shopReturnGuidelines: true,
   appointmentsEnabled: true,
+  templeSchedule: true,
   client: { select: { shopFeatureEnabled: true, appointmentsFeatureEnabled: true } },
   domains: {
     where: { status: DomainStatus.ACTIVE },
@@ -647,7 +650,8 @@ Sitemap: ${domain}/sitemap.xml
 
     // "/hi/about" on a site with Hindi: the About page, translated. Links in the page keep the prefix.
     const language = await resolveLiveLanguage(website.id, cleanSlug, website.liveVersion.snapshot as unknown as PublishSnapshot);
-    const snapshot = language.snapshot;
+    // Temple sites: the admin's pooja schedule and darshan hours go into the design's marked spots.
+    const snapshot = applyTempleSchedule(language.snapshot, readTempleSchedule(website.templeSchedule));
     const pageSlug = language.slug;
     const shopOpen = Boolean(website.shopEnabled && website.client.shopFeatureEnabled);
     const appointmentsOpen = !shopOpen && Boolean(website.appointmentsEnabled && website.client.appointmentsFeatureEnabled);

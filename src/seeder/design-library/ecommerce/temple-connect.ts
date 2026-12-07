@@ -1,3 +1,4 @@
+import type { TempleSchedule } from "../../../modules/temple-schedule/temple-schedule.types.js";
 import type { ThemeSettings } from "../../../modules/websites/types/site-content.types.js";
 import type { TemplatePage, TemplateSection } from "../../../modules/websites/types/template.types.js";
 import type { ThemeSeed } from "../themes.js";
@@ -31,6 +32,24 @@ export const TEMPLE_CONNECT_THEME: ThemeSeed = {
     containerWidth: 1200,
     sectionSpacing: "normal",
   } as ThemeSettings,
+};
+
+/** Starting timings (the demo's); the temple edits them in admin → Temple schedule. */
+const TEMPLE_SCHEDULE: TempleSchedule = {
+  darshan: "5:00 am – 11:00 am · 5:00 pm – 8:00 pm",
+  title: "Daily pooja schedule",
+  rows: [
+    { time: "4:30 am", name: "Palli unarthal · temple opens" },
+    { time: "5:00 am", name: "Nirmalyam darshan" },
+    { time: "5:30 am", name: "Abhishekam & Usha pooja" },
+    { time: "7:30 am", name: "Ethirthu pooja" },
+    { time: "10:30 am", name: "Ucha pooja" },
+    { time: "11:00 am", name: "Nada closes" },
+    { time: "5:00 pm", name: "Nada opens" },
+    { time: "6:30 pm", name: "Deeparadhana" },
+    { time: "7:30 pm", name: "Athazha pooja · nada closes" },
+  ],
+  note: "Timings change during festivals and eclipses.",
 };
 
 const { blocks } = TEMPLE_DESIGN;
@@ -102,4 +121,5 @@ export const TEMPLE_CONNECT: WebsiteTemplateSeed = {
     ...policies,
   ],
   shopDefaults: TEMPLE_SHOP_DEFAULTS,
+  templeSchedule: TEMPLE_SCHEDULE,
 };
