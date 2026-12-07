@@ -5,6 +5,8 @@ model SearchConsoleConfig {
   serviceAccountCipher String?  @db.Text
   /// Optional: the property that covers every platform site, e.g. sc-domain:bytezoraai.com.
   platformProperty     String?  @db.VarChar(200)
+  /// Show clearly labelled sample numbers on Analytics until a website has real Google data.
+  sampleDataEnabled    Boolean  @default(false)
   createdAt            DateTime @default(now()) @db.Timestamptz(6)
   updatedAt            DateTime @updatedAt @db.Timestamptz(6)
 

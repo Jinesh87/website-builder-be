@@ -11,6 +11,7 @@ const handle = (fn: Handler) => (req: Request, res: Response, next: NextFunction
 /** Empty key = keep the saved one. Property: sc-domain:example.com or https://example.com/. */
 export const searchConsoleSettingsSchema = Joi.object({
   serviceAccountJson: Joi.string().allow("").max(20_000),
+  sampleDataEnabled: Joi.boolean(),
   platformProperty: Joi.string()
     .allow("")
     .max(200)
@@ -33,7 +34,7 @@ searchConsoleSettingsRouter.put(
   "/",
   validate(searchConsoleSettingsSchema),
   handle(async (req, res) => {
-    const settings = await saveSettings(req.body as { serviceAccountJson?: string; platformProperty?: string });
+    const settings = await saveSettings(req.body as { serviceAccountJson?: string; platformProperty?: string; sampleDataEnabled?: boolean });
     res.json({ settings, properties: await readableProperties() });
   }),
 );
