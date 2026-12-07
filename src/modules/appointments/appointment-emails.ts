@@ -29,7 +29,7 @@ function render(kind: BookingEmailKind, site: BookingSite, booking: MailBooking)
   const fill = (text: string) => text.replaceAll("{site}", site.name);
   const copy = COPY[kind];
   const when = whenLabel(booking.startsAt, booking.endsAt);
-  const manageUrl = `${site.baseUrl}/account?tab=appointments`;
+  const manageUrl = `${site.baseUrl}/account`;
   const reason = kind === "cancelled" && booking.cancelReason?.trim() ? `Reason: ${booking.cancelReason.trim()}` : "";
   const showManage = kind !== "cancelled" && kind !== "completed";
   const lines = [`Hi ${booking.fullName || "there"},`, fill(copy.body), `When: ${when} (India time)`, reason, showManage ? `View, reschedule or cancel: ${manageUrl}` : ""].filter(Boolean);
