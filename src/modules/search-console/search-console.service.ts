@@ -14,6 +14,8 @@ import { redis } from "../../config/redis.js";
 import { scopeFor, websiteService } from "../websites/services/website.service.js";
 import { GscAccessError, SearchConsoleClient, hostPattern, livePathPattern } from "./search-console.client.js";
 import { currentSetup, type GscSetup } from "./search-console.setup.js";
+import { sampleReport } from "./search-console.sample.js";
+import { isSampleHidden, setSampleShown } from "./search-console.sample-store.js";
 import { buildReport, emptyReport } from "./search-console.report.js";
 import type { SearchRange, SearchReport, SearchSummaryRow } from "./search-console.types.js";
 
@@ -62,7 +64,7 @@ export class SearchConsoleService {
   constructor(private readonly fixed?: SearchConsoleClient) {}
 
   private setup(): Promise<GscSetup> {
-    return this.fixed ? Promise.resolve({ client: this.fixed, property: null, source: "env" }) : currentSetup();
+    return this.fixed ? Promise.resolve({ client: this.fixed, property: null, source: "env", sampleData: false }) : currentSetup();
   }
 
   private async readableProperties(client: SearchConsoleClient): Promise<string[]> {
@@ -97,7 +99,15 @@ export class SearchConsoleService {
     return value;
   }
 
+  /** Google's numbers; or labelled sample numbers when that switch is on and Google has nothing yet. */
   private async reportFor(site: SiteRow, range: SearchRange): Promise<SearchReport> {
+    const report = await this.googleReportFor(site, range);
+    if (report.totals.impressions > 0 || !(await this.setup()).sampleData) return report;
+    if (await isSampleHidden(site.id)) return { ...report, sampleHidden: true };
+    return sampleReport(site, report.host, range);
+  }
+
+  private async googleReportFor(site: SiteRow, range: SearchRange): Promise<SearchReport> {
     const fallbackHost = site.domains[0]?.hostname ?? `${apiHost()}/live/${site.subdomain}`;
     const { client } = await this.setup();
     if (!client.configured) return emptyReport("not_configured", fallbackHost, range);
@@ -150,13 +160,25 @@ export class SearchConsoleService {
             logger.warn({ err: error, websiteId: site.id }, "Search Console summary failed for a website");
             return emptyReport("not_verified", null, range);
           });
-          return { websiteId: site.id, name: site.name, host: report.host, status: report.status, totals: report.totals };
+          return { websiteId: site.id, name: site.name, host: report.host, status: report.status, totals: report.totals, sample: report.sample, sampleHidden: report.sampleHidden };
         }),
       );
       rows.push(...batch);
     }
     return rows;
   }
+}
+
+/** "Clear sample data" (show=false) or "Show sample data" for one website. */
+export async function setWebsiteSample(websiteId: string, actor: AuthUser, show: boolean): Promise<void> {
+  await websiteService.assertAccessible(websiteId, actor);
+  await setSampleShown([websiteId], show);
+}
+
+/** The same for every website this user can see (Analytics → All websites). */
+export async function setAllSamples(actor: AuthUser, show: boolean): Promise<void> {
+  const sites = await prisma.website.findMany({ where: scopeFor(actor), select: { id: true } });
+  await setSampleShown(sites.map((site) => site.id), show);
 }
 
 export const searchConsoleService = new SearchConsoleService();

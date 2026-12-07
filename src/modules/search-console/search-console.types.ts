@@ -30,6 +30,10 @@ export type SearchReport = SearchRange & {
   customDomain?: string | null;
   /** Email the owner adds as a user in their Search Console so we can read it. */
   connectEmail?: string | null;
+  /** True when these are sample numbers (Settings → "Show sample data"), not Google's. */
+  sample?: boolean;
+  /** The owner pressed "Clear sample data" for this website (no real data yet either). */
+  sampleHidden?: boolean;
 };
 
 /** Website-wise overview for the client dashboard. */
@@ -39,4 +43,6 @@ export type SearchSummaryRow = {
   host: string | null;
   status: SearchStatus;
   totals: SearchTotals;
+  sample?: boolean;
+  sampleHidden?: boolean;
 };
