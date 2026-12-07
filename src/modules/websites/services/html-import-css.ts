@@ -283,7 +283,7 @@ const PSEUDO = /::?(-?[a-zA-Z][\w-]*)(\((?:[^()]|\([^()]*\))*\))?/g;
  */
 const STATE_CLASS =
   /\.(?:open|opened|active|show|shown|is-[\w-]+|has-[\w-]+|menu-open|nav-open|expanded|collapsed|toggled|visible|in|current|selected|scrolled|sticky|loaded|ready|aos-animate)(?![\w-])/g;
-const STATE_ATTRIBUTE = /\[(?:aria-expanded|aria-hidden|aria-selected|aria-pressed|open|data-state)(?:\s*[~|^$*]?=\s*(?:"[^"]*"|'[^']*'|[^\]]*))?\]/g;
+const STATE_ATTRIBUTE = /\[(?:aria-expanded|aria-current|aria-hidden|aria-selected|aria-pressed|open|data-state)(?:\s*[~|^$*]?=\s*(?:"[^"]*"|'[^']*'|[^\]]*))?\]/g;
 
 /** Removes dynamic/pseudo-element/state parts so `.btn:hover::after` can be tested as `.btn`. */
 export function matchableSelector(selector: string): string {
