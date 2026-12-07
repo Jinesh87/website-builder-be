@@ -15,6 +15,7 @@ import { scopeFor, websiteService } from "../websites/services/website.service.j
 import { GscAccessError, SearchConsoleClient, hostPattern, livePathPattern } from "./search-console.client.js";
 import { currentSetup, type GscSetup } from "./search-console.setup.js";
 import { sampleReport } from "./search-console.sample.js";
+import { isSampleHidden, setSampleShown } from "./search-console.sample-store.js";
 import { buildReport, emptyReport } from "./search-console.report.js";
 import type { SearchRange, SearchReport, SearchSummaryRow } from "./search-console.types.js";
 
@@ -102,6 +103,7 @@ export class SearchConsoleService {
   private async reportFor(site: SiteRow, range: SearchRange): Promise<SearchReport> {
     const report = await this.googleReportFor(site, range);
     if (report.totals.impressions > 0 || !(await this.setup()).sampleData) return report;
+    if (await isSampleHidden(site.id)) return { ...report, sampleHidden: true };
     return sampleReport(site, report.host, range);
   }
 
@@ -158,13 +160,25 @@ export class SearchConsoleService {
             logger.warn({ err: error, websiteId: site.id }, "Search Console summary failed for a website");
             return emptyReport("not_verified", null, range);
           });
-          return { websiteId: site.id, name: site.name, host: report.host, status: report.status, totals: report.totals, sample: report.sample };
+          return { websiteId: site.id, name: site.name, host: report.host, status: report.status, totals: report.totals, sample: report.sample, sampleHidden: report.sampleHidden };
         }),
       );
       rows.push(...batch);
     }
     return rows;
   }
+}
+
+/** "Clear sample data" (show=false) or "Show sample data" for one website. */
+export async function setWebsiteSample(websiteId: string, actor: AuthUser, show: boolean): Promise<void> {
+  await websiteService.assertAccessible(websiteId, actor);
+  await setSampleShown([websiteId], show);
+}
+
+/** The same for every website this user can see (Analytics → All websites). */
+export async function setAllSamples(actor: AuthUser, show: boolean): Promise<void> {
+  const sites = await prisma.website.findMany({ where: scopeFor(actor), select: { id: true } });
+  await setSampleShown(sites.map((site) => site.id), show);
 }
 
 export const searchConsoleService = new SearchConsoleService();

@@ -32,6 +32,8 @@ export type SearchReport = SearchRange & {
   connectEmail?: string | null;
   /** True when these are sample numbers (Settings → "Show sample data"), not Google's. */
   sample?: boolean;
+  /** The owner pressed "Clear sample data" for this website (no real data yet either). */
+  sampleHidden?: boolean;
 };
 
 /** Website-wise overview for the client dashboard. */
@@ -42,4 +44,5 @@ export type SearchSummaryRow = {
   status: SearchStatus;
   totals: SearchTotals;
   sample?: boolean;
+  sampleHidden?: boolean;
 };

@@ -35,7 +35,7 @@ async function load() {
   const account = saved ?? readServiceAccount(env.GSC_SERVICE_ACCOUNT_JSON);
   const source = saved ? "settings" : account ? "env" : null;
   const property = row?.platformProperty || env.GSC_PLATFORM_PROPERTY || null;
-  cache = { at: Date.now(), setup: { client: new SearchConsoleClient(account), property, source, sampleData: row?.sampleDataEnabled ?? false }, updatedAt: row?.updatedAt.toISOString() ?? null };
+  cache = { at: Date.now(), setup: { client: new SearchConsoleClient(account), property, source, sampleData: row?.sampleDataEnabled ?? true }, updatedAt: row?.updatedAt.toISOString() ?? null };
   return cache;
 }
 
