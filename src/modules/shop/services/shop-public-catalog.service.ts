@@ -76,6 +76,8 @@ export class ShopPublicCatalogService {
     row: { group?: string; categories?: string[] },
     limit: number,
     shop: PublicShopSettings,
+    /** "name" (default) A–Z; "added": by category order, then in the order the products were added. */
+    order: "name" | "added" = "name",
   ): Promise<PublicShopProduct[]> {
     const group = row.group?.trim() ?? "";
     const names = (row.categories ?? []).map((name) => name.trim()).filter(Boolean);
@@ -91,8 +93,11 @@ export class ShopPublicCatalogService {
           : { OR: names.map((name) => ({ name: { equals: name, mode: "insensitive" as const } })) },
       },
       include: productInclude,
-      orderBy: [{ name: "asc" }, { id: "asc" }],
-      take: Math.min(Math.max(limit, 1), 24),
+      orderBy:
+        order === "added"
+          ? [{ category: { sortOrder: "asc" } }, { createdAt: "asc" }, { id: "asc" }]
+          : [{ name: "asc" }, { id: "asc" }],
+      take: Math.min(Math.max(limit, 1), 60),
     });
     return rows.map((product) => toPublicProduct(product, shop));
   }

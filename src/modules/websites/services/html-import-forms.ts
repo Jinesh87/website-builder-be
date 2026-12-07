@@ -57,9 +57,9 @@ export function prepareImportedForms(html: string): string {
   let index = 0;
   $("form").each((_, raw) => {
     const form = $(raw);
-    // Search boxes (shop search) are not enquiry forms: no contact marker and no spam trap. The trap
+    // Search boxes (shop search) and shop booking forms are not enquiry forms: no contact marker and no spam trap. The trap
     // field would also stop Enter / the phone keyboard from submitting a one-box form.
-    if (form.attr("data-wb-shop-search") !== undefined || form.attr("role") === "search") {
+    if (form.attr("data-wb-shop-search") !== undefined || form.attr("data-wb-booking") !== undefined || form.attr("role") === "search") {
       form.removeAttr("data-wb-imported-form").removeAttr("data-wb-form-index");
       form.find(`input[name="${HONEYPOT}"]`).remove();
       return;

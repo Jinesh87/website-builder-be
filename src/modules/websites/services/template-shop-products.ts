@@ -76,7 +76,9 @@ export async function createTemplateProducts(websiteId: string, clientId: string
         },
       };
     });
-    await prisma.$transaction(rows.map((data) => prisma.product.create({ data })));
+    // One transaction shares one now(): stamp each product a millisecond apart so the template's order is kept.
+    const start = Date.now();
+    await prisma.$transaction(rows.map((data, index) => prisma.product.create({ data: { ...data, createdAt: new Date(start + index) } })));
   } catch (error) {
     logger.warn({ err: error, websiteId }, "Template sample products not created");
   }

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { mergeCartNote } from "../utils/shop-cart-note.js";
 import { addressPinData } from "../utils/shop-address-pin.js";
 import { markSlotStockLines, onSlotStock } from "./shop-slot-stock.service.js";
 import { AppError } from "../../../common/errors/AppError.js";
@@ -62,6 +63,7 @@ type CartRow = {
   id: string;
   productId: string;
   quantity: number;
+  note?: string | null;
   product: {
     name: string;
     images: Prisma.JsonValue;
@@ -84,6 +86,7 @@ function toCartItemSummary(row: CartRow): ShopCartItemSummary {
     pricePaise: unit,
     imageUrl: firstImageUrl(row.variant.images) ?? firstImageUrl(row.product.images),
     outOfStock: row.variant.quantity <= 0,
+    ...(row.note ? { note: row.note } : {}),
   };
 }
 
@@ -228,7 +231,7 @@ export class ShopGuestService {
     // Out-of-stock variants may still be added; checkout refuses them until restocked.
     const existing = await prisma.shopCartItem.findUnique({
       where: { guestSessionId_variantId: { guestSessionId, variantId: variant.id } },
-      select: { id: true, quantity: true },
+      select: { id: true, quantity: true, note: true },
     });
     const nextQty = Math.min(99, (existing?.quantity ?? 0) + quantity);
     if (variant.quantity > 0 && nextQty > variant.quantity && !(await onSlotStock(websiteId, [variant.productId])).has(variant.productId)) {
@@ -236,7 +239,7 @@ export class ShopGuestService {
     }
 
     if (existing) {
-      await prisma.shopCartItem.update({ where: { id: existing.id }, data: { quantity: nextQty } });
+      await prisma.shopCartItem.update({ where: { id: existing.id }, data: { quantity: nextQty, note: mergeCartNote(existing.note, input.note) } });
     } else {
       await prisma.shopCartItem.create({
         data: {
@@ -246,6 +249,7 @@ export class ShopGuestService {
           productId: variant.productId,
           variantId: variant.id,
           quantity,
+          note: mergeCartNote(null, input.note),
         },
       });
     }
@@ -458,7 +462,7 @@ export class ShopGuestService {
     // Move guest cart lines onto the customer so the shared checkout path can run.
     const guestLines = await prisma.shopCartItem.findMany({
       where: { websiteId, guestSessionId, customerId: null },
-      select: { id: true, variantId: true, productId: true, quantity: true },
+      select: { id: true, variantId: true, productId: true, quantity: true, note: true },
     });
     if (guestLines.length === 0) throw new AppError(400, "Your cart is empty.", "CART_EMPTY");
 
@@ -476,6 +480,7 @@ export class ShopGuestService {
           productId: line.productId,
           variantId: line.variantId,
           quantity: line.quantity,
+          note: line.note,
         })),
       });
     });

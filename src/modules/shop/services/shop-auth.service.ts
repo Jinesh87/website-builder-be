@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { mergeCartNote } from "../utils/shop-cart-note.js";
 import { markSlotStockLines, onSlotStock } from "./shop-slot-stock.service.js";
 import { shopDeliveryService } from "./shop-delivery.service.js";
 import { addressPinData } from "../utils/shop-address-pin.js";
@@ -588,7 +589,7 @@ export class ShopAuthService {
     // Out-of-stock variants may still be added; checkout refuses them until restocked.
     const existing = await prisma.shopCartItem.findUnique({
       where: { customerId_variantId: { customerId: customer.id, variantId: variant.id } },
-      select: { id: true, quantity: true },
+      select: { id: true, quantity: true, note: true },
     });
     const nextQty = Math.min(99, (existing?.quantity ?? 0) + quantity);
     if (variant.quantity > 0 && nextQty > variant.quantity && !(await onSlotStock(websiteId, [variant.productId])).has(variant.productId)) {
@@ -596,7 +597,7 @@ export class ShopAuthService {
     }
 
     if (existing) {
-      await prisma.shopCartItem.update({ where: { id: existing.id }, data: { quantity: nextQty } });
+      await prisma.shopCartItem.update({ where: { id: existing.id }, data: { quantity: nextQty, note: mergeCartNote(existing.note, input.note) } });
     } else {
       await prisma.shopCartItem.create({
         data: {
@@ -606,6 +607,7 @@ export class ShopAuthService {
           productId: variant.productId,
           variantId: variant.id,
           quantity,
+          note: mergeCartNote(null, input.note),
         },
       });
     }
@@ -788,6 +790,7 @@ export class ShopAuthService {
 type CartRow = {
   id: string;
   quantity: number;
+  note?: string | null;
   productId: string;
   product: {
     id: string;
@@ -841,6 +844,7 @@ function toCartItemSummary(row: CartRow): ShopCartItemSummary {
     pricePaise: unit,
     imageUrl: firstImageUrl(row.variant.images) ?? firstImageUrl(row.product.images),
     outOfStock: row.variant.quantity <= 0,
+    ...(row.note ? { note: row.note } : {}),
   };
 }
 

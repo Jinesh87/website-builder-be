@@ -27,7 +27,7 @@ const pooja = (name: string, category: string, price: number, description: strin
 const item = (name: string, category: string, price: number, icon: TempleIcon, description: string): TemplateSampleProduct => ({
   name, category, price, description, stock: 50, image: image(icon),
 });
-const AMOUNTS = { name: "Amount", values: ["₹501", "₹1,001", "₹2,501", "₹5,001"], prices: [501, 1001, 2501, 5001] };
+const AMOUNTS = { name: "Amount", values: ["₹501", "₹1,001", "₹2,501", "₹5,001", "₹10,001"], prices: [501, 1001, 2501, 5001, 10001] };
 const donation = (name: string, description: string): TemplateSampleProduct => ({
   name, category: "Donations", price: 501, description, stock: SERVICE_STOCK, option: AMOUNTS, image: image("offering"),
 });

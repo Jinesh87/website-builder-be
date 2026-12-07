@@ -609,6 +609,7 @@ export class ShopCheckoutService {
                 taxablePaise: pricing.taxablePaise,
                 gstPaise: pricing.gstPaise,
                 unitCostPaise: line.variant.costPaise,
+                note: line.note,
               };
             }),
           },
@@ -1092,6 +1093,7 @@ export class ShopCheckoutService {
         unitPricePaise: item.unitPricePaise,
         quantity: item.quantity,
         lineTotalPaise: item.lineTotalPaise,
+        ...(item.note ? { note: item.note } : {}),
       })),
       timeline: order.events.map(toTimelineEvent),
       failureReason: order.failureReason,

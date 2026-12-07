@@ -4,18 +4,19 @@ import type { ThemeSeed } from "../themes.js";
 import type { WebsiteTemplateSeed } from "../templates.js";
 import { PREMIUM_BOUTIQUE } from "./premium-boutique.js";
 import { TEMPLE_DESIGN } from "./temple-connect.design.js";
-import { DONATION_GROUP, POOJA_GROUP, STORE_GROUP, TEMPLE_SHOP_DEFAULTS } from "./temple-connect.products.js";
+import { TEMPLE_SHOP_DEFAULTS } from "./temple-connect.products.js";
 
 /**
  * "Temple Connect": a temple website in the Temple Connect demo's own design (header, hero, festivals, gallery,
  * community and contact blocks kept as imported HTML) on top of the real shop. Poojas, the temple store and
  * donations are shop products (Shop → Products), so devotees pay through the shop checkout and the temple sees
- * every booking in Orders. Poojas ask for the birth star; donations offer fixed amounts.
+ * every booking in Orders. Poojas ask for the birth star; donations offer fixed amounts. The pooja and donation forms save the devotee's name,
+ * date and prasadam choice with the cart line, so the temple sees them on the order.
  */
 export const TEMPLE_CONNECT_THEME: ThemeSeed = {
   name: "Temple Maroon",
   settings: {
-    fonts: { heading: "cormorant", body: "open-sans" },
+    fonts: { heading: "marcellus", body: "mukta" },
     colors: {
       primary: "#7A1526",
       secondary: "#D6A23C",
@@ -38,63 +39,15 @@ function section(type: TemplateSection["type"], data: Record<string, unknown>, s
   return { type, hidden: false, settings: { background: "default", hideOnMobile: false, ...settings }, data } as TemplateSection;
 }
 
-/** A row of live products from one shelf group, in the shop's grocery-style cards (photo, name, note, price, Add). */
-function productRow(
-  title: string,
-  categoryGroup: string,
-  limit: number,
-  extra: { subtitle?: string; viewAll?: { label: string; href: string } } = {},
-  settings: Record<string, unknown> = {},
-): TemplateSection {
-  return section(
-    "products",
-    {
-      design: "featured-grid",
-      cardStyle: "fresh",
-      cardButton: "single",
-      title,
-      layout: "grid-4",
-      limit,
-      categoryGroup,
-      ...(extra.subtitle ? { subtitle: extra.subtitle } : {}),
-      ...(extra.viewAll ? { viewAllLink: extra.viewAll } : {}),
-      detailBase: "/product",
-      emptyMessage: "Add products in Shop → Products to show them here.",
-    },
-    { spacing: "compact", ...settings },
-  );
-}
-
 function page(name: string, slug: string, pageType: TemplatePage["pageType"], sections: TemplateSection[], showInNav = true): TemplatePage {
   return { name, slug, pageType, showInNav, sections };
 }
 
-// The demo's "From the temple store" heading block is replaced by the live store row's own heading.
-const [hero, festivalAndNews] = blocks.home;
-
-const home = page("Home", "/", "HOME", [
-  hero!,
-  productRow("Offerings devotees choose most", POOJA_GROUP, 4, { viewAll: { label: "All poojas", href: "/poojas" } }),
-  festivalAndNews!,
-  productRow(
-    "From the temple store",
-    STORE_GROUP,
-    4,
-    {
-      subtitle: "Blessed prasadam and traditional pooja essentials, packed by temple volunteers and shipped across India.",
-      viewAll: { label: "Shop all", href: "/shop" },
-    },
-    { background: "surface" },
-  ),
-]);
-
-const poojas = page("Poojas & Seva", "/poojas", "CUSTOM", [...blocks.poojas, productRow("Book an offering", POOJA_GROUP, 12)]);
-
-const shop = page("Shop", "/shop", "CUSTOM", [
-  ...blocks.shop,
-  // Aisle page: shelf groups down the side (Temple store, Poojas & Seva, Donations), a block per category.
-  section("products", { design: "aisle", cardStyle: "fresh", title: "Shop by category", layout: "grid-4", detailBase: "/product", emptyMessage: "New items are on their way." }),
-]);
+// The demo's own pooja cards, pooja list + booking form, store grid (search, sort, categories) and donation form are
+// kept; the live page fills them from the shop's products (frontend site-kit/shop-design-hooks).
+const home = page("Home", "/", "HOME", blocks.home);
+const poojas = page("Poojas & Seva", "/poojas", "CUSTOM", blocks.poojas);
+const shop = page("Shop", "/shop", "CUSTOM", blocks.shop);
 
 const product = page(
   "Product",
@@ -104,7 +57,7 @@ const product = page(
   false,
 );
 
-const donate = page("Donate & CSR", "/donate", "CUSTOM", [...blocks.donate, productRow("Make an offering", DONATION_GROUP, 8)]);
+const donate = page("Donate & CSR", "/donate", "CUSTOM", blocks.donate);
 
 /** Login, account (cart and checkout) and policy pages come from the Premium template, with temple wording. */
 const premiumPage = (slug: string) => {

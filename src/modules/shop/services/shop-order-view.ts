@@ -37,6 +37,8 @@ export type ShopOrderItemView = {
   unitPricePaise: number;
   quantity: number;
   lineTotalPaise: number;
+  /** Buyer's note on the line, e.g. pooja booking details. */
+  note?: string;
 };
 
 export type ShopOrderView = {
@@ -185,6 +187,7 @@ export function toView(order: {
     unitPricePaise: number;
     quantity: number;
     lineTotalPaise: number;
+    note?: string | null;
   }[];
   events?: {
     id: string;
@@ -222,6 +225,7 @@ export function toView(order: {
       unitPricePaise: item.unitPricePaise,
       quantity: item.quantity,
       lineTotalPaise: item.lineTotalPaise,
+      ...(item.note ? { note: item.note } : {}),
     })),
     razorpayOrderId: order.razorpayOrderId,
     razorpayPaymentId: order.razorpayPaymentId,
