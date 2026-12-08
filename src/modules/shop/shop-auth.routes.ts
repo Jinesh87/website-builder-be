@@ -4,6 +4,7 @@ import { validate } from "../../common/middleware/validate.js";
 import { shopAuthController } from "./controllers/shop-auth.controller.js";
 import { shopSlotStockController } from "./controllers/shop-slot-stock.controller.js";
 import { locatePincodePublic } from "./controllers/shop-delivery.controller.js";
+import { listPublicProducts } from "./controllers/shop-public-products.controller.js";
 import { authenticateShopCustomer } from "./middleware/authenticate-shop-customer.js";
 import { ensureShopGuestSession } from "./middleware/ensure-shop-guest-session.js";
 import {
@@ -202,6 +203,13 @@ shopAuthRouter.delete(
   validate(shopProductParamsSchema, "params"),
   ensureShopGuestSession,
   shopAuthController.removeGuestWishlist,
+);
+// Public: products of one shelf group or a few categories, for a website's own product grids and booking forms.
+shopAuthRouter.get(
+  "/products",
+  websiteParams,
+  rateLimit({ name: "shop-public-products", max: 120, windowSeconds: MINUTE }),
+  listPublicProducts,
 );
 // Public: the shop categories in site order (category tiles and menus).
 shopAuthRouter.get(

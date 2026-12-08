@@ -60,6 +60,8 @@ export const FONT_KEYS = [
   "merriweather",
   "eb-garamond",
   "cormorant",
+  "marcellus",
+  "mukta",
   "source-serif-4",
   "noto-serif",
   "serif",

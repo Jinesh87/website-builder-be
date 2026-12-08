@@ -14,6 +14,11 @@ model Website {
   shopEnabled     Boolean               @default(false)
   /// Client turned appointment booking on. Ignored unless the company has the feature. Never on together with the shop.
   appointmentsEnabled Boolean           @default(false)
+  /// Temple Connect template: daily pooja schedule + "Darshan today" hours, edited in admin and filled into the
+  /// design on the live page. Null for every other website (the admin tab is hidden).
+  templeSchedule  Json?
+  templeFestivals  Json?
+  templeProgrammes Json?
   /// When true, shoppers can cart and checkout without creating an account.
   shopAllowGuestCheckout Boolean        @default(false)
   /// When true, the shop owner can sell in store from the POS till (Shop → POS).
@@ -101,6 +106,8 @@ model Website {
   shopWhatsAppTemplates   ShopWhatsAppTemplate[]
   enquiries               WebsiteEnquiry[]
   appointmentSlots        AppointmentSlot[]
+  appointmentBookings     AppointmentBooking[]
+  appointmentSettings     AppointmentSettings?
   chatbot                 ChatbotConfig?
   languageConfig          SiteLanguageConfig?
   translations            SiteTranslation[]

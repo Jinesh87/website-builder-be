@@ -188,6 +188,7 @@ model ShopCustomer {
   addresses     ShopCustomerAddress[]
   couponRedemptions ShopCouponRedemption[]
   whatsappMessages  ShopWhatsAppMessage[]
+  appointments      AppointmentBooking[]
 
   @@unique([websiteId, email])
   @@index([websiteId, status])
@@ -243,6 +244,8 @@ model ShopCartItem {
   productId      String   @db.Uuid
   variantId      String   @db.Uuid
   quantity       Int
+  /// Buyer's note for this line, e.g. devotee name, birth star and date for a pooja booking.
+  note           String?  @db.VarChar(500)
   createdAt      DateTime @default(now()) @db.Timestamptz(6)
   updatedAt      DateTime @updatedAt @db.Timestamptz(6)
 
@@ -518,6 +521,8 @@ model ShopOrderItem {
   gstPaise       Int
   /// The variant's base (cost) price per unit when the order was placed; null if none was set.
   unitCostPaise  Int?
+  /// Buyer's note copied from the cart line (e.g. pooja booking details).
+  note           String? @db.VarChar(500)
 
   order   ShopOrder       @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product Product?        @relation(fields: [productId], references: [id], onDelete: SetNull)

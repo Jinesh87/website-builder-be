@@ -67,6 +67,8 @@ export type ShopOrderItemView = {
   unitPricePaise: number;
   quantity: number;
   lineTotalPaise: number;
+  /** Buyer's note on the line, e.g. pooja booking details. */
+  note?: string;
 };
 
 export type ShopOrderShippingAddress = {
@@ -156,6 +158,8 @@ export type ShopCartItemSummary = {
   imageUrl?: string;
   /** True when the variant has no stock; the line stays in the cart but checkout refuses it. */
   outOfStock: boolean;
+  /** Buyer's note for the line, e.g. devotee name, birth star and date for a pooja. */
+  note?: string;
 };
 
 export type ShopWishlistItemSummary = {
@@ -174,6 +178,8 @@ export type ShopWishlistItemSummary = {
 export type ShopAddToCartInput = {
   variantId: string;
   quantity?: number;
+  /** Buyer's note for the line (e.g. devotee name, star, date). */
+  note?: string;
 };
 
 export type ShopUpdateCartItemInput = {

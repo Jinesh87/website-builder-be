@@ -8,6 +8,7 @@ import type { AuthUser } from "../../../common/middleware/authenticate.js";
 import { logger } from "../../../config/logger.js";
 import { prisma } from "../../../config/prisma.js";
 import { appointmentsSwitch } from "./website-feature-switch.js";
+import { createTemplateProducts } from "./template-shop-products.js";
 import {
   Prisma,
   WebsiteOfflineReason,
@@ -53,6 +54,10 @@ import { liftSiteChrome } from "./site-chrome.js";
 import { ensureTemplateStudio } from "./template-studio.js";
 import { translationSyncService } from "../../site-languages/services/translation-sync.service.js";
 import { knowledgeSyncService } from "../../chatbot/services/knowledge-sync.service.js";
+import type { TempleSchedule } from "../../temple-schedule/temple-schedule.types.js";
+
+/** A template's starting temple schedule, stored as JSON on the new website. */
+const templeSchedule = (schedule: TempleSchedule) => structuredClone(schedule) as unknown as Prisma.InputJsonValue;
 
 
 const summaryInclude = {
@@ -199,6 +204,7 @@ function toSummary(website: WebsiteWithSummary, billingEnabled: boolean, reminde
     isTemplateStudio: website.client?.isInternal ?? false,
     shopFeatureEnabled: website.client?.shopFeatureEnabled ?? false,
     shopEnabled: website.shopEnabled ?? false,
+    hasTempleSchedule: website.templeSchedule != null,
     appointmentsFeatureEnabled: website.client?.appointmentsFeatureEnabled ?? false,
     chatbotFeatureEnabled: website.client?.chatbotFeatureEnabled ?? false,
     languagesFeatureEnabled: website.client?.languagesFeatureEnabled ?? false,
@@ -817,7 +823,8 @@ export class WebsiteService {
     const theme = (chosenTheme?.settings ?? templateTheme(template)) as Prisma.InputJsonValue;
 
     const subdomain = await pickSubdomain(input.subdomain, name);
-    const shopDefaults = template ? WEBSITE_TEMPLATE_SEEDS.find((seed) => seed.key === template.key)?.shopDefaults : undefined;
+    const templateSeed = template ? WEBSITE_TEMPLATE_SEEDS.find((seed) => seed.key === template.key) : undefined;
+    const shopDefaults = templateSeed?.shopDefaults;
     let website: WebsiteWithPages;
     try {
       website = await prisma.website.create({
@@ -836,7 +843,11 @@ export class WebsiteService {
           theme,
           header: header as Prisma.InputJsonValue,
           footer: footer as Prisma.InputJsonValue,
+          ...(templateSeed?.templeSchedule ? { templeSchedule: templeSchedule(templateSeed.templeSchedule) } : {}),
+          ...(templateSeed?.templeFestivals ? { templeFestivals: structuredClone(templateSeed.templeFestivals) as unknown as Prisma.InputJsonValue } : {}),
+          ...(templateSeed?.templeProgrammes ? { templeProgrammes: structuredClone(templateSeed.templeProgrammes) as unknown as Prisma.InputJsonValue } : {}),
           ...(shopDefaults?.codEnabled ? { shopCodEnabled: true } : {}),
+          ...(shopDefaults?.hideStockCount ? { shopShowStockCount: false } : {}),
           ...(shopDefaults?.deliverySlots
             ? { shopDeliverySlots: shopDefaults.deliverySlots as unknown as Prisma.InputJsonValue }
             : {}),
@@ -879,6 +890,8 @@ export class WebsiteService {
       if (isUniqueViolation(error)) throw SUBDOMAIN_TAKEN();
       throw error;
     }
+
+    if (shopDefaults?.products?.length) await createTemplateProducts(website.id, clientId, actor.id, shopDefaults.products);
 
     logger.info(
       { websiteId: website.id, clientId, actorId: actor.id, template: template?.key ?? "blank" },

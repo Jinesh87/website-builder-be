@@ -1,0 +1,85 @@
+/**
+ * Sample products a template brings into a new website (Shop → Products), so the site looks complete on day one.
+ * The owner edits or deletes them like any other product.
+ */
+import { randomUUID } from "node:crypto";
+import type { Prisma } from "../../../generated/prisma/client.js";
+import { logger } from "../../../config/logger.js";
+import { prisma } from "../../../config/prisma.js";
+import { mediaService } from "../../media/services/media.service.js";
+import { expandOptionSets, variantKey } from "../../shop/services/shop.service.js";
+import type { ShopOptionSetInput } from "../../shop/types/shop.types.js";
+import type { TemplateSampleProduct } from "../../../seeder/design-library/templates.js";
+
+function slugify(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || "item";
+}
+
+function optionSet(product: TemplateSampleProduct): ShopOptionSetInput {
+  const pricePaise = Math.round(product.price * 100);
+  const option = product.option;
+  if (!option) return { pricePaise, costPaise: 0, options: [] };
+  const overrides = (option.prices ?? [])
+    .map((price, index) => ({ key: variantKey([option.values[index] ?? ""]), pricePaise: Math.round(price * 100) }))
+    .filter((row, index) => option.values[index] !== undefined && row.pricePaise !== pricePaise);
+  return { pricePaise, costPaise: 0, options: [{ name: option.name, values: option.values }], ...(overrides.length ? { overrides } : {}) };
+}
+
+/** Creates the template's sample products. Never fails website creation: problems are logged. */
+/** Saves each distinct sample picture once to the website's media library; returns fileName → media id. */
+async function storePictures(websiteId: string, clientId: string, userId: string, products: TemplateSampleProduct[]): Promise<Map<string, string>> {
+  const stored = new Map<string, string>();
+  for (const product of products) {
+    const picture = product.image;
+    if (!picture || stored.has(picture.fileName)) continue;
+    try {
+      const view = await mediaService.storeImportAsset({ clientId, websiteId, userId, buffer: Buffer.from(picture.svg), fileName: picture.fileName, altText: product.category });
+      stored.set(picture.fileName, view.id);
+    } catch (error) {
+      logger.warn({ err: error, websiteId, file: picture.fileName }, "Template sample picture not saved");
+    }
+  }
+  return stored;
+}
+
+export async function createTemplateProducts(websiteId: string, clientId: string, userId: string, products: TemplateSampleProduct[]): Promise<void> {
+  try {
+    const pictures = await storePictures(websiteId, clientId, userId, products);
+    const categories = await prisma.shopCategory.findMany({ where: { websiteId }, select: { id: true, name: true } });
+    const categoryId = new Map(categories.map((category) => [category.name.toLowerCase(), category.id]));
+    const used = new Set<string>();
+    const rows: Prisma.ProductUncheckedCreateInput[] = products.map((product) => {
+      let slug = slugify(product.name);
+      for (let n = 2; used.has(slug); n += 1) slug = `${slugify(product.name)}-${n}`;
+      used.add(slug);
+      const { stored, variants } = expandOptionSets([optionSet(product)]);
+      const category = categoryId.get(product.category.toLowerCase());
+      const mediaId = product.image ? pictures.get(product.image.fileName) : undefined;
+      return {
+        id: randomUUID(),
+        name: product.name,
+        slug,
+        description: product.description ?? null,
+        optionSets: stored as unknown as Prisma.InputJsonValue,
+        images: mediaId ? [{ mediaId, alt: product.name }] : [],
+        websiteId,
+        clientId,
+        categoryId: category ?? null,
+        variants: {
+          create: variants.map((variant, order) => ({
+            id: randomUUID(),
+            name: variant.name,
+            pricePaise: variant.pricePaise,
+            quantity: product.stock,
+            sortOrder: order,
+          })),
+        },
+      };
+    });
+    // One transaction shares one now(): stamp each product a millisecond apart so the template's order is kept.
+    const start = Date.now();
+    await prisma.$transaction(rows.map((data, index) => prisma.product.create({ data: { ...data, createdAt: new Date(start + index) } })));
+  } catch (error) {
+    logger.warn({ err: error, websiteId }, "Template sample products not created");
+  }
+}

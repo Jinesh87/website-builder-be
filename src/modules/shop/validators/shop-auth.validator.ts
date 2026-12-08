@@ -103,6 +103,8 @@ export const shopChangePasswordSchema = Joi.object({
 export const shopAddToCartSchema = Joi.object({
   variantId: Joi.string().guid().required(),
   quantity: Joi.number().integer().min(1).max(99).default(1),
+  /** Buyer's note for the line, e.g. devotee name, birth star and date for a pooja. */
+  note: Joi.string().trim().max(300).allow("").optional(),
 });
 
 export const shopUpdateCartItemSchema = Joi.object({

@@ -4,6 +4,7 @@ import { logger } from "../../config/logger.js";
 import { prisma } from "../../config/prisma.js";
 import { istDayRange, shopToday } from "../shop/utils/shop-day.js";
 import { scopeFor } from "../websites/services/website.service.js";
+import { bookedCounts } from "./appointment-availability.js";
 import { overlaps, planSlots, SlotPlanError, type SlotPlan } from "./appointment-slot-plan.js";
 
 /** A slot as the dashboard shows it; date and times are in Indian time. */
@@ -17,6 +18,8 @@ export type AppointmentSlotView = {
   startTime: string;
   endTime: string;
   capacity: number;
+  /** Active (pending or confirmed) bookings. */
+  booked: number;
 };
 
 export type CreateSlotsInput = SlotPlan & { capacity: number };
@@ -38,7 +41,7 @@ const istTime = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hou
 
 type SlotRow = { id: string; startsAt: Date; endsAt: Date; capacity: number };
 
-function toView(slot: SlotRow): AppointmentSlotView {
+function toView(slot: SlotRow, booked = 0): AppointmentSlotView {
   return {
     id: slot.id,
     startsAt: slot.startsAt.toISOString(),
@@ -47,6 +50,7 @@ function toView(slot: SlotRow): AppointmentSlotView {
     startTime: istTime.format(slot.startsAt),
     endTime: istTime.format(slot.endsAt),
     capacity: slot.capacity,
+    booked,
   };
 }
 
@@ -79,7 +83,8 @@ export class AppointmentSlotService {
       orderBy: { startsAt: "asc" },
       select: slotSelect,
     });
-    return slots.map(toView);
+    const booked = await bookedCounts(slots.map((slot) => slot.id));
+    return slots.map((slot) => toView(slot, booked.get(slot.id) ?? 0));
   }
 
   /** Adds the planned slots, leaving out ones already past and ones that clash with existing slots. */
@@ -112,16 +117,20 @@ export class AppointmentSlotService {
 
   async update(websiteId: string, slotId: string, actor: AuthUser, input: { capacity: number }): Promise<AppointmentSlotView> {
     await this.openForAdmin(websiteId, actor);
+    const taken = (await bookedCounts([slotId])).get(slotId) ?? 0;
+    if (input.capacity < taken) throw new AppError(409, `${taken} people already booked this slot. Capacity can't go below that.`, "SLOT_CAPACITY");
     const { count } = await prisma.appointmentSlot.updateMany({ where: { id: slotId, websiteId }, data: { capacity: input.capacity } });
     if (count === 0) throw new AppError(404, "Slot not found", "SLOT_NOT_FOUND");
-    return toView(await prisma.appointmentSlot.findUniqueOrThrow({ where: { id: slotId }, select: slotSelect }));
+    return toView(await prisma.appointmentSlot.findUniqueOrThrow({ where: { id: slotId }, select: slotSelect }), taken);
   }
 
   /** Deletes these slots of the website; ids from other websites are ignored. */
-  async remove(websiteId: string, actor: AuthUser, ids: string[]): Promise<{ deleted: number }> {
+  async remove(websiteId: string, actor: AuthUser, ids: string[]): Promise<{ deleted: number; skippedBooked: number }> {
     await this.openForAdmin(websiteId, actor);
-    const { count } = await prisma.appointmentSlot.deleteMany({ where: { websiteId, id: { in: ids } } });
-    return { deleted: count };
+    const booked = await bookedCounts(ids);
+    const free = ids.filter((id) => !booked.get(id));
+    const { count } = await prisma.appointmentSlot.deleteMany({ where: { websiteId, id: { in: free } } });
+    return { deleted: count, skippedBooked: ids.length - free.length };
   }
 }
 

@@ -36,6 +36,8 @@ export type WebsiteSummary = {
   shopFeatureEnabled: boolean;
   /** Client has turned the shop on for this website. */
   shopEnabled: boolean;
+  /** Made from a temple template: the admin shows the Temple schedule tab. */
+  hasTempleSchedule: boolean;
   /** Super Admin has allowed this company to take appointments. */
   appointmentsFeatureEnabled: boolean;
   /** The company may turn the AI chatbot on for its websites. */

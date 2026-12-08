@@ -1,3 +1,7 @@
+import { APPOINTMENT_BOOKINGS_ENABLED } from "../../appointments/appointment-site.js";
+import { applyTempleContent } from "../../temple-schedule/temple-schedule-render.js";
+import { readTempleFestivals, readTempleProgrammes } from "../../temple-schedule/temple-content.types.js";
+import { readTempleSchedule } from "../../temple-schedule/temple-schedule.types.js";
 import { env } from "../../../config/env.js";
 import { logger } from "../../../config/logger.js";
 import { prisma } from "../../../config/prisma.js";
@@ -45,6 +49,8 @@ type ShopRender = {
   productSlug?: string;
   selection?: Record<string, string>;
   list?: PublicShopList;
+  /** The website takes appointments (no shop): sign-in and the account page show booking. */
+  appointments?: true;
   live: true;
 };
 
@@ -116,6 +122,22 @@ function withShopperAuthPages(pages: PublishSnapshot["pages"], businessName: str
   if (!hasLogin) add("login");
   if (!hasAccount) add("account");
   return next;
+}
+
+/** The auto-added login/account pages speak about shopping; on appointment websites they speak about booking. */
+function withAppointmentCopy(pages: PublishSnapshot["pages"], businessName: string): PublishSnapshot["pages"] {
+  const copy: Record<string, Record<string, string>> = {
+    "shop-login": { subheading: "Sign in to book and manage your appointments." },
+    "shop-account": {
+      subheading: `Your appointments and profile at ${businessName}.`,
+      guestText: "Sign in to book an appointment and see your bookings.",
+    },
+  };
+  return pages.map((page) =>
+    copy[page.id]
+      ? ({ ...page, sections: page.sections.map((section) => ({ ...section, data: { ...(section.data as object), ...copy[page.id] } })) } as typeof page)
+      : page,
+  );
 }
 
 /** On localhost the site lives under /live/<subdomain>. Root links like /shop would otherwise hit the API. */
@@ -201,7 +223,11 @@ const renderStateSelect = {
   shopCancelUntilStatus: true,
   shopReturnDays: true,
   shopReturnGuidelines: true,
-  client: { select: { shopFeatureEnabled: true } },
+  appointmentsEnabled: true,
+  templeSchedule: true,
+  templeFestivals: true,
+  templeProgrammes: true,
+  client: { select: { shopFeatureEnabled: true, appointmentsFeatureEnabled: true } },
   domains: {
     where: { status: DomainStatus.ACTIVE },
     orderBy: { isPrimary: "desc" as const },
@@ -628,10 +654,20 @@ Sitemap: ${domain}/sitemap.xml
 
     // "/hi/about" on a site with Hindi: the About page, translated. Links in the page keep the prefix.
     const language = await resolveLiveLanguage(website.id, cleanSlug, website.liveVersion.snapshot as unknown as PublishSnapshot);
-    const snapshot = language.snapshot;
+    // Temple sites: the admin's pooja schedule and darshan hours go into the design's marked spots.
+    const snapshot = applyTempleContent(language.snapshot, {
+      schedule: readTempleSchedule(website.templeSchedule),
+      festivals: readTempleFestivals(website.templeFestivals),
+      programmes: readTempleProgrammes(website.templeProgrammes),
+    });
     const pageSlug = language.slug;
     const shopOpen = Boolean(website.shopEnabled && website.client.shopFeatureEnabled);
-    const pages = shopOpen ? withShopperAuthPages(snapshot.pages, website.businessName || website.name) : snapshot.pages;
+    const appointmentsOpen = APPOINTMENT_BOOKINGS_ENABLED && !shopOpen && Boolean(website.appointmentsEnabled && website.client.appointmentsFeatureEnabled);
+    const pages = shopOpen
+      ? withShopperAuthPages(snapshot.pages, website.businessName || website.name)
+      : appointmentsOpen
+        ? withAppointmentCopy(withShopperAuthPages(snapshot.pages, website.businessName || website.name), website.businessName || website.name)
+        : snapshot.pages;
     const resolved = resolvePublishedPage(pages, pageSlug);
     if (!resolved) {
       const notFoundHtml = this.renderNotFoundHtml(identifier, website.name);
@@ -732,7 +768,16 @@ Sitemap: ${domain}/sitemap.xml
           ...(Object.keys(selection).length > 0 ? { selection } : {}),
           live: true,
         }
-      : undefined;
+      : appointmentsOpen
+        ? {
+            websiteId: website.id,
+            authHref: authPage ? (authPage.slug === "/" ? "/" : authPage.slug) : "/login",
+            accountHref: accountPage ? (accountPage.slug === "/" ? "/" : accountPage.slug) : "/account",
+            products: [],
+            appointments: true,
+            live: true,
+          }
+        : undefined;
 
     const domain = this.getPublicDomain(website);
     const publicPath = resolved.productSlug ? pageSlug : targetPage.slug;
