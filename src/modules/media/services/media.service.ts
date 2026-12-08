@@ -244,14 +244,18 @@ export class MediaService {
   async upload(file: UploadedFile, input: UploadMediaInput, actor: AuthUser): Promise<MediaFileView> {
     const clientId = await targetClientId(actor, input.clientId);
 
-    const detected = detectFile(file.buffer);
+    // SVG (logos, drawings) is text, so it's recognised and cleaned of scripts and outside links separately.
+    const media = detectFile(file.buffer);
+    const svg = media ? null : sanitizeSvg(file.buffer);
+    const detected = media ?? svg?.detected;
     if (!detected) {
       throw new AppError(
         415,
-        "This file type isn't supported. Upload JPG, PNG, WebP, GIF or AVIF images, MP4 or WebM videos, or PDF documents.",
+        "This file type isn't supported. Upload JPG, PNG, WebP, GIF, AVIF or SVG images, MP4 or WebM videos, or PDF documents.",
         "UNSUPPORTED_FILE_TYPE",
       );
     }
+    if (svg) file = { ...file, buffer: svg.buffer, size: svg.buffer.length };
     const maxBytes = MAX_BYTES_BY_KIND[detected.kind];
     if (file.size > maxBytes) {
       throw new AppError(413, `This file is too large. The limit is ${maxBytes / MB} MB.`, "FILE_TOO_LARGE");
