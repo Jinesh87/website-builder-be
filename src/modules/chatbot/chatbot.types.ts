@@ -1,12 +1,16 @@
 export const LAUNCHER_STYLES = ["bubble", "pill", "bar", "minimal"] as const;
 export type LauncherStyle = (typeof LAUNCHER_STYLES)[number];
 
+/** Where the chat button sits: a bottom corner, or halfway down the left/right edge. */
+export const CHAT_POSITIONS = ["right", "left", "middle-right", "middle-left"] as const;
+export type ChatPosition = (typeof CHAT_POSITIONS)[number];
+
 export const CHATBOT_TONES = ["friendly", "professional", "casual"] as const;
 export type ChatbotTone = (typeof CHATBOT_TONES)[number];
 
 export type ChatbotAppearance = {
   launcherStyle: LauncherStyle;
-  position: "right" | "left";
+  position: ChatPosition;
   /** #rrggbb */
   primaryColor: string;
   /** Text on the pill and bar launchers. */
