@@ -1,4 +1,5 @@
 import type { TempleSchedule } from "../../../modules/temple-schedule/temple-schedule.types.js";
+import type { TempleFestival, TempleProgramme } from "../../../modules/temple-schedule/temple-content.types.js";
 import type { ThemeSettings } from "../../../modules/websites/types/site-content.types.js";
 import type { TemplatePage, TemplateSection } from "../../../modules/websites/types/template.types.js";
 import type { ThemeSeed } from "../themes.js";
@@ -51,6 +52,26 @@ const TEMPLE_SCHEDULE: TempleSchedule = {
   ],
   note: "Timings change during festivals and eclipses.",
 };
+
+/** Starting festival calendar (the demo's); the temple edits it in admin → Festivals. */
+const TEMPLE_FESTIVALS: TempleFestival[] = [
+  { date: "2026-12-26", name: "Mandala Pooja", description: "Close of the 41-day Mandala season with special poojas and Bhagavathi Seva.", button: "Sponsor ₹5,001" },
+  { date: "2027-01-14", name: "Makaravilakku", description: "Lamps lit through the temple on Makara Sankranti evening.", button: "Sponsor ₹2,500" },
+  { date: "2027-02-12", name: "Annual Utsavam · Kodiyettam", description: "Flag hoisting begins eight days of festival, with Seeveli and cultural programmes.", button: "Sponsor ₹10,001" },
+  { date: "2027-02-19", name: "Utsavam · Aarattu", description: "Holy procession to the temple pond and Aarattu; annadanam for all.", button: "Sponsor ₹10,001" },
+  { date: "2027-03-21", name: "Free health camp", description: "General medicine and eye check-up in the temple auditorium.", button: "Sponsor ₹1,001" },
+  { date: "2027-04-15", name: "Vishu Kani darshan", description: "Vishukkani from early morning; kaineettam for children.", button: "Sponsor ₹1,001" },
+  { date: "2027-10-08", name: "Navaratri begins", description: "Nine nights of Devi worship and music concerts.", button: "Sponsor ₹2,501" },
+  { date: "2027-10-16", name: "Vidyarambham", description: "Initiation of children into letters on Vijayadashami.", button: "Sponsor ₹501" },
+];
+
+/** Starting community programmes (the demo's); the temple edits them in admin → Community programmes. */
+const TEMPLE_PROGRAMMES: TempleProgramme[] = [
+  { title: "Annadanam", description: "Free noon meal for devotees and families in need.", done: 3200, target: 4000, unit: "meals this month" },
+  { title: "Vidya scholarships", description: "Fees and books for students from the village.", done: 38, target: 50, unit: "students supported" },
+  { title: "Health camps", description: "Quarterly medical camps with local doctors.", done: 3, target: 4, unit: "camps this year" },
+  { title: "Kavu conservation", description: "Protecting the sacred grove and pond.", done: 62, target: 100, unit: "% of plan done" },
+];
 
 const { blocks } = TEMPLE_DESIGN;
 
@@ -122,4 +143,6 @@ export const TEMPLE_CONNECT: WebsiteTemplateSeed = {
   ],
   shopDefaults: TEMPLE_SHOP_DEFAULTS,
   templeSchedule: TEMPLE_SCHEDULE,
+  templeFestivals: TEMPLE_FESTIVALS,
+  templeProgrammes: TEMPLE_PROGRAMMES,
 };

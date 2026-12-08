@@ -844,6 +844,8 @@ export class WebsiteService {
           header: header as Prisma.InputJsonValue,
           footer: footer as Prisma.InputJsonValue,
           ...(templateSeed?.templeSchedule ? { templeSchedule: templeSchedule(templateSeed.templeSchedule) } : {}),
+          ...(templateSeed?.templeFestivals ? { templeFestivals: structuredClone(templateSeed.templeFestivals) as unknown as Prisma.InputJsonValue } : {}),
+          ...(templateSeed?.templeProgrammes ? { templeProgrammes: structuredClone(templateSeed.templeProgrammes) as unknown as Prisma.InputJsonValue } : {}),
           ...(shopDefaults?.codEnabled ? { shopCodEnabled: true } : {}),
           ...(shopDefaults?.hideStockCount ? { shopShowStockCount: false } : {}),
           ...(shopDefaults?.deliverySlots

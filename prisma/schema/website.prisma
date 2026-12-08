@@ -17,6 +17,8 @@ model Website {
   /// Temple Connect template: daily pooja schedule + "Darshan today" hours, edited in admin and filled into the
   /// design on the live page. Null for every other website (the admin tab is hidden).
   templeSchedule  Json?
+  templeFestivals  Json?
+  templeProgrammes Json?
   /// When true, shoppers can cart and checkout without creating an account.
   shopAllowGuestCheckout Boolean        @default(false)
   /// When true, the shop owner can sell in store from the POS till (Shop → POS).

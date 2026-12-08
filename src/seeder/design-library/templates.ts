@@ -1,4 +1,5 @@
 import type { TempleSchedule } from "../../modules/temple-schedule/temple-schedule.types.js";
+import type { TempleFestival, TempleProgramme } from "../../modules/temple-schedule/temple-content.types.js";
 import type {
   TemplateFooter,
   TemplateHeader,
@@ -51,6 +52,9 @@ export type WebsiteTemplateSeed = {
   shopDefaults?: TemplateShopDefaults;
   /** Temple templates: the starting daily pooja schedule, managed in admin (Temple schedule tab). */
   templeSchedule?: TempleSchedule;
+  /** Temple Connect: starting festival calendar and community programmes (admin → Festivals / Community programmes). */
+  templeFestivals?: TempleFestival[];
+  templeProgrammes?: TempleProgramme[];
 };
 
 export const WEBSITE_TEMPLATE_SEEDS: WebsiteTemplateSeed[] = [

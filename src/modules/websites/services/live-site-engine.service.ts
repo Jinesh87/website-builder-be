@@ -1,4 +1,5 @@
-import { applyTempleSchedule } from "../../temple-schedule/temple-schedule-render.js";
+import { applyTempleContent } from "../../temple-schedule/temple-schedule-render.js";
+import { readTempleFestivals, readTempleProgrammes } from "../../temple-schedule/temple-content.types.js";
 import { readTempleSchedule } from "../../temple-schedule/temple-schedule.types.js";
 import { env } from "../../../config/env.js";
 import { logger } from "../../../config/logger.js";
@@ -223,6 +224,8 @@ const renderStateSelect = {
   shopReturnGuidelines: true,
   appointmentsEnabled: true,
   templeSchedule: true,
+  templeFestivals: true,
+  templeProgrammes: true,
   client: { select: { shopFeatureEnabled: true, appointmentsFeatureEnabled: true } },
   domains: {
     where: { status: DomainStatus.ACTIVE },
@@ -651,7 +654,11 @@ Sitemap: ${domain}/sitemap.xml
     // "/hi/about" on a site with Hindi: the About page, translated. Links in the page keep the prefix.
     const language = await resolveLiveLanguage(website.id, cleanSlug, website.liveVersion.snapshot as unknown as PublishSnapshot);
     // Temple sites: the admin's pooja schedule and darshan hours go into the design's marked spots.
-    const snapshot = applyTempleSchedule(language.snapshot, readTempleSchedule(website.templeSchedule));
+    const snapshot = applyTempleContent(language.snapshot, {
+      schedule: readTempleSchedule(website.templeSchedule),
+      festivals: readTempleFestivals(website.templeFestivals),
+      programmes: readTempleProgrammes(website.templeProgrammes),
+    });
     const pageSlug = language.slug;
     const shopOpen = Boolean(website.shopEnabled && website.client.shopFeatureEnabled);
     const appointmentsOpen = !shopOpen && Boolean(website.appointmentsEnabled && website.client.appointmentsFeatureEnabled);
