@@ -55,16 +55,14 @@ const optionSchema = Joi.object({
         }),
       }),
     )
-    .max(20)
     .optional(),
+  // No cap per option (a temple pooja lists all 27 birth stars); the product's total variant limit still applies.
   values: Joi.array()
     .items(Joi.string().trim().min(1).max(40))
     .min(1)
-    .max(20)
     .required()
     .messages({
       "array.min": "Add at least one value for each option",
-      "array.max": "An option can have at most 20 values",
     }),
 });
 
