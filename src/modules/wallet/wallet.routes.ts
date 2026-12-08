@@ -183,7 +183,7 @@ const adminTransactionsQuerySchema = Joi.object({
   ...adminListQuery,
   type: Joi.string().valid("CREDIT", "DEBIT").allow("").optional(),
   source: Joi.string()
-    .valid("TOPUP", "AI_USAGE", "ADJUSTMENT", "HOSTING")
+    .valid("TOPUP", "AI_USAGE", "ADJUSTMENT", "HOSTING", "FREE_CONNECTS")
     .allow("")
     .optional(),
 });

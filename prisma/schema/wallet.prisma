@@ -148,6 +148,43 @@ enum WalletTransactionSource {
   AI_USAGE
   ADJUSTMENT
   HOSTING
+  /// Free connects a Super Admin gave (credit), and what was left of them when they expired or were cancelled (debit).
+  FREE_CONNECTS
+}
+
+enum FreeConnectsStatus {
+  ACTIVE
+  /// All spent before expiry.
+  USED
+  EXPIRED
+  CANCELLED
+}
+
+/// Free connects a Super Admin gave a client, valid until `expiresAt`. They're spent before paid connects
+/// (soonest expiry first); whatever is left is removed from the balance when they expire or are cancelled.
+model FreeConnectsGrant {
+  id             String             @id @default(uuid()) @db.Uuid
+  clientId       String             @db.Uuid
+  /// What the Super Admin entered; connects = rupees × CONNECTS_PER_RUPEE.
+  amountRupees   Int
+  connects       Decimal            @db.Decimal(14, 3)
+  /// Connects not yet spent.
+  remaining      Decimal            @db.Decimal(14, 3)
+  expiresAt      DateTime           @db.Timestamptz(6)
+  note           String?            @db.VarChar(200)
+  status         FreeConnectsStatus @default(ACTIVE)
+  createdById    String?            @db.Uuid
+  /// When it was used up, expired or cancelled.
+  endedAt        DateTime?          @db.Timestamptz(6)
+  /// The "expiring soon" notice was sent.
+  reminderSentAt DateTime?          @db.Timestamptz(6)
+  createdAt      DateTime           @default(now()) @db.Timestamptz(6)
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId, status, expiresAt])
+  @@index([status, expiresAt])
+  @@map("free_connects_grants")
 }
 
 enum PaymentOrderStatus {

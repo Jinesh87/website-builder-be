@@ -20,6 +20,7 @@ import {
 import { readAppearance } from "../chatbot-appearance.js";
 import { chatLimits } from "./chat-limits.js";
 import { knowledgeSyncService } from "./knowledge-sync.service.js";
+import { clientAiKeyService } from "../../client-ai-key/client-ai-key.service.js";
 
 export type ChatbotSettingsInput = Partial<Omit<ChatbotSettingsView, "appearance">> & { appearance?: Partial<ChatbotAppearance> };
 
@@ -63,13 +64,14 @@ class ChatbotSettingsService {
   async overview(websiteId: string, actor: AuthUser): Promise<ChatbotOverview> {
     const website = await this.openForOwner(websiteId, actor);
     const config = website.chatbot;
-    const [pages, chunks, pagesLearned, today, wallet, billing] = await Promise.all([
+    const [pages, chunks, pagesLearned, today, wallet, billing, ownKey] = await Promise.all([
       prisma.page.findMany({ where: { websiteId }, orderBy: { sortOrder: "asc" }, select: { name: true, slug: true } }),
       prisma.chatbotKnowledgeChunk.count({ where: { websiteId } }),
       prisma.chatbotKnowledgeChunk.findMany({ where: { websiteId, source: "PAGE", url: { not: null } }, distinct: ["url"], select: { url: true } }),
       chatLimits.dailyCount(websiteId),
       prisma.wallet.findUnique({ where: { clientId: website.clientId }, select: { balance: true } }),
       aiBillingService.config(),
+      clientAiKeyService.usesOwnKey(website.clientId),
     ]);
     const balance = Number(wallet?.balance ?? 0);
     const status = (knowledgeSyncService.isRunning(websiteId) ? "SYNCING" : (config?.knowledgeStatus ?? "IDLE")) as KnowledgeStatus;
@@ -86,8 +88,8 @@ class ChatbotSettingsService {
         pagesLearned: pagesLearned.length,
       },
       usage: { today, limit: config?.dailyMessageLimit ?? 500 },
-      // Same rule as aiBillingService.assertCanUseAi.
-      connects: { balance, minimum: billing.minAiBalance, enough: balance > 0 && balance >= billing.minAiBalance },
+      // Same rule as aiBillingService.assertCanUseAi; their own OpenAI key needs no connects.
+      connects: { balance, minimum: billing.minAiBalance, enough: ownKey || (balance > 0 && balance >= billing.minAiBalance), ownKey },
     };
   }
 

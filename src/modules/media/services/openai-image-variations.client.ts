@@ -1,6 +1,7 @@
 import { IMAGE_GENERATION_MODEL } from "../../../common/constants/ai-models.js";
 import { AppError } from "../../../common/errors/AppError.js";
 import { aiBillingService } from "../../wallet/services/ai-billing.service.js";
+import { ownKeyFailure } from "../../client-ai-key/own-key-errors.js";
 
 const ENDPOINT = "https://api.openai.com/v1/images/edits";
 const REQUEST_TIMEOUT_MS = 240_000;
@@ -59,6 +60,8 @@ export async function generateImageVariations(context: VariationContext, request
   const body = (await response.json().catch(() => ({}))) as ImageResponse;
   if (!response.ok) {
     const message = body.error?.message ?? `status ${response.status}`;
+    const ownKey = ownKeyFailure(context.apiKey, response.status, message);
+    if (ownKey) throw ownKey;
     if (response.status === 400 && /safety|policy/i.test(message)) {
       throw new AppError(400, "The AI provider's safety rules blocked this image. Try a different image or instructions.", "AI_IMAGE_BLOCKED");
     }

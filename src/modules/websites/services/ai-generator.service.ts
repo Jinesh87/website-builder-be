@@ -1,6 +1,7 @@
 import { prisma } from "../../../config/prisma.js";
 import { logger } from "../../../config/logger.js";
 import { AppError } from "../../../common/errors/AppError.js";
+import { ownKeyFailure } from "../../client-ai-key/own-key-errors.js";
 import crypto from "crypto";
 import {
   AI_PLAN_RESPONSE_FORMAT,
@@ -1634,6 +1635,10 @@ export class AiGeneratorService {
             } catch {
               // use default errorMsg
             }
+
+            // The company's own key: tell them to fix it (no retries, no platform key).
+            const ownKey = ownKeyFailure(apiKey, response.status, errorMsg);
+            if (ownKey) throw ownKey;
 
             if (response.status === 401) {
               throw new AppError(

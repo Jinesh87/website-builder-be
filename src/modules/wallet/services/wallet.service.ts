@@ -13,6 +13,7 @@ import {
   type WalletTransaction,
 } from "../../../generated/prisma/client.js";
 import { partnerCommissionService } from "../../partner/services/partner-commission.service.js";
+import { activeFreeConnects, spendFreeConnects, type ActiveFreeConnects } from "../../free-connects/services/free-connects.spend.js";
 import { STOPPABLE_AUTOPAY } from "./autopay.js";
 import { paymentSettingsService } from "./payment-settings.service.js";
 import {
@@ -55,6 +56,8 @@ export type WalletView = {
   minAiBalance: number;
   /** The monthly auto top-up, while it can still charge. */
   autoTopup: AutoTopupView | null;
+  /** Free connects from a Super Admin that can still be spent (they're part of `balance`), soonest expiry first. */
+  freeConnects: ActiveFreeConnects[];
 };
 
 export type AutoTopupView = {
@@ -182,6 +185,7 @@ export function formatConnects(connects: number): string {
 /**
  * Moves connects in or out of a client's wallet and records it in the ledger, in the caller's transaction.
  * Debits fail with INSUFFICIENT_BALANCE rather than go below zero, unless `allowNegative` is set.
+ * Debits are taken from the client's free connects first (soonest expiry first), then from paid connects.
  */
 export async function applyLedgerEntry(tx: Tx, clientId: string, entry: LedgerEntry): Promise<WalletTransaction> {
   const amount = toConnectsDecimal(entry.amount);
@@ -211,6 +215,10 @@ export async function applyLedgerEntry(tx: Tx, clientId: string, entry: LedgerEn
     }
     wallet = await tx.wallet.findUniqueOrThrow({ where: { clientId } });
   }
+  // Removing expired or cancelled free connects is itself a FREE_CONNECTS debit and must not spend other grants.
+  if (entry.type === WalletTransactionType.DEBIT && entry.source !== WalletTransactionSource.FREE_CONNECTS) {
+    await spendFreeConnects(tx, clientId, Number(amount));
+  }
   return tx.walletTransaction.create({
     data: {
       walletId: wallet.id,
@@ -227,11 +235,12 @@ export async function applyLedgerEntry(tx: Tx, clientId: string, entry: LedgerEn
 
 export class WalletService {
   async getWallet(clientId: string): Promise<WalletView> {
-    const [wallet, paymentsEnabled, billing, autoTopup] = await Promise.all([
+    const [wallet, paymentsEnabled, billing, autoTopup, freeConnects] = await Promise.all([
       prisma.wallet.findUnique({ where: { clientId } }),
       paymentSettingsService.isConfigured(),
       prisma.billingConfig.findUnique({ where: { id: "default" }, select: { minAiBalance: true } }),
       prisma.walletAutoTopup.findUnique({ where: { clientId } }),
+      activeFreeConnects(prisma, clientId),
     ]);
     return {
       balance: Number(wallet?.balance ?? 0),
@@ -242,6 +251,7 @@ export class WalletService {
       maxPurchase: MAX_PURCHASE_CONNECTS,
       minAiBalance: Number(billing?.minAiBalance ?? 0),
       autoTopup: toAutoTopupView(autoTopup),
+      freeConnects,
     };
   }
 

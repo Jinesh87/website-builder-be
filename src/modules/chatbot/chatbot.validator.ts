@@ -1,5 +1,5 @@
 import Joi from "joi";
-import { CHATBOT_LIMITS, CHATBOT_TONES, LAUNCHER_STYLES } from "./chatbot.types.js";
+import { CHAT_POSITIONS, CHATBOT_LIMITS, CHATBOT_TONES, LAUNCHER_STYLES } from "./chatbot.types.js";
 
 const text = (max: number) => Joi.string().trim().allow("").max(max);
 
@@ -21,7 +21,7 @@ export const chatbotSettingsSchema = Joi.object({
     ),
   appearance: Joi.object({
     launcherStyle: Joi.string().valid(...LAUNCHER_STYLES),
-    position: Joi.string().valid("left", "right"),
+    position: Joi.string().valid(...CHAT_POSITIONS),
     primaryColor: Joi.string().pattern(/^#[0-9a-fA-F]{6}$/).message("Use a colour like #2563eb"),
     buttonLabel: text(40),
     subtitle: text(80),
