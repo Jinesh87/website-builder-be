@@ -5,12 +5,15 @@ WORKDIR /app
 # Puppeteer connects to the `chromium` service; it never needs its own browser download.
 ENV PUPPETEER_SKIP_DOWNLOAD=true
 COPY package.json package-lock.json ./
-RUN npm ci
+# Keep npm's download cache between builds, so a changed lock file only fetches what changed.
+RUN --mount=type=cache,target=/root/.npm npm ci --prefer-offline --no-audit --no-fund
 
 FROM node:24.19.0-alpine AS build
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
+# No type-check (tsc) here: it needs ~700 MB and stalls on the shared server.
+# Run `npm run typecheck` before committing; esbuild only converts TS to JS (~50 MB, under a second).
 RUN npm run build && npm prune --omit=dev
 
 FROM node:24.19.0-alpine AS production
