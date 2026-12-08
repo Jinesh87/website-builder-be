@@ -6,6 +6,7 @@ import { prisma } from "./config/prisma.js";
 import { connectRedis, redis } from "./config/redis.js";
 import { seedDesignLibrary } from "./seeder/seed-design-library.js";
 import { seedSuperAdmin } from "./seeder/seed-super-admin.js";
+import { refreshTempleLivePages } from "./seeder/refresh-temple-live-pages.js";
 import { ensureAiUsageTable } from "./modules/admin-ai-usage/services/ai-usage.service.js";
 import { domainChecker } from "./modules/domains/services/domain-checker.js";
 import { generationWorker } from "./modules/websites/services/website-generation.service.js";
@@ -26,6 +27,7 @@ async function bootstrap() {
   await seedSuperAdmin();
   await seedDesignLibrary();
   await ensureTemplateStudio();
+  await refreshTempleLivePages();
 
   const server = http.createServer(app);
   server.listen(env.PORT, "0.0.0.0", () => {
