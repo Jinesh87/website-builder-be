@@ -1,3 +1,4 @@
+import { APPOINTMENT_BOOKINGS_ENABLED } from "../../appointments/appointment-site.js";
 import { applyTempleContent } from "../../temple-schedule/temple-schedule-render.js";
 import { readTempleFestivals, readTempleProgrammes } from "../../temple-schedule/temple-content.types.js";
 import { readTempleSchedule } from "../../temple-schedule/temple-schedule.types.js";
@@ -661,7 +662,7 @@ Sitemap: ${domain}/sitemap.xml
     });
     const pageSlug = language.slug;
     const shopOpen = Boolean(website.shopEnabled && website.client.shopFeatureEnabled);
-    const appointmentsOpen = !shopOpen && Boolean(website.appointmentsEnabled && website.client.appointmentsFeatureEnabled);
+    const appointmentsOpen = APPOINTMENT_BOOKINGS_ENABLED && !shopOpen && Boolean(website.appointmentsEnabled && website.client.appointmentsFeatureEnabled);
     const pages = shopOpen
       ? withShopperAuthPages(snapshot.pages, website.businessName || website.name)
       : appointmentsOpen
