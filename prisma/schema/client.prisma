@@ -41,6 +41,7 @@ model Client {
   templates            WebsiteTemplate[]
   aiUsageLogs          AiUsageLog[]
   wallet               Wallet?
+  freeConnectsGrants   FreeConnectsGrant[]
   paymentOrders        PaymentOrder[]
   aiModelPrices        ClientAiModelPrice[]
   emailConfig          ClientEmailConfig?

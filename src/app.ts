@@ -14,6 +14,7 @@ import clientEmailRouter from "./modules/email/client-email.routes.js";
 import aiSettingsRouter from "./modules/admin-settings/ai-settings.routes.js";
 import clientAiSettingsRouter from "./modules/admin-settings/client-ai-settings.routes.js";
 import { accountAiKeyRouter, adminClientAiKeyRouter } from "./modules/client-ai-key/client-ai-key.routes.js";
+import freeConnectsRouter from "./modules/free-connects/free-connects.routes.js";
 import aiUsageRouter from "./modules/admin-ai-usage/ai-usage.routes.js";
 import healthRouter from "./modules/health/health.routes.js";
 import {
@@ -130,6 +131,7 @@ app.use("/api/admin/wallet", adminWalletRouter);
 app.use("/api/admin/hosting", adminHostingRouter);
 app.use("/api/notifications", notificationsRouter);
 app.use("/api/admin/clients/:id/ai-key", adminClientAiKeyRouter);
+app.use("/api/admin/clients/:id/free-connects", freeConnectsRouter);
 app.use("/api/admin/clients", clientsRouter);
 app.use("/api/admin/enquiries", adminEnquiriesRouter);
 app.use("/api/admin/questionnaires", adminQuestionnairesRouter);
