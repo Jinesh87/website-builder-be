@@ -16,6 +16,12 @@ model Client {
   chatbotFeatureEnabled Boolean @default(false)
   /// When true, the client may show their websites in extra languages (AI translated).
   languagesFeatureEnabled Boolean @default(false)
+  /// When true, the client may use their own OpenAI key (Super Admin switch).
+  ownAiKeyFeatureEnabled Boolean @default(false)
+  /// The client's own OpenAI key, encrypted (secret-box). Used instead of the platform key while the switch is on; no connects charged.
+  openaiApiKeyCipher String?
+  /// When the client's own key was last saved.
+  openaiApiKeyUpdatedAt DateTime? @db.Timestamptz(6)
   /// AI model chosen by the client; null = use the platform default from AiConfig.
   aiModel            String?      @db.VarChar(100)
   /// Overrides plan-level automatic website backup cadence in days. Null = use package setting.

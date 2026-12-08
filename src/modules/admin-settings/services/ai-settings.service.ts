@@ -2,7 +2,9 @@ import { AppError } from "../../../common/errors/AppError.js";
 import { aiModelOptions, DEFAULT_AI_MODEL, findAiModel, type AiModelOption } from "../../../common/constants/ai-models.js";
 import { aiBillingService } from "../../wallet/services/ai-billing.service.js";
 import { aiPricingService } from "./ai-pricing.service.js";
+import { maskApiKey } from "../../../common/utils/mask-api-key.js";
 import { decryptSecret, encryptSecret } from "../../../common/utils/secret-box.js";
+import { clientAiKeyService } from "../../client-ai-key/client-ai-key.service.js";
 import { env } from "../../../config/env.js";
 import { prisma } from "../../../config/prisma.js";
 import type { AiConfig } from "../../../generated/prisma/client.js";
@@ -33,11 +35,6 @@ export type UpdateAiConfigInput = {
   openaiApiKey?: string;
   model: string;
 };
-
-function maskApiKey(key: string): string {
-  const prefix = key.startsWith("sk-") ? "sk-" : "";
-  return `${prefix}••••••••${key.slice(-4)}`;
-}
 
 function toView(config: AiConfig | null, models: AiModelOption[]): AiConfigView {
   if (!config) {
@@ -118,16 +115,18 @@ export class AiSettingsService {
    * Pass the client id to apply that client's own model choice.
    * Every AI feature calls this first, so it also refuses clients that are out of connects;
    * `userId` is who starts the request, and Super Admins are never blocked by a client's balance.
+   * A client with its own OpenAI key (Super Admin switch on) uses that key and is never blocked by its balance.
    */
   async getCredentials(clientId?: string | null, userId?: string | null): Promise<{ apiKey: string; model: string }> {
     await this.ensureTable();
-    if (clientId && (await aiBillingService.isBillable(userId))) await aiBillingService.assertCanUseAi(clientId);
+    const ownKey = clientId ? await clientAiKeyService.keyFor(clientId) : null;
+    if (clientId && !ownKey && (await aiBillingService.isBillable(userId))) await aiBillingService.assertCanUseAi(clientId);
     const [config, client] = await Promise.all([
       prisma.aiConfig.findUnique({ where: { id: CONFIG_ID } }).catch(() => null),
       clientId ? prisma.client.findUnique({ where: { id: clientId }, select: { aiModel: true } }) : null,
     ]);
     const storedKey = config?.openaiApiKeyCipher ? decryptSecret(config.openaiApiKeyCipher) : null;
-    const apiKey = storedKey || env.OPENAI_API_KEY || process.env.OPENAI_API_KEY || "";
+    const apiKey = ownKey || storedKey || env.OPENAI_API_KEY || process.env.OPENAI_API_KEY || "";
     const platformModel = config?.model || env.OPENAI_MODEL || process.env.OPENAI_MODEL || DEFAULT_AI_MODEL;
     // Ignore a stored choice that has since been removed from the catalog.
     const model = findAiModel(client?.aiModel)?.id ?? platformModel;

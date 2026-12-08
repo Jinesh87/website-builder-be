@@ -5,6 +5,7 @@ import { logger } from "../../../config/logger.js";
 import { prisma } from "../../../config/prisma.js";
 import { WalletTransactionSource, WalletTransactionType } from "../../../generated/prisma/client.js";
 import { aiPricingService } from "../../admin-settings/services/ai-pricing.service.js";
+import { clientAiKeyService } from "../../client-ai-key/client-ai-key.service.js";
 import { exchangeRateService, type UsdInrRate } from "./exchange-rate.service.js";
 import { applyLedgerEntry, CONNECTS_PER_RUPEE, formatConnects } from "./wallet.service.js";
 
@@ -175,17 +176,20 @@ export class AiBillingService {
   }
 
   /**
-   * Logs one AI call and charges the client for it at today's rate plus margin (nothing for Super Admin calls).
+   * Logs one AI call and charges the client for it at today's rate plus margin
+   * (nothing for Super Admin calls, or when the client uses its own OpenAI key).
    * The call has already happened, so the charge goes through even if it takes the balance below zero.
    * Never throws: a billing problem must not fail the user's request.
    */
   async recordUsage(usage: AiUsageRecord): Promise<void> {
     try {
-      const [pricing, billing, billable] = await Promise.all([
+      const [pricing, billing, billableUser, ownKey] = await Promise.all([
         aiPricingService.pricingFor(usage.clientId),
         this.settings(),
         this.isBillable(usage.userId),
+        clientAiKeyService.usesOwnKey(usage.clientId),
       ]);
+      const billable = billableUser && !ownKey;
       const price = priceFor(usage.model, pricing);
       const costUsd = (usage.promptTokens * price.inputPerMillion + usage.completionTokens * price.outputPerMillion) / 1_000_000;
       // Rounded up to the thousandth of a connect the ledger stores.

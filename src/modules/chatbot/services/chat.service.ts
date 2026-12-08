@@ -12,6 +12,7 @@ import { searchKnowledge, type FoundPiece } from "./knowledge-search.js";
 import { knowledgeSyncService } from "./knowledge-sync.service.js";
 import { embedTexts } from "./openai-embeddings.js";
 import { ChatStreamError, streamChatCompletion } from "./openai-chat-stream.js";
+import { ownKeyFailure } from "../../client-ai-key/own-key-errors.js";
 
 export type ChatRequest = {
   websiteId: string;
@@ -88,6 +89,19 @@ async function noticeOutOfConnects(websiteId: string, clientId: string): Promise
       link: "/connects",
     })
     .catch((error: unknown) => logger.warn({ err: error, websiteId }, "Chatbot connects notice not sent"));
+}
+
+/** The company's own OpenAI key was refused: the chat can't reply until they fix it, so tell them (once a day). */
+async function noticeOwnKeyProblem(websiteId: string, clientId: string, problem: string): Promise<void> {
+  if (!(await chatLimits.once(`ownkey:${websiteId}`, 24 * 60 * 60))) return;
+  await notificationService
+    .notifyClient(clientId, {
+      kind: "chatbot_own_key_failed",
+      title: "Your website chatbot can't reply",
+      body: problem,
+      link: "/account?tab=ai",
+    })
+    .catch((error: unknown) => logger.warn({ err: error, websiteId }, "Chatbot own-key notice not sent"));
 }
 
 /** Answers one visitor message, streaming the reply through `emit`. Never throws. */
@@ -225,6 +239,11 @@ async function answer(request: ChatRequest): Promise<void> {
         .catch(() => undefined);
     }
     if (error instanceof ChatStreamError && error.status === 499) return;
+    const ownKey = error instanceof ChatStreamError ? ownKeyFailure(credentials.apiKey, error.status, error.message) : null;
+    if (ownKey) {
+      await noticeOwnKeyProblem(website.id, website.clientId, ownKey.message);
+      throw new ChatFailure("UNAVAILABLE");
+    }
     logger.warn({ err: error, websiteId: website.id }, "Chatbot AI stream failed");
     throw new ChatFailure("FAILED");
   }

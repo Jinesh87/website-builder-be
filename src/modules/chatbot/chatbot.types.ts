@@ -100,6 +100,8 @@ export type ChatbotOverview = {
     minimum: number;
     /** False when the balance is too low: the chat is paused for visitors and knowledge can't update. */
     enough: boolean;
+    /** AI runs on the company's own OpenAI key: no connects used. */
+    ownKey: boolean;
   };
 };
 

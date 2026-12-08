@@ -1,6 +1,7 @@
 import { isReasoningModel } from "../../../common/constants/ai-models.js";
 import { AppError } from "../../../common/errors/AppError.js";
 import { aiBillingService } from "../../wallet/services/ai-billing.service.js";
+import { ownKeyFailure } from "../../client-ai-key/own-key-errors.js";
 
 export type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
 
@@ -72,7 +73,9 @@ async function post(apiKey: string, body: Record<string, unknown>, signal?: Abor
   return (await response.json()) as ChatCompletionResponse;
 }
 
-function toAppError(error: OpenAiRequestError): AppError {
+function toAppError(error: OpenAiRequestError, apiKey: string): AppError {
+  const ownKey = ownKeyFailure(apiKey, error.status, error.message);
+  if (ownKey) return ownKey;
   if (error.status === 401) {
     return new AppError(502, "The OpenAI API key was rejected. Ask the administrator to check AI settings.", "AI_AUTH_FAILED");
   }
@@ -114,11 +117,11 @@ export function createOpenAiJsonCompletion(context: OpenAiContext): JsonCompleti
         try {
           reply = await post(context.apiKey, { ...base, response_format: jsonObject }, signal);
         } catch (fallbackError) {
-          if (fallbackError instanceof OpenAiRequestError) throw toAppError(fallbackError);
+          if (fallbackError instanceof OpenAiRequestError) throw toAppError(fallbackError, context.apiKey);
           throw fallbackError;
         }
       } else {
-        throw toAppError(error);
+        throw toAppError(error, context.apiKey);
       }
     }
 

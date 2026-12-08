@@ -1,6 +1,7 @@
 import { IMAGE_GENERATION_MODEL } from "../../../common/constants/ai-models.js";
 import { AppError } from "../../../common/errors/AppError.js";
 import { aiBillingService } from "../../wallet/services/ai-billing.service.js";
+import { ownKeyFailure } from "../../client-ai-key/own-key-errors.js";
 import type { OpenAiContext } from "./openai-json.client.js";
 
 const ENDPOINT = "https://api.openai.com/v1/images/generations";
@@ -60,6 +61,8 @@ export function createOpenAiImageGenerator(context: Omit<OpenAiContext, "model">
     const body = (await response.json().catch(() => ({}))) as ImageResponse;
     if (!response.ok) {
       const message = body.error?.message ?? `status ${response.status}`;
+      const ownKey = ownKeyFailure(context.apiKey, response.status, message);
+      if (ownKey) throw ownKey;
       if (response.status === 400 && /safety|policy/i.test(message)) {
         throw new AppError(400, "The image request was blocked by the AI provider's safety rules. Try describing it differently.", "AI_IMAGE_BLOCKED");
       }

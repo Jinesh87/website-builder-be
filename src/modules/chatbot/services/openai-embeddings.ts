@@ -1,5 +1,6 @@
 import { AppError } from "../../../common/errors/AppError.js";
 import { aiBillingService } from "../../wallet/services/ai-billing.service.js";
+import { ownKeyFailure } from "../../client-ai-key/own-key-errors.js";
 
 export const EMBEDDING_MODEL = "text-embedding-3-small";
 
@@ -38,6 +39,8 @@ async function embedBatch(context: EmbeddingContext, inputs: string[]): Promise<
   }
   const body = (await response.json().catch(() => ({}))) as EmbeddingResponse;
   if (!response.ok || !body.data) {
+    const ownKey = ownKeyFailure(context.apiKey, response.status, body.error?.message);
+    if (ownKey) throw ownKey;
     const reason = body.error?.message?.slice(0, 200) ?? `status ${response.status}`;
     throw new AppError(502, `AI embedding failed: ${reason}`, "AI_PROVIDER_ERROR");
   }
