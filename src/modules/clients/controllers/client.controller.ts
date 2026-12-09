@@ -47,6 +47,15 @@ export class ClientController {
     }
   };
 
+  setNewsletterFeature = async (req: Request<IdParams>, res: Response, next: NextFunction) => {
+    try {
+      const { newsletterFeatureEnabled } = req.body as { newsletterFeatureEnabled: boolean };
+      res.json({ client: await clientService.setNewsletterFeature(req.params.id, newsletterFeatureEnabled, req.user!.id) });
+    } catch (error) {
+      next(error);
+    }
+  };
+
   setChatbotFeature = async (req: Request<IdParams>, res: Response, next: NextFunction) => {
     try {
       const { chatbotFeatureEnabled } = req.body as { chatbotFeatureEnabled: boolean };

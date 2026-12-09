@@ -39,6 +39,9 @@ model HostingPackage {
   websiteBackupDays      Int?
   /// Media library quota in mebibytes for clients on this package. Shared across their websites; the highest active plan wins.
   mediaStorageMb         Int      @default(1024)
+  /// Newsletter emails a website on this package may send each month through the platform's email account. Null = unlimited.
+  /// Sending with the client's own Resend/Brevo key never counts.
+  newsletterEmailsPerMonth Int?   @default(0)
   sortOrder              Int      @default(0)
   createdAt              DateTime @default(now()) @db.Timestamptz(6)
   updatedAt              DateTime @updatedAt @db.Timestamptz(6)

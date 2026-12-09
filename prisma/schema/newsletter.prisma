@@ -1,0 +1,85 @@
+enum NewsletterSubscriberStatus {
+  SUBSCRIBED
+  UNSUBSCRIBED
+}
+
+enum NewsletterCampaignStatus {
+  DRAFT
+  SENDING
+  SENT
+  /// Stopped part-way (e.g. the email account rejected every send); `lastError` says why.
+  FAILED
+}
+
+/// Whose email account delivers a newsletter: the client's own Resend/Brevo key (free) or the platform's (counts toward the plan's quota).
+enum NewsletterSender {
+  PLATFORM
+  OWN_ACCOUNT
+}
+
+/// Someone who signed up for a website's newsletter. One row per email per website.
+model NewsletterSubscriber {
+  id             String                     @id @default(uuid()) @db.Uuid
+  websiteId      String                     @db.Uuid
+  clientId       String                     @db.Uuid
+  /// Lower-cased.
+  email          String                     @db.VarChar(255)
+  status         NewsletterSubscriberStatus @default(SUBSCRIBED)
+  /// Secret in the unsubscribe link.
+  token          String                     @unique @db.VarChar(64)
+  /// Which signup box: footer, section, blog.
+  source         String?                    @db.VarChar(40)
+  /// Page they signed up on.
+  pagePath       String?                    @db.VarChar(300)
+  /// When the "You're subscribed" email went out; null if it couldn't be sent.
+  welcomeSentAt  DateTime?                  @db.Timestamptz(6)
+  /// Latest time they (re)subscribed.
+  subscribedAt   DateTime                   @default(now()) @db.Timestamptz(6)
+  unsubscribedAt DateTime?                  @db.Timestamptz(6)
+  createdAt      DateTime                   @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime                   @updatedAt @db.Timestamptz(6)
+
+  website Website @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
+
+  @@unique([websiteId, email])
+  @@index([websiteId, status, createdAt])
+  @@index([clientId])
+  @@map("newsletter_subscribers")
+}
+
+/// One newsletter email written by the website owner and sent to its confirmed subscribers.
+model NewsletterCampaign {
+  id             String                   @id @default(uuid()) @db.Uuid
+  websiteId      String                   @db.Uuid
+  clientId       String                   @db.Uuid
+  subject        String                   @db.VarChar(200)
+  heading        String?                  @db.VarChar(200)
+  /// Plain text; blank lines start new paragraphs.
+  body           String                   @db.Text
+  imageUrl       String?                  @db.VarChar(1000)
+  buttonLabel    String?                  @db.VarChar(60)
+  buttonUrl      String?                  @db.VarChar(1000)
+  status         NewsletterCampaignStatus @default(DRAFT)
+  /// Set when sending starts.
+  sender         NewsletterSender?
+  /// Subscribers when sending started; reserved against the monthly quota.
+  recipientCount Int                      @default(0)
+  sentCount      Int                      @default(0)
+  failedCount    Int                      @default(0)
+  /// Subscribers are sent in id order; sending resumes after this one (after a restart).
+  cursor         String?                  @db.Uuid
+  /// While one server is sending, others leave the campaign alone until this passes.
+  lockedUntil    DateTime?                @db.Timestamptz(6)
+  lastError      String?                  @db.VarChar(300)
+  createdById    String?                  @db.Uuid
+  startedAt      DateTime?                @db.Timestamptz(6)
+  finishedAt     DateTime?                @db.Timestamptz(6)
+  createdAt      DateTime                 @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime                 @updatedAt @db.Timestamptz(6)
+
+  website Website @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
+
+  @@index([websiteId, createdAt])
+  @@index([status])
+  @@map("newsletter_campaigns")
+}

@@ -192,6 +192,7 @@ export function toPackageView(pkg: HostingPackage, website: PackageWebsiteContex
     featured: pkg.featured,
     websiteBackupDays: pkg.websiteBackupDays,
     mediaStorageMb: pkg.mediaStorageMb,
+    newsletterEmailsPerMonth: pkg.newsletterEmailsPerMonth,
     isCustom: pkg.isCustom,
     prices: {
       QUARTERLY: priceFor(BillingCycle.QUARTERLY, pkg, website),

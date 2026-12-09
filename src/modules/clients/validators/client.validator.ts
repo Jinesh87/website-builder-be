@@ -70,6 +70,10 @@ export const setChatbotFeatureSchema = Joi.object({
   chatbotFeatureEnabled: Joi.boolean().required(),
 });
 
+export const setNewsletterFeatureSchema = Joi.object({
+  newsletterFeatureEnabled: Joi.boolean().required(),
+});
+
 export const setLanguagesFeatureSchema = Joi.object({
   languagesFeatureEnabled: Joi.boolean().required(),
 });

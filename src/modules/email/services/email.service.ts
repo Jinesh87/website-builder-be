@@ -375,18 +375,27 @@ export class EmailService {
     text: string;
     attachments?: EmailAttachment[];
     replyTo?: string;
+    /** Shown as the sender's name instead of the platform's (the address stays the platform's). */
+    fromName?: string;
+    headers?: Record<string, string>;
   }) {
     await this.send(
       params.to,
       () => ({ subject: params.subject, html: params.html, text: params.text }),
-      { attachments: params.attachments, replyTo: params.replyTo },
+      { attachments: params.attachments, replyTo: params.replyTo, fromName: params.fromName, headers: params.headers },
     );
   }
 
   private async send(
     to: string,
     render: (brand: string) => RenderedEmail,
-    options: { ignoreDisabled?: boolean; replyTo?: string; attachments?: EmailAttachment[] } = {},
+    options: {
+      ignoreDisabled?: boolean;
+      replyTo?: string;
+      attachments?: EmailAttachment[];
+      fromName?: string;
+      headers?: Record<string, string>;
+    } = {},
   ): Promise<void> {
     const config = await prisma.messagingConfig.findUnique({ where: { id: CONFIG_ID } });
     let apiKey: string | null = null;
@@ -416,10 +425,12 @@ export class EmailService {
     }
 
     const email = render(fromName);
+    const senderName = options.fromName?.replace(/[<>"\r\n]/g, "").trim() || fromName;
     const { data, error } = await new Resend(apiKey).emails.send({
-      from: `${fromName} <${fromEmail}>`,
+      from: `${senderName} <${fromEmail}>`,
       to,
       replyTo: options.replyTo,
+      ...(options.headers ? { headers: options.headers } : {}),
       subject: email.subject,
       html: email.html,
       text: email.text,
