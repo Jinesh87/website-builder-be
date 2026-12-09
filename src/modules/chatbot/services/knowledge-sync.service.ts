@@ -8,6 +8,7 @@ import type { PublishSnapshot } from "../../websites/types/website.types.js";
 import type { ChatbotFaq } from "../chatbot.types.js";
 import { forgetKnowledgeIndex } from "./knowledge-search.js";
 import { businessPiece, faqPieces, MAX_PIECES, notesPieces, snapshotPieces, type KnowledgePiece } from "./knowledge-text.js";
+import { noticeKnowledgeFailed } from "./chatbot-notices.js";
 import { embedTexts } from "./openai-embeddings.js";
 
 /**
@@ -136,6 +137,7 @@ class KnowledgeSyncService {
       await prisma.chatbotConfig
         .update({ where: { websiteId }, data: { knowledgeStatus: "FAILED", knowledgeError: message.slice(0, 300) } })
         .catch(() => undefined);
+      await noticeKnowledgeFailed(websiteId, website.clientId, message);
     }
   }
 }

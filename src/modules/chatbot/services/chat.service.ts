@@ -3,16 +3,17 @@ import { AppError } from "../../../common/errors/AppError.js";
 import { logger } from "../../../config/logger.js";
 import { prisma } from "../../../config/prisma.js";
 import { aiSettingsService } from "../../admin-settings/services/ai-settings.service.js";
-import { notificationService } from "../../notifications/services/notification.service.js";
 import { aiBillingService } from "../../wallet/services/ai-billing.service.js";
 import { CHATBOT_LIMITS, type ChatbotTone, type ChatErrorCode, type ChatStreamEvent } from "../chatbot.types.js";
 import { chatLimits } from "./chat-limits.js";
+import { noticeDailyLimit, noticeOutOfConnects, noticeOwnKeyProblem } from "./chatbot-notices.js";
 import { buildMessages, buildSystemPrompt } from "./chat-prompt.js";
 import { searchKnowledge, type FoundPiece } from "./knowledge-search.js";
 import { knowledgeSyncService } from "./knowledge-sync.service.js";
 import { embedTexts } from "./openai-embeddings.js";
 import { ChatStreamError, streamChatCompletion } from "./openai-chat-stream.js";
-import { ownKeyFailure } from "../../client-ai-key/own-key-errors.js";
+import { isClientKey, ownKeyFailure } from "../../client-ai-key/own-key-errors.js";
+import { ownKeyStatus } from "../../client-ai-key/own-key-status.js";
 
 export type ChatRequest = {
   websiteId: string;
@@ -79,31 +80,6 @@ async function loadBot(websiteId: string) {
   });
 }
 
-async function noticeOutOfConnects(websiteId: string, clientId: string): Promise<void> {
-  if (!(await chatLimits.once(`noconnects:${websiteId}`, 24 * 60 * 60))) return;
-  await notificationService
-    .notifyClient(clientId, {
-      kind: "chatbot_no_connects",
-      title: "Your website chatbot is paused",
-      body: "You're out of connects, so visitors can't chat with your assistant. Buy connects to turn it back on.",
-      link: "/connects",
-    })
-    .catch((error: unknown) => logger.warn({ err: error, websiteId }, "Chatbot connects notice not sent"));
-}
-
-/** The company's own OpenAI key was refused: the chat can't reply until they fix it, so tell them (once a day). */
-async function noticeOwnKeyProblem(websiteId: string, clientId: string, problem: string): Promise<void> {
-  if (!(await chatLimits.once(`ownkey:${websiteId}`, 24 * 60 * 60))) return;
-  await notificationService
-    .notifyClient(clientId, {
-      kind: "chatbot_own_key_failed",
-      title: "Your website chatbot can't reply",
-      body: problem,
-      link: "/account?tab=ai",
-    })
-    .catch((error: unknown) => logger.warn({ err: error, websiteId }, "Chatbot own-key notice not sent"));
-}
-
 /** Answers one visitor message, streaming the reply through `emit`. Never throws. */
 export async function answerMessage(request: ChatRequest): Promise<void> {
   try {
@@ -132,7 +108,10 @@ async function answer(request: ChatRequest): Promise<void> {
     throw new ChatFailure("SLOW_DOWN");
   }
   if (session && (await chatLimits.perMinute(session.id)) > CHATBOT_LIMITS.messagesPerMinute) throw new ChatFailure("SLOW_DOWN");
-  if (!isTest && (await chatLimits.daily(website.id)) > config.dailyMessageLimit) throw new ChatFailure("BUSY");
+  if (!isTest && (await chatLimits.daily(website.id)) > config.dailyMessageLimit) {
+    await noticeDailyLimit(website.id, website.clientId, config.dailyMessageLimit);
+    throw new ChatFailure("BUSY");
+  }
 
   let credentials: { apiKey: string };
   try {
@@ -232,6 +211,8 @@ async function answer(request: ChatRequest): Promise<void> {
       },
     });
     request.emit({ type: "done" });
+    // A reply on the company's own key proves it works again: stop showing the old refusal.
+    if (isClientKey(credentials.apiKey)) await ownKeyStatus.clear(website.clientId);
   } catch (error) {
     if (reply) {
       await prisma.chatbotMessage
