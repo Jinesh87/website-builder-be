@@ -79,6 +79,7 @@ model WebsiteTemplate {
   client        Client?           @relation(fields: [clientId], references: [id], onDelete: Cascade)
   sourceWebsite Website?          @relation("WebsiteTemplateSource", fields: [sourceWebsiteId], references: [id], onDelete: SetNull)
   createdBy     User?             @relation("WebsiteTemplateCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  imageOverrides TemplateImageOverride[]
 
   @@index([isActive, sortOrder])
   @@index([clientId])

@@ -7,6 +7,7 @@ import type { Prisma } from "../../../generated/prisma/client.js";
 import { logger } from "../../../config/logger.js";
 import { prisma } from "../../../config/prisma.js";
 import { mediaService } from "../../media/services/media.service.js";
+import { readObject } from "../../../common/storage/object-storage.js";
 import { expandOptionSets, variantKey } from "../../shop/services/shop.service.js";
 import type { ShopOptionSetInput } from "../../shop/types/shop.types.js";
 import type { TemplateSampleProduct } from "../../../seeder/design-library/templates.js";
@@ -25,15 +26,39 @@ function optionSet(product: TemplateSampleProduct): ShopOptionSetInput {
   return { pricePaise, costPaise: 0, options: [{ name: option.name, values: option.values }], ...(overrides.length ? { overrides } : {}) };
 }
 
-/** Creates the template's sample products. Never fails website creation: problems are logged. */
-/** Saves each distinct sample picture once to the website's media library; returns fileName → media id. */
-async function storePictures(websiteId: string, clientId: string, userId: string, products: TemplateSampleProduct[]): Promise<Map<string, string>> {
+/** The bytes and name of a Template Studio picture given by its media url, or null when it's gone. */
+async function replacementFile(url: string): Promise<{ buffer: Buffer; fileName: string } | null> {
+  const id = /\/media\/files\/([0-9a-f-]{36})/i.exec(url)?.[1];
+  const file = id ? await prisma.mediaFile.findUnique({ where: { id }, select: { storageKey: true, fileName: true } }) : null;
+  return file ? { buffer: await readObject(file.storageKey), fileName: file.fileName } : null;
+}
+
+/**
+ * Saves each distinct sample picture once to the website's media library; returns fileName → media id.
+ * A picture Super Admin replaced is copied from Template Studio instead (the template's drawing if that fails).
+ */
+async function storePictures(
+  websiteId: string,
+  clientId: string,
+  userId: string,
+  products: TemplateSampleProduct[],
+  replaced: ReadonlyMap<string, string>,
+): Promise<Map<string, string>> {
   const stored = new Map<string, string>();
   for (const product of products) {
     const picture = product.image;
     if (!picture || stored.has(picture.fileName)) continue;
     try {
-      const view = await mediaService.storeImportAsset({ clientId, websiteId, userId, buffer: Buffer.from(picture.svg), fileName: picture.fileName, altText: product.category });
+      const replacementUrl = replaced.get(picture.fileName);
+      const replacement = replacementUrl ? await replacementFile(replacementUrl).catch(() => null) : null;
+      const view = await mediaService.storeImportAsset({
+        clientId,
+        websiteId,
+        userId,
+        buffer: replacement?.buffer ?? Buffer.from(picture.svg),
+        fileName: replacement?.fileName ?? picture.fileName,
+        altText: product.category,
+      });
       stored.set(picture.fileName, view.id);
     } catch (error) {
       logger.warn({ err: error, websiteId, file: picture.fileName }, "Template sample picture not saved");
@@ -42,9 +67,17 @@ async function storePictures(websiteId: string, clientId: string, userId: string
   return stored;
 }
 
-export async function createTemplateProducts(websiteId: string, clientId: string, userId: string, products: TemplateSampleProduct[]): Promise<void> {
+/** Creates the template's sample products. Never fails website creation: problems are logged. */
+export async function createTemplateProducts(
+  websiteId: string,
+  clientId: string,
+  userId: string,
+  products: TemplateSampleProduct[],
+  /** Super Admin's replacement photos: picture file name → Template Studio media url. */
+  replaced: ReadonlyMap<string, string> = new Map(),
+): Promise<void> {
   try {
-    const pictures = await storePictures(websiteId, clientId, userId, products);
+    const pictures = await storePictures(websiteId, clientId, userId, products, replaced);
     const categories = await prisma.shopCategory.findMany({ where: { websiteId }, select: { id: true, name: true } });
     const categoryId = new Map(categories.map((category) => [category.name.toLowerCase(), category.id]));
     const used = new Set<string>();

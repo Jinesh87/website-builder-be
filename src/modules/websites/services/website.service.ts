@@ -21,6 +21,7 @@ import { hostingAutopayService } from "../../hosting/services/hosting-autopay.se
 import { loadHostingRules } from "../../hosting/services/hosting.service.js";
 import { THEME_SEEDS } from "../../../seeder/design-library/themes.js";
 import { WEBSITE_TEMPLATE_SEEDS } from "../../../seeder/design-library/templates.js";
+import { templateImagesService } from "../../template-images/services/template-images.service.js";
 import type { FooterData, HeaderData, LinkRef, Section, ThemeSettings } from "../types/site-content.types.js";
 import { ADMIN_TEMPLATE_KEY_PREFIX, type TemplateFooter, type TemplateHeader, type TemplatePage } from "../types/template.types.js";
 import type {
@@ -608,7 +609,7 @@ export class WebsiteService {
       include: { theme: { select: { settings: true } } },
     });
     if (!template) throw new AppError(404, "Template not found", "TEMPLATE_NOT_FOUND");
-    return templatePreview(template);
+    return templateImagesService.preview(template, templatePreview(template));
   }
 
   /** Copies the website's saved draft into a template private to the website's client. */
@@ -801,7 +802,9 @@ export class WebsiteService {
     const name = input.name.trim();
     const businessName = emptyToNull(input.businessName);
     const siteName = (businessName ?? name).slice(0, 120);
-    const content = buildTemplateContent(template, siteName, name);
+    const built = buildTemplateContent(template, siteName, name);
+    // Super Admin's replaced pictures of a built-in template.
+    const content = template ? await templateImagesService.replaceIn(template.id, built) : built;
     const { pages, header } = content;
 
     const contactEmail = emptyToNull(input.contactEmail);
@@ -891,7 +894,10 @@ export class WebsiteService {
       throw error;
     }
 
-    if (shopDefaults?.products?.length) await createTemplateProducts(website.id, clientId, actor.id, shopDefaults.products);
+    if (shopDefaults?.products?.length && template) {
+      const replaced = await templateImagesService.productPictures(template.id);
+      await createTemplateProducts(website.id, clientId, actor.id, shopDefaults.products, replaced);
+    }
 
     logger.info(
       { websiteId: website.id, clientId, actorId: actor.id, template: template?.key ?? "blank" },
