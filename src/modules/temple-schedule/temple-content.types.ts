@@ -13,7 +13,16 @@ export type TempleFestival = {
   button: string;
 };
 
-/** One community programme with its progress, e.g. 3,200 of 4,000 "meals this month". */
+/** How long a linked programme counts donations before it starts again from zero. */
+export type ProgrammePeriod = "month" | "year" | "all";
+export const PROGRAMME_PERIODS: ProgrammePeriod[] = ["month", "year", "all"];
+
+/**
+ * One community programme with its progress, e.g. 3,200 of 4,000 "meals this month".
+ * Manual: the admin types "done". Linked to a donation fund (fundId): "done" is worked out from the paid
+ * donations to that fund in the current period (month, financial year or all time) plus the cash the
+ * temple collected offline for that period; perUnit turns rupees into units (₹50 = 1 meal).
+ */
 export type TempleProgramme = {
   title: string;
   description: string;
@@ -21,6 +30,13 @@ export type TempleProgramme = {
   target: number;
   /** Words after the figures, e.g. "meals this month". */
   unit: string;
+  /** Donation product whose paid orders fill the bar; "" = manual. */
+  fundId: string;
+  period: ProgrammePeriod;
+  /** Rupees per unit (₹50 per meal); 0 = the figures are rupees. */
+  perUnit: number;
+  /** Rupees collected offline (counter, cheque) per period key: "2026-12", "FY2026-27" or "all". */
+  offline: Record<string, number>;
 };
 
 export const TEMPLE_FESTIVALS_MAX = 60;
@@ -44,8 +60,27 @@ export function readTempleFestivals(value: unknown): TempleFestival[] | null {
 export function readTempleProgrammes(value: unknown): TempleProgramme[] | null {
   if (!Array.isArray(value)) return null;
   return objects(value)
-    .map((p) => ({ title: text(p.title), description: text(p.description), done: count(p.done), target: count(p.target), unit: text(p.unit) }))
+    .map((p) => ({
+      title: text(p.title),
+      description: text(p.description),
+      done: count(p.done),
+      target: count(p.target),
+      unit: text(p.unit),
+      fundId: text(p.fundId),
+      period: PROGRAMME_PERIODS.includes(p.period as ProgrammePeriod) ? (p.period as ProgrammePeriod) : "month",
+      perUnit: count(p.perUnit),
+      offline: readOffline(p.offline),
+    }))
     .slice(0, TEMPLE_PROGRAMMES_MAX);
+}
+
+function readOffline(value: unknown): Record<string, number> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const out: Record<string, number> = {};
+  for (const [key, amount] of Object.entries(value as Record<string, unknown>)) {
+    if (/^(\d{4}-\d{2}|FY\d{4}-\d{2}|all)$/.test(key) && count(amount) > 0) out[key] = count(amount);
+  }
+  return out;
 }
 
 /** Festivals from today on (India time), earliest first. */

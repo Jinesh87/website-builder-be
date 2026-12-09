@@ -1,6 +1,7 @@
 import { APPOINTMENT_BOOKINGS_ENABLED } from "../../appointments/appointment-site.js";
 import { applyTempleContent } from "../../temple-schedule/temple-schedule-render.js";
 import { readTempleFestivals, readTempleProgrammes } from "../../temple-schedule/temple-content.types.js";
+import { liveProgrammes } from "../../temple-schedule/temple-programme-progress.js";
 import { readTempleSchedule } from "../../temple-schedule/temple-schedule.types.js";
 import { env } from "../../../config/env.js";
 import { logger } from "../../../config/logger.js";
@@ -658,7 +659,8 @@ Sitemap: ${domain}/sitemap.xml
     const snapshot = applyTempleContent(language.snapshot, {
       schedule: readTempleSchedule(website.templeSchedule),
       festivals: readTempleFestivals(website.templeFestivals),
-      programmes: readTempleProgrammes(website.templeProgrammes),
+      // Programmes linked to a donation fund show the paid donations of the current month / year.
+      programmes: await liveProgrammes(website.id, readTempleProgrammes(website.templeProgrammes)),
     });
     const pageSlug = language.slug;
     const shopOpen = Boolean(website.shopEnabled && website.client.shopFeatureEnabled);

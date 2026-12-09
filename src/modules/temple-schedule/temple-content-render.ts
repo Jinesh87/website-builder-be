@@ -78,8 +78,9 @@ export function fillTempleFestivals(html: string, festivals: TempleFestival[], t
   return $.html();
 }
 
-export function programmeFigure(p: TempleProgramme): string {
-  const n = (v: number) => v.toLocaleString("en-IN");
+/** "3,200 of 4,000 meals this month"; linked programmes counted in rupees read "₹62,500 of ₹1,00,000 raised". */
+export function programmeFigure(p: TempleProgramme & { money?: boolean }): string {
+  const n = (v: number) => `${p.money ? "₹" : ""}${v.toLocaleString("en-IN")}`;
   return `${n(p.done)} of ${n(p.target)}${p.unit.trim() ? ` ${p.unit.trim()}` : ""}`;
 }
 
