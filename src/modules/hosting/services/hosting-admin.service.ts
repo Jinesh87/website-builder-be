@@ -216,7 +216,9 @@ export class HostingAdminService {
     const websiteBackupDays = input.websiteBackupDays === undefined ? before.websiteBackupDays : input.websiteBackupDays;
     const mediaStorageMb = input.mediaStorageMb === undefined ? before.mediaStorageMb : input.mediaStorageMb;
     const features = [...new Set(input.features.map((feature) => feature.trim()).filter(Boolean))];
-    const after = { ...before, ...prices, active: input.active, websiteBackupDays, mediaStorageMb };
+    const newsletterEmailsPerMonth =
+      input.newsletterEmailsPerMonth === undefined ? before.newsletterEmailsPerMonth : input.newsletterEmailsPerMonth;
+    const after = { ...before, ...prices, active: input.active, websiteBackupDays, mediaStorageMb, newsletterEmailsPerMonth };
 
     await prisma.$transaction(async (tx) => {
       if (input.featured) {
@@ -232,6 +234,7 @@ export class HostingAdminService {
           active: input.active,
           websiteBackupDays,
           mediaStorageMb,
+          newsletterEmailsPerMonth,
           ...prices,
         },
       });

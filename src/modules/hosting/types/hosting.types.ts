@@ -28,6 +28,8 @@ export type HostingPackageView = {
   websiteBackupDays: number | null;
   /** Media library quota in MiB. Shared across the client's websites; highest ACTIVE/GRACE plan wins. */
   mediaStorageMb: number;
+  /** Newsletter emails per month through the platform's email account. Null = unlimited. */
+  newsletterEmailsPerMonth: number | null;
   /** Priced per website: the website's own price, else `defaultPrices`. */
   isCustom: boolean;
   prices: CyclePrices;
@@ -273,6 +275,8 @@ export type UpdatePackageInput = {
   websiteBackupDays?: number | null;
   /** Media library quota in MiB for clients on this package. */
   mediaStorageMb?: number;
+  /** Null = unlimited. Omitted = unchanged. */
+  newsletterEmailsPerMonth?: number | null;
   featured: boolean;
   active: boolean;
 };

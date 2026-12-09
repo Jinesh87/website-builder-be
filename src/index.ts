@@ -16,6 +16,7 @@ import { websiteBackupWorker } from "./modules/websites/services/website-backup.
 import { shopRazorpayTokenWorker } from "./modules/shop/services/shop-razorpay-token.worker.js";
 import { appointmentReminderWorker } from "./modules/appointments/appointment-reminder.worker.js";
 import { chatCleanupWorker } from "./modules/chatbot/services/chat-cleanup.worker.js";
+import { newsletterSendWorker } from "./modules/newsletter/newsletter-send.worker.js";
 import { freeConnectsWorker } from "./modules/free-connects/services/free-connects.worker.js";
 
 async function bootstrap() {
@@ -39,6 +40,7 @@ async function bootstrap() {
   shopRazorpayTokenWorker.start();
   appointmentReminderWorker.start();
   chatCleanupWorker.start();
+  newsletterSendWorker.start();
   freeConnectsWorker.start();
   if (env.NODE_ENV === "production" && env.SITE_SERVER_IPS.length === 0 && !env.SITE_CNAME_TARGET) {
     logger.warn("SITE_SERVER_IPS is not set: custom domains are verified by TXT record only and customers get no A record to add");
@@ -54,6 +56,7 @@ async function bootstrap() {
     shopRazorpayTokenWorker.stop();
     appointmentReminderWorker.stop();
     chatCleanupWorker.stop();
+    newsletterSendWorker.stop();
     freeConnectsWorker.stop();
     server.close(() => {
       void Promise.allSettled([prisma.$disconnect(), redis.quit()]).finally(() => process.exit(0));

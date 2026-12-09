@@ -41,6 +41,7 @@ type Outbound = {
   to: string;
   replyTo?: { email: string; name: string };
   email: RenderedEmail;
+  headers?: Record<string, string>;
 };
 
 function maskKey(key: string): string {
@@ -75,6 +76,7 @@ async function sendBrevo(apiKey: string, fromName: string, fromEmail: string, ou
       subject: outbound.email.subject,
       htmlContent: outbound.email.html,
       textContent: outbound.email.text,
+      headers: outbound.headers,
     }),
     signal: AbortSignal.timeout(20_000),
   });
@@ -92,6 +94,7 @@ async function sendResend(apiKey: string, fromName: string, fromEmail: string, o
     subject: outbound.email.subject,
     html: outbound.email.html,
     text: outbound.email.text,
+    ...(outbound.headers ? { headers: outbound.headers } : {}),
   });
   if (error) {
     throw new AppError(502, `Resend could not send the email: ${error.message}`, "EMAIL_SEND_FAILED");
@@ -138,12 +141,21 @@ export class ClientEmailService {
   }
 
   /** Sends a ready email through the client's account. Returns false when they haven't switched one on. */
-  async sendRendered(clientId: string, params: { to: string; replyTo?: string; email: RenderedEmail }): Promise<boolean> {
+  async sendRendered(
+    clientId: string,
+    params: { to: string; replyTo?: string; email: RenderedEmail; headers?: Record<string, string> },
+  ): Promise<boolean> {
     const config = await prisma.clientEmailConfig.findUnique({ where: { clientId } });
     if (!config?.enabled) return false;
     const replyTo = params.replyTo ? { email: params.replyTo, name: config.fromName } : undefined;
-    await this.dispatch(config, { to: params.to, replyTo, email: params.email });
+    await this.dispatch(config, { to: params.to, replyTo, email: params.email, headers: params.headers });
     return true;
+  }
+
+  /** True when the client has their own email account switched on (their sends are free). */
+  async hasOwnAccount(clientId: string): Promise<boolean> {
+    const config = await prisma.clientEmailConfig.findUnique({ where: { clientId }, select: { enabled: true } });
+    return Boolean(config?.enabled);
   }
 
   async sendTest(clientId: string, to: string): Promise<void> {

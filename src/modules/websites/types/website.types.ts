@@ -43,6 +43,8 @@ export type WebsiteSummary = {
   /** The company may turn the AI chatbot on for its websites. */
   chatbotFeatureEnabled: boolean;
   languagesFeatureEnabled: boolean;
+  /** The company may collect newsletter subscribers and send newsletters. */
+  newsletterFeatureEnabled: boolean;
   /** Client has turned appointments on for this website (never together with the shop). */
   appointmentsEnabled: boolean;
   shopAllowGuestCheckout: boolean;
