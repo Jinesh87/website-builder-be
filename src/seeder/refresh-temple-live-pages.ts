@@ -10,7 +10,7 @@ import { purgeWebsitePages } from "../modules/websites/services/purge-website-pa
  * Temple Connect site once, so visitors see the fix straight away. Also bump it when the frontend's
  * live-page script changes for temple sites (deploy the frontend first, then the backend).
  */
-const REFRESH_NAME = "temple-live-refresh:2026-12-09-booking-people";
+const REFRESH_NAME = "temple-live-refresh:2026-12-09-booking-count";
 
 export async function refreshTempleLivePages(): Promise<void> {
   try {
