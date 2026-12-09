@@ -45,6 +45,8 @@ import websiteEnquiriesRouter, { websiteEnquiriesSummaryRouter } from "./modules
 import appointmentSlotsRouter from "./modules/appointments/appointment-slot.routes.js";
 import { adminAppointmentsRouter, siteAppointmentsRouter } from "./modules/appointments/appointment-booking.routes.js";
 import chatbotRouter, { chatbotStatusRouter } from "./modules/chatbot/chatbot.routes.js";
+import newsletterRouter from "./modules/newsletter/newsletter.routes.js";
+import newsletterPublicRouter from "./modules/newsletter/newsletter-public.routes.js";
 import siteLanguagesRouter from "./modules/site-languages/site-languages.routes.js";
 import templeScheduleRouter from "./modules/temple-schedule/temple-schedule.routes.js";
 import { templeFestivalsRouter, templeProgrammesRouter } from "./modules/temple-schedule/temple-content.routes.js";
@@ -157,6 +159,8 @@ app.use("/api/websites/:id/appointments", adminAppointmentsRouter);
 app.use("/api/shop/:websiteId/appointments", siteAppointmentsRouter);
 app.use("/api/websites/:id/chatbot", chatbotRouter);
 app.use("/api/chatbot", chatbotStatusRouter);
+app.use("/api/websites/:id/newsletter", newsletterRouter);
+app.use("/api/public/newsletter", newsletterPublicRouter);
 app.use("/api/websites/:id/languages", siteLanguagesRouter);
 app.use("/api/websites/:id/temple-schedule", templeScheduleRouter);
 app.use("/api/websites/:id/temple-festivals", templeFestivalsRouter);

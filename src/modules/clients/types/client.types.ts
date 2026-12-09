@@ -28,6 +28,7 @@ export type ClientView = {
   /** When true, the client may turn appointment booking on for each website. */
   appointmentsFeatureEnabled: boolean;
   chatbotFeatureEnabled: boolean;
+  newsletterFeatureEnabled: boolean;
   /** When true, the client may show each website in extra languages. */
   languagesFeatureEnabled: boolean;
   createdAt: string;

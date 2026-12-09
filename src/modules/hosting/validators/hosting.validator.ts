@@ -112,6 +112,7 @@ export const updatePackageSchema = Joi.object({
   defaultYearlyPaise: paise.optional(),
   websiteBackupDays: Joi.number().integer().min(1).max(365).allow(null).optional(),
   mediaStorageMb: Joi.number().integer().min(100).max(1024 * 100).optional(),
+  newsletterEmailsPerMonth: Joi.number().integer().min(0).max(10_000_000).allow(null).optional(),
   featured: Joi.boolean().required(),
   active: Joi.boolean().required(),
 });

@@ -49,6 +49,7 @@ function toView(client: ClientWithOwner): ClientView {
     appointmentsFeatureEnabled: client.appointmentsFeatureEnabled,
     chatbotFeatureEnabled: client.chatbotFeatureEnabled,
     languagesFeatureEnabled: client.languagesFeatureEnabled,
+    newsletterFeatureEnabled: client.newsletterFeatureEnabled,
     createdAt: client.createdAt.toISOString(),
     updatedAt: client.updatedAt.toISOString(),
     owner: owner
@@ -187,6 +188,14 @@ export class ClientService {
       select: { id: true },
     });
     for (const website of websites) purgeWebsitePages(website.id, "languages feature");
+    return this.get(id);
+  }
+
+  /** Newsletter signup boxes read this when a visitor subscribes, so live pages need no refresh. */
+  async setNewsletterFeature(id: string, newsletterFeatureEnabled: boolean, actorId: string): Promise<ClientView> {
+    await this.findOrThrow(id);
+    await prisma.client.update({ where: { id }, data: { newsletterFeatureEnabled } });
+    logger.info({ clientId: id, actorId, newsletterFeatureEnabled }, "Client newsletter feature updated");
     return this.get(id);
   }
 

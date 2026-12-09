@@ -111,6 +111,8 @@ model Website {
   chatbot                 ChatbotConfig?
   languageConfig          SiteLanguageConfig?
   translations            SiteTranslation[]
+  newsletterSubscribers   NewsletterSubscriber[]
+  newsletterCampaigns     NewsletterCampaign[]
 
   /// Target for (websiteId, clientId) foreign keys, which guarantee child rows
   /// can never point at a website owned by a different client.
