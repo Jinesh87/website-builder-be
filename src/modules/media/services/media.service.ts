@@ -154,6 +154,10 @@ async function findUsages(mediaId: string, clientId: string, everywhere: boolean
       WHERE (t."clientId" = ${clientId}::uuid OR t."clientId" IS NULL)
         AND (t.pages::text LIKE ${pattern} OR t.header::text LIKE ${pattern} OR t.footer::text LIKE ${pattern})
     UNION ALL
+    SELECT 'TEMPLATE', NULL, NULL, t.name FROM template_image_overrides o
+      JOIN website_templates t ON t.id = o."templateId"
+      WHERE o.url LIKE ${pattern}
+    UNION ALL
     SELECT 'SAVED_SECTION', NULL, NULL, s.name FROM saved_sections s
       WHERE s."clientId" = ${clientId}::uuid AND s.section::text LIKE ${pattern}
   `;

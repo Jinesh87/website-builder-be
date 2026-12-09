@@ -8,6 +8,7 @@ import type {
 import type { ThemeSeed } from "../themes.js";
 import type { WebsiteTemplateSeed } from "../templates.js";
 import { PANNJHA_SAREE } from "./pannjha-saree.js";
+import { PREMIUM_PREVIEW_PRODUCTS } from "./preview-products.js";
 
 /** Rose-and-cream boutique theme paired with the Premium template. */
 export const PREMIUM_BOUTIQUE_THEME: ThemeSeed = {
@@ -396,4 +397,5 @@ export const PREMIUM_BOUTIQUE: WebsiteTemplateSeed = {
   header,
   footer,
   pages: [home, shop, product, about, contact, login, account, ...policies],
+  previewProducts: PREMIUM_PREVIEW_PRODUCTS,
 };

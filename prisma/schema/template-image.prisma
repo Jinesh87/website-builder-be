@@ -1,0 +1,19 @@
+/// Super Admin's replacement for one picture of a built-in template. The template itself is rewritten
+/// from code on every start, so replacements live here and are applied when a website is created from it
+/// and in the gallery preview. Every use of the original picture in the template gets the new one.
+model TemplateImageOverride {
+  id           String   @id @default(uuid()) @db.Uuid
+  templateId   String   @db.Uuid
+  /// sha256 of originalUrl (which may be a long data: URL), for the unique key.
+  originalHash String   @db.Char(64)
+  originalUrl  String   @db.Text
+  url          String   @db.VarChar(2048)
+  updatedById  String?  @db.Uuid
+  createdAt    DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(6)
+
+  template WebsiteTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+
+  @@unique([templateId, originalHash])
+  @@map("template_image_overrides")
+}

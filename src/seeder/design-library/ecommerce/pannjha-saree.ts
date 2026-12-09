@@ -2,6 +2,7 @@ import type { ThemeSettings } from "../../../modules/websites/types/site-content
 import type { TemplateFooter, TemplateHeader, TemplatePage } from "../../../modules/websites/types/template.types.js";
 import type { ThemeSeed } from "../themes.js";
 import type { WebsiteTemplateSeed } from "../templates.js";
+import { PANNJHA_PREVIEW_PRODUCTS } from "./preview-products.js";
 
 /** Theme paired with the Pannjha e-commerce template. */
 export const PANNJHA_SAREE_THEME: ThemeSeed = {
@@ -824,4 +825,5 @@ export const PANNJHA_SAREE: WebsiteTemplateSeed = {
   header,
   footer,
   pages,
+  previewProducts: PANNJHA_PREVIEW_PRODUCTS,
 };

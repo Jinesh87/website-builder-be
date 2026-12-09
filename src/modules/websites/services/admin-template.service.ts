@@ -29,6 +29,7 @@ import {
 } from "./admin-template-rules.js";
 import { templateCategoryService } from "./template-category.service.js";
 import { ensureTemplateStudio } from "./template-studio.js";
+import { templateImagesService } from "../../template-images/services/template-images.service.js";
 import {
   detailInclude,
   pickSubdomain,
@@ -360,7 +361,7 @@ export class AdminTemplateService {
       include: { theme: { select: { settings: true } } },
     });
     if (!template) throw TEMPLATE_NOT_FOUND();
-    return templatePreview(template);
+    return templateImagesService.preview(template, templatePreview(template));
   }
 
   /**

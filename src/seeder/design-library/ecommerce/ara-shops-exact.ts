@@ -9,6 +9,7 @@ import type {
 import type { ThemeSeed } from "../themes.js";
 import type { WebsiteTemplateSeed } from "../templates.js";
 import { ARA_SHARED_PAGES } from "./ara-shops.js";
+import { ARA_FRESH_PREVIEW_PRODUCTS } from "./preview-products.js";
 
 /**
  * "ARA Shops": the client's own design (header, delivery banner, category tiles, footer with mobile tab bar kept
@@ -521,4 +522,6 @@ export const ARA_SHOPS_EXACT: WebsiteTemplateSeed = {
       ],
     },
   },
+  // Same shelves as ARA Fresh: the meat and kitchen rows each show their own cards.
+  previewProducts: ARA_FRESH_PREVIEW_PRODUCTS,
 };

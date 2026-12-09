@@ -8,6 +8,7 @@ import type {
 import type { ThemeSeed } from "../themes.js";
 import type { WebsiteTemplateSeed } from "../templates.js";
 import { PANNJHA_SAREE } from "./pannjha-saree.js";
+import { ARA_FRESH_PREVIEW_PRODUCTS } from "./preview-products.js";
 
 /** Deep-green grocery theme paired with the ARA Shops template. */
 export const ARA_SHOPS_THEME: ThemeSeed = {
@@ -376,6 +377,7 @@ export const ARA_SHOPS: WebsiteTemplateSeed = {
   header,
   footer,
   pages: [home, shop, product, about, contact, login, account, ...policies],
+  previewProducts: ARA_FRESH_PREVIEW_PRODUCTS,
 };
 
 /** Shopper, contact and policy pages shared with the ARA Shops exact-design template. */

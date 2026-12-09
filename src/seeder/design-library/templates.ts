@@ -40,6 +40,12 @@ export type TemplateSampleProduct = {
   image?: { fileName: string; svg: string };
 };
 
+/**
+ * A made-up product card the template's preview and gallery show on its product sections. Preview only:
+ * websites made from the template don't get it. Super Admin adds its picture in Change pictures.
+ */
+export type TemplatePreviewProduct = { name: string; category: string; price: number; description: string };
+
 export type WebsiteTemplateSeed = {
   key: string;
   name: string;
@@ -50,6 +56,8 @@ export type WebsiteTemplateSeed = {
   footer: TemplateFooter;
   pages: TemplatePage[];
   shopDefaults?: TemplateShopDefaults;
+  /** Cards for the preview's product sections in place of the generic samples (tee, tote, mug…). */
+  previewProducts?: TemplatePreviewProduct[];
   /** Temple templates: the starting daily pooja schedule, managed in admin (Temple schedule tab). */
   templeSchedule?: TempleSchedule;
   /** Temple Connect: starting festival calendar and community programmes (admin → Festivals / Community programmes). */

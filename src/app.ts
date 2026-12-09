@@ -27,6 +27,7 @@ import notificationsRouter from "./modules/notifications/notification.routes.js"
 import { whatsappSettingsRouter, whatsappWebhookRouter } from "./modules/whatsapp/whatsapp.routes.js";
 import mediaRouter from "./modules/media/media.routes.js";
 import adminTemplatesRouter from "./modules/websites/admin-template.routes.js";
+import { adminTemplateImagesRouter, publicTemplateImagesRouter } from "./modules/template-images/template-images.routes.js";
 import publicTemplatesRouter from "./modules/websites/public-template.routes.js";
 import publicSiteRouter from "./modules/websites/public-site.routes.js";
 import templateCategoriesRouter from "./modules/websites/template-category.routes.js";
@@ -139,7 +140,9 @@ app.use("/api/admin/clients", clientsRouter);
 app.use("/api/admin/enquiries", adminEnquiriesRouter);
 app.use("/api/admin/questionnaires", adminQuestionnairesRouter);
 app.use("/api/admin/ai-usage", aiUsageRouter);
+app.use("/api/admin/templates/:templateId/images", adminTemplateImagesRouter);
 app.use("/api/admin/templates", adminTemplatesRouter);
+app.use("/api/template-images", publicTemplateImagesRouter);
 app.use("/api/admin/template-categories", templateCategoriesRouter);
 app.use("/api/templates", publicTemplatesRouter);
 app.use("/api/pricing", publicPricingRouter);
