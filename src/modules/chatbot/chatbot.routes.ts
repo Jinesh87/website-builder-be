@@ -8,6 +8,7 @@ import { openChatStream } from "./chat-stream-response.js";
 import { chatbotSettingsSchema, chatHistorySchema, chatMessageSchema } from "./chatbot.validator.js";
 import { answerMessage, conversationHistory } from "./services/chat.service.js";
 import { chatbotSettingsService, type ChatbotSettingsInput } from "./services/chatbot-settings.service.js";
+import { chatbotProblemsFor } from "./services/chatbot-health.js";
 
 type Handler = (req: Request, res: Response) => Promise<void>;
 const handle = (fn: Handler) => (req: Request, res: Response, next: NextFunction) => fn(req, res).catch(next);
@@ -92,3 +93,14 @@ chatbotRouter.post(
 );
 
 export default chatbotRouter;
+
+/** /api/chatbot/problems — the dashboard's warning for live chatbots that can't reply. */
+export const chatbotStatusRouter = Router();
+chatbotStatusRouter.get(
+  "/problems",
+  authenticate,
+  authorize(UserRole.SUPER_ADMIN, UserRole.CLIENT),
+  handle(async (req, res) => {
+    res.json({ items: await chatbotProblemsFor(req.user!) });
+  }),
+);

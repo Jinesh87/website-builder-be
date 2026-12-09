@@ -102,8 +102,19 @@ export type ChatbotOverview = {
     enough: boolean;
     /** AI runs on the company's own OpenAI key: no connects used. */
     ownKey: boolean;
+    /** Super Admin lets the company use its own OpenAI key (saved or not): the tab links to the key settings. */
+    ownKeyAvailable: boolean;
   };
+  /** Why visitors can't chat right now (or get poorer answers); empty when the chatbot works. */
+  problems: ChatbotProblem[];
 };
+
+export type ChatbotProblemCode = "NO_CONNECTS" | "OWN_KEY_FAILED" | "DAILY_LIMIT" | "KNOWLEDGE_FAILED";
+
+export type ChatbotProblem = { code: ChatbotProblemCode; message: string };
+
+/** Dashboard: a live chatbot that has problems. */
+export type WebsiteChatbotProblems = { websiteId: string; websiteName: string; problems: ChatbotProblem[] };
 
 export type ChatbotSessionSummary = {
   id: string;

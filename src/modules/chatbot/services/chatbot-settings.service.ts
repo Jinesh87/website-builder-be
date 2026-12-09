@@ -21,6 +21,8 @@ import { readAppearance } from "../chatbot-appearance.js";
 import { chatLimits } from "./chat-limits.js";
 import { knowledgeSyncService } from "./knowledge-sync.service.js";
 import { clientAiKeyService } from "../../client-ai-key/client-ai-key.service.js";
+import { ownKeyStatus } from "../../client-ai-key/own-key-status.js";
+import { chatbotProblems, hasEnoughForAi } from "./chatbot-problems.js";
 
 export type ChatbotSettingsInput = Partial<Omit<ChatbotSettingsView, "appearance">> & { appearance?: Partial<ChatbotAppearance> };
 
@@ -64,20 +66,25 @@ class ChatbotSettingsService {
   async overview(websiteId: string, actor: AuthUser): Promise<ChatbotOverview> {
     const website = await this.openForOwner(websiteId, actor);
     const config = website.chatbot;
-    const [pages, chunks, pagesLearned, today, wallet, billing, ownKey] = await Promise.all([
+    const [pages, chunks, pagesLearned, today, wallet, billing, aiKey, ownKeyFailure] = await Promise.all([
       prisma.page.findMany({ where: { websiteId }, orderBy: { sortOrder: "asc" }, select: { name: true, slug: true } }),
       prisma.chatbotKnowledgeChunk.count({ where: { websiteId } }),
       prisma.chatbotKnowledgeChunk.findMany({ where: { websiteId, source: "PAGE", url: { not: null } }, distinct: ["url"], select: { url: true } }),
       chatLimits.dailyCount(websiteId),
       prisma.wallet.findUnique({ where: { clientId: website.clientId }, select: { balance: true } }),
       aiBillingService.config(),
-      clientAiKeyService.usesOwnKey(website.clientId),
+      clientAiKeyService.view(website.clientId),
+      ownKeyStatus.failure(website.clientId),
     ]);
     const balance = Number(wallet?.balance ?? 0);
+    const ownKey = aiKey.inUse;
+    const enough = hasEnoughForAi(balance, billing.minAiBalance, ownKey);
+    const published = website.status === WebsiteStatus.PUBLISHED && Boolean(website.liveVersionId);
+    const dailyLimit = config?.dailyMessageLimit ?? 500;
     const status = (knowledgeSyncService.isRunning(websiteId) ? "SYNCING" : (config?.knowledgeStatus ?? "IDLE")) as KnowledgeStatus;
     return {
       settings: toSettingsView(config),
-      published: website.status === WebsiteStatus.PUBLISHED && Boolean(website.liveVersionId),
+      published,
       pages,
       knowledge: {
         status,
@@ -87,9 +94,24 @@ class ChatbotSettingsService {
         chunks,
         pagesLearned: pagesLearned.length,
       },
-      usage: { today, limit: config?.dailyMessageLimit ?? 500 },
-      // Same rule as aiBillingService.assertCanUseAi; their own OpenAI key needs no connects.
-      connects: { balance, minimum: billing.minAiBalance, enough: ownKey || (balance > 0 && balance >= billing.minAiBalance), ownKey },
+      usage: { today, limit: dailyLimit },
+      connects: {
+        balance,
+        minimum: billing.minAiBalance,
+        enough,
+        ownKey,
+        ownKeyAvailable: aiKey.available,
+      },
+      problems: chatbotProblems({
+        live: Boolean(config?.enabled) && published,
+        connectsEnough: enough,
+        ownKeyInUse: ownKey,
+        ownKeyFailure,
+        today,
+        dailyLimit,
+        knowledgeStatus: status,
+        knowledgeError: config?.knowledgeError ?? null,
+      }),
     };
   }
 

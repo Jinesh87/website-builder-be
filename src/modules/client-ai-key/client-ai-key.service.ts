@@ -3,6 +3,7 @@ import { maskApiKey } from "../../common/utils/mask-api-key.js";
 import { decryptSecret, encryptSecret } from "../../common/utils/secret-box.js";
 import { prisma } from "../../config/prisma.js";
 import { forgetClientKey, rememberClientKey } from "./own-key-errors.js";
+import { ownKeyStatus } from "./own-key-status.js";
 
 export type ClientAiKeyView = {
   /** Super Admin switch: the company may use its own OpenAI key. */
@@ -78,6 +79,7 @@ export class ClientAiKeyService {
       data: { openaiApiKeyCipher: encryptSecret(key), openaiApiKeyUpdatedAt: new Date() },
       select: SELECT,
     });
+    await ownKeyStatus.clear(clientId);
     return toView(row);
   }
 
@@ -88,6 +90,7 @@ export class ClientAiKeyService {
       data: { openaiApiKeyCipher: null, openaiApiKeyUpdatedAt: null },
       select: SELECT,
     });
+    await ownKeyStatus.clear(clientId);
     return toView(row);
   }
 
@@ -95,6 +98,7 @@ export class ClientAiKeyService {
   async setAvailable(clientId: string, available: boolean): Promise<ClientAiKeyView> {
     await this.row(clientId);
     const row = await prisma.client.update({ where: { id: clientId }, data: { ownAiKeyFeatureEnabled: available }, select: SELECT });
+    await ownKeyStatus.clear(clientId);
     return toView(row);
   }
 
