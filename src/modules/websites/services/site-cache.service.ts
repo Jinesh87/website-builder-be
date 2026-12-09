@@ -39,6 +39,20 @@ type L1CacheEntry = {
  *   - Fail-open architecture: If Redis is unavailable or times out, seamlessly falls
  *     back to L1 Memory / Database without dropping requests.
  */
+const IST_OFFSET_MS = 330 * 60_000;
+/**
+ * A page cached last month is rendered again: monthly figures (temple programme progress) start over
+ * on the 1st without waiting for the cache to expire.
+ */
+function sameIstMonth(cachedAt: number | undefined, now: number): boolean {
+  if (!cachedAt) return true;
+  const month = (at: number) => {
+    const ist = new Date(at + IST_OFFSET_MS);
+    return ist.getUTCFullYear() * 12 + ist.getUTCMonth();
+  };
+  return month(cachedAt) === month(now);
+}
+
 export class SiteCacheService {
   private readonly maxL1Entries: number;
   private readonly defaultTtlSeconds: number;
@@ -79,7 +93,7 @@ export class SiteCacheService {
     // 1. Check L1 Memory (Sub-millisecond)
     const l1Entry = this.l1Cache.get(key);
     if (l1Entry) {
-      if (l1Entry.expiresAt > now) {
+      if (l1Entry.expiresAt > now && sameIstMonth(l1Entry.payload.cachedAt, now)) {
         // Move to end of Map for LRU maintenance
         this.l1Cache.delete(key);
         this.l1Cache.set(key, l1Entry);
@@ -94,6 +108,7 @@ export class SiteCacheService {
         const raw = await redis.get(key);
         if (raw) {
           const payload = JSON.parse(raw) as CachedPagePayload;
+          if (!sameIstMonth(payload.cachedAt, now)) return null;
           // Populate L1 memory
           this.setL1(key, payload, this.defaultTtlSeconds);
           return payload;

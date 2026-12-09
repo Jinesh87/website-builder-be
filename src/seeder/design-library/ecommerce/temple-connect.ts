@@ -65,12 +65,21 @@ const TEMPLE_FESTIVALS: TempleFestival[] = [
   { date: "2027-10-16", name: "Vidyarambham", description: "Initiation of children into letters on Vijayadashami.", button: "Sponsor ₹501" },
 ];
 
+/** A manual programme: the temple types the figures (linking a donation fund in admin makes it automatic). */
+const manual = (p: Pick<TempleProgramme, "title" | "description" | "done" | "target" | "unit">): TempleProgramme => ({
+  ...p,
+  fundId: "",
+  period: "month",
+  perUnit: 0,
+  offline: {},
+});
+
 /** Starting community programmes (the demo's); the temple edits them in admin → Community programmes. */
 const TEMPLE_PROGRAMMES: TempleProgramme[] = [
-  { title: "Annadanam", description: "Free noon meal for devotees and families in need.", done: 3200, target: 4000, unit: "meals this month" },
-  { title: "Vidya scholarships", description: "Fees and books for students from the village.", done: 38, target: 50, unit: "students supported" },
-  { title: "Health camps", description: "Quarterly medical camps with local doctors.", done: 3, target: 4, unit: "camps this year" },
-  { title: "Kavu conservation", description: "Protecting the sacred grove and pond.", done: 62, target: 100, unit: "% of plan done" },
+  manual({ title: "Annadanam", description: "Free noon meal for devotees and families in need.", done: 3200, target: 4000, unit: "meals this month" }),
+  manual({ title: "Vidya scholarships", description: "Fees and books for students from the village.", done: 38, target: 50, unit: "students supported" }),
+  manual({ title: "Health camps", description: "Quarterly medical camps with local doctors.", done: 3, target: 4, unit: "camps this year" }),
+  manual({ title: "Kavu conservation", description: "Protecting the sacred grove and pond.", done: 62, target: 100, unit: "% of plan done" }),
 ];
 
 const { blocks } = TEMPLE_DESIGN;
