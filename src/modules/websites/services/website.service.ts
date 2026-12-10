@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { canSetUpInstitute } from "../../institute/institute.types.js";
 import { parseDeliverySlots, type DeliverySlotsConfig } from "../../shop/utils/shop-delivery-slots.js";
 import { readDeliveryAreas } from "../../shop/utils/shop-delivery-areas.js";
 import { UserRole } from "../../../common/constants/roles.js";
@@ -206,6 +207,8 @@ function toSummary(website: WebsiteWithSummary, billingEnabled: boolean, reminde
     shopFeatureEnabled: website.client?.shopFeatureEnabled ?? false,
     shopEnabled: website.shopEnabled ?? false,
     hasTempleSchedule: website.templeSchedule != null,
+    hasInstitute: website.instituteCourses != null,
+    canSetUpInstitute: "pages" in website ? canSetUpInstitute(website as { instituteCourses: unknown; pages: { templateKey: string | null }[] }) : false,
     appointmentsFeatureEnabled: website.client?.appointmentsFeatureEnabled ?? false,
     chatbotFeatureEnabled: website.client?.chatbotFeatureEnabled ?? false,
     languagesFeatureEnabled: website.client?.languagesFeatureEnabled ?? false,
@@ -850,6 +853,8 @@ export class WebsiteService {
           ...(templateSeed?.templeSchedule ? { templeSchedule: templeSchedule(templateSeed.templeSchedule) } : {}),
           ...(templateSeed?.templeFestivals ? { templeFestivals: structuredClone(templateSeed.templeFestivals) as unknown as Prisma.InputJsonValue } : {}),
           ...(templateSeed?.templeProgrammes ? { templeProgrammes: structuredClone(templateSeed.templeProgrammes) as unknown as Prisma.InputJsonValue } : {}),
+          ...(templateSeed?.instituteCourses ? { instituteCourses: structuredClone(templateSeed.instituteCourses) as unknown as Prisma.InputJsonValue } : {}),
+          ...(templateSeed?.instituteWorkshops ? { instituteWorkshops: structuredClone(templateSeed.instituteWorkshops) as unknown as Prisma.InputJsonValue } : {}),
           ...(shopDefaults?.codEnabled ? { shopCodEnabled: true } : {}),
           ...(shopDefaults?.hideStockCount ? { shopShowStockCount: false } : {}),
           ...(shopDefaults?.deliverySlots
@@ -899,6 +904,11 @@ export class WebsiteService {
       const replaced = await templateImagesService.productPictures(template.id);
       await createTemplateProducts(website.id, clientId, actor.id, shopDefaults.products, replaced);
     }
+    if (templateSeed?.instituteCourses) {
+      // Courses and workshops get their shop products (fees) linked; imported late to avoid a module cycle.
+      const { instituteService } = await import("../../institute/institute.service.js");
+      await instituteService.linkTemplateProducts(website.id).catch((err: unknown) => logger.warn({ err, websiteId: website.id }, "Institute products not linked"));
+    }
 
     logger.info(
       { websiteId: website.id, clientId, actorId: actor.id, template: template?.key ?? "blank" },
@@ -913,6 +923,14 @@ export class WebsiteService {
 
     const data: Prisma.WebsiteUpdateInput = {};
     if (input.name !== undefined) data.name = input.name.trim();
+    const oldSubdomain = input.subdomain === undefined
+      ? null
+      : (await prisma.website.findUniqueOrThrow({ where: { id }, select: { subdomain: true } })).subdomain;
+    const renamedFrom = oldSubdomain && input.subdomain !== oldSubdomain ? oldSubdomain : null;
+    if (renamedFrom) {
+      if (!(await isSubdomainAvailable(input.subdomain!))) throw SUBDOMAIN_TAKEN();
+      data.subdomain = input.subdomain;
+    }
     if (input.seoToolsEnabled !== undefined) data.seoToolsEnabled = input.seoToolsEnabled;
     if (input.shopEnabled !== undefined) {
       if (input.shopEnabled) {
@@ -998,9 +1016,20 @@ export class WebsiteService {
       if (input[key] !== undefined) data[key] = emptyToNull(input[key]);
     }
 
-    const website = await prisma.website.update({ where: { id }, data, include: detailInclude });
+    let website: WebsiteWithPages;
+    try {
+      website = await prisma.website.update({ where: { id }, data, include: detailInclude });
+    } catch (error) {
+      if (renamedFrom && isUniqueViolation(error)) throw SUBDOMAIN_TAKEN();
+      throw error;
+    }
     const hostnames = (website.domains || []).map((d) => d.hostname);
     await liveSiteEngineService.purgeWebsiteCache(website.subdomain, hostnames);
+    // The old address stops serving pages straight away.
+    if (renamedFrom) {
+      await liveSiteEngineService.purgeWebsiteCache(renamedFrom);
+      logger.info({ websiteId: id, from: renamedFrom, to: website.subdomain, actorId: actor.id }, "Website address changed");
+    }
     const rules = await loadHostingRules();
     return withAppReady(toDetail(website, rules.enabled, rules.reminderDays));
   }

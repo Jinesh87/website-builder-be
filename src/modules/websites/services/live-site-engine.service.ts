@@ -1,5 +1,6 @@
 import { APPOINTMENT_BOOKINGS_ENABLED } from "../../appointments/appointment-site.js";
 import { applyTempleContent } from "../../temple-schedule/temple-schedule-render.js";
+import { applyInstituteContent } from "../../institute/institute-live.js";
 import { readTempleFestivals, readTempleProgrammes } from "../../temple-schedule/temple-content.types.js";
 import { liveProgrammes } from "../../temple-schedule/temple-programme-progress.js";
 import { readTempleSchedule } from "../../temple-schedule/temple-schedule.types.js";
@@ -227,6 +228,8 @@ const renderStateSelect = {
   appointmentsEnabled: true,
   templeSchedule: true,
   templeFestivals: true,
+  instituteCourses: true,
+  instituteWorkshops: true,
   templeProgrammes: true,
   client: { select: { shopFeatureEnabled: true, appointmentsFeatureEnabled: true } },
   domains: {
@@ -656,13 +659,19 @@ Sitemap: ${domain}/sitemap.xml
     // "/hi/about" on a site with Hindi: the About page, translated. Links in the page keep the prefix.
     const language = await resolveLiveLanguage(website.id, cleanSlug, website.liveVersion.snapshot as unknown as PublishSnapshot);
     // Temple sites: the admin's pooja schedule and darshan hours go into the design's marked spots.
-    const snapshot = applyTempleContent(language.snapshot, {
+    const templeSnapshot = applyTempleContent(language.snapshot, {
       schedule: readTempleSchedule(website.templeSchedule),
       festivals: readTempleFestivals(website.templeFestivals),
       // Programmes linked to a donation fund show the paid donations of the current month / year.
       programmes: await liveProgrammes(website.id, readTempleProgrammes(website.templeProgrammes)),
     });
-    const pageSlug = language.slug;
+    // Institute sites: courses and workshops from admin; /course-<id> shows the course page filled with that course.
+    const institute = await applyInstituteContent(website.id, templeSnapshot, language.slug, {
+      courses: website.instituteCourses,
+      workshops: website.instituteWorkshops,
+    });
+    const snapshot = institute.snapshot;
+    const pageSlug = institute.slug;
     const shopOpen = Boolean(website.shopEnabled && website.client.shopFeatureEnabled);
     const appointmentsOpen = APPOINTMENT_BOOKINGS_ENABLED && !shopOpen && Boolean(website.appointmentsEnabled && website.client.appointmentsFeatureEnabled);
     const pages = shopOpen

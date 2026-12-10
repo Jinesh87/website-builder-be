@@ -139,6 +139,13 @@ export const importHtmlWebsiteSchema = Joi.object({
 
 export const updateWebsiteSchema = Joi.object({
   name: Joi.string().trim().min(2).max(120).optional(),
+  /** The website's address (<subdomain>.<platform domain>). Links to the old address stop working. */
+  subdomain: Joi.string()
+    .trim()
+    .lowercase()
+    .pattern(SUBDOMAIN_PATTERN)
+    .optional()
+    .messages({ "string.pattern.base": "Use 3-40 lowercase letters, numbers or hyphens" }),
   seoToolsEnabled: Joi.boolean().optional(),
   shopEnabled: Joi.boolean().optional(),
   appointmentsEnabled: Joi.boolean().optional(),

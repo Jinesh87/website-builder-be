@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { INSTITUTE_GROUPS } from "../../institute/institute.types.js";
 import { AppError } from "../../../common/errors/AppError.js";
 import { prisma } from "../../../config/prisma.js";
 import { Prisma } from "../../../generated/prisma/client.js";
@@ -325,7 +326,7 @@ export class ShopService {
   async listCategories(websiteId: string, actor: AuthUser): Promise<ShopCategoryView[]> {
     await this.openShop(websiteId, actor);
     const categories = await prisma.shopCategory.findMany({
-      where: { websiteId },
+      where: { websiteId, ...(await instituteHidden(websiteId)) },
       orderBy: CATEGORY_SITE_ORDER,
       include: { _count: { select: { products: true } } },
     });
@@ -397,8 +398,11 @@ export class ShopService {
     const search = query.search?.trim();
     const requestedSize = Number(query.pageSize);
     const pageSize = PRODUCT_PAGE_SIZES.includes(requestedSize as (typeof PRODUCT_PAGE_SIZES)[number]) ? requestedSize : 20;
+    const hidden = query.ids ? null : await instituteHidden(websiteId);
     const where: Prisma.ProductWhereInput = {
       websiteId,
+      // AND, so a search (its own OR) does not replace this filter.
+      ...(hidden ? { AND: [{ OR: [{ categoryId: null }, { category: hidden }] }] } : {}),
       ...(query.categoryId ? { categoryId: query.categoryId } : {}),
       ...(query.ids ? { id: { in: query.ids.split(",") } } : {}),
       ...(search
@@ -769,6 +773,16 @@ function variantRows(
     images: variant.images as Prisma.InputJsonValue,
     sortOrder: index,
   }));
+}
+
+/**
+ * Institute websites: course and workshop categories (and their products) live in Shop → Courses / Workshops,
+ * so the Products and Categories lists leave them out. Null for every other website.
+ */
+async function instituteHidden(websiteId: string): Promise<Prisma.ShopCategoryWhereInput | null> {
+  const site = await prisma.website.findUnique({ where: { id: websiteId }, select: { instituteCourses: true } });
+  if (site?.instituteCourses == null) return null;
+  return { NOT: { group: { in: INSTITUTE_GROUPS } } };
 }
 
 export const shopService = new ShopService();

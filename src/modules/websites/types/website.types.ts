@@ -38,6 +38,10 @@ export type WebsiteSummary = {
   shopEnabled: boolean;
   /** Made from a temple template: the admin shows the Temple schedule tab. */
   hasTempleSchedule: boolean;
+  /** Institute templates: Shop shows Courses and Workshops sections. */
+  hasInstitute: boolean;
+  /** Made from the Fashion Institute template before Courses / Workshops existed: Shop offers to set them up. */
+  canSetUpInstitute: boolean;
   /** Super Admin has allowed this company to take appointments. */
   appointmentsFeatureEnabled: boolean;
   /** The company may turn the AI chatbot on for its websites. */
@@ -157,6 +161,8 @@ export type CreateWebsiteInput = WebsiteInfoInput & {
 
 export type UpdateWebsiteInput = WebsiteInfoInput & {
   name?: string;
+  /** New address; the old one stops working. */
+  subdomain?: string;
   seoToolsEnabled?: boolean;
   shopEnabled?: boolean;
   appointmentsEnabled?: boolean;
