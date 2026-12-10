@@ -19,7 +19,7 @@ import { nextOrderNumber, priceOrderLine } from "../utils/shop-order-pricing.js"
 import { parseDeliverySlots, resolveDeliverySlot } from "../utils/shop-delivery-slots.js";
 import { checkCartSlotStock, claimSlotStock, slotStockedProducts } from "./shop-slot-stock.service.js";
 import { placeCashOnDeliveryOrder } from "./shop-cod.js";
-import { quoteDelivery } from "../utils/shop-delivery-pricing.js";
+import { FREE_DELIVERY_RULE, quoteDelivery } from "../utils/shop-delivery-pricing.js";
 import { shopDeliveryService } from "./shop-delivery.service.js";
 import { withDeliveryLocation } from "./shop-pincode-location.js";
 import { deliveryRefusal } from "../utils/shop-delivery-refusal.js";
@@ -438,17 +438,24 @@ export class ShopCheckoutService {
       throw new AppError(404, "Shop is not available on this website.", "SHOP_DISABLED");
     }
 
+    // Course fees, workshop seats and other things nobody delivers need no address.
+    const needsDelivery =
+      (await prisma.shopCartItem.count({
+        where: { websiteId, customerId: customer.id, product: { needsDelivery: true } },
+      })) > 0;
     const addressId = input?.addressId?.trim();
-    if (!addressId) {
+    if (needsDelivery && !addressId) {
       throw new AppError(400, "Choose a delivery address before paying.", "ADDRESS_REQUIRED");
     }
-    const address = await prisma.shopCustomerAddress.findFirst({
-      where: { id: addressId, websiteId, customerId: customer.id },
-    });
-    if (!address) {
+    const address = needsDelivery
+      ? await prisma.shopCustomerAddress.findFirst({
+          where: { id: addressId, websiteId, customerId: customer.id },
+        })
+      : null;
+    if (needsDelivery && !address) {
       throw new AppError(400, "Choose a delivery address before paying.", "ADDRESS_REQUIRED");
     }
-    const shippingAddress: ShopOrderShippingAddress = {
+    const shippingAddress: ShopOrderShippingAddress | null = address && {
       label: address.label,
       fullName: address.fullName,
       phone: address.phone,
@@ -465,7 +472,7 @@ export class ShopCheckoutService {
       throw new AppError(400, "Cash on Delivery isn't available for this shop.", "COD_NOT_AVAILABLE");
     }
     const slotConfig = parseDeliverySlots(customer.website.shopDeliverySlots);
-    const slot = slotConfig ? resolveDeliverySlot(slotConfig, input?.deliverySlot) : null;
+    const slot = slotConfig && needsDelivery ? resolveDeliverySlot(slotConfig, input?.deliverySlot) : null;
 
     // Cash on Delivery needs no payment gateway; online payment needs the shop's Razorpay keys.
     const keys = paymentMethod === "online" ? await shopRazorpayAuth(websiteId) : null;
@@ -542,11 +549,14 @@ export class ShopCheckoutService {
       throw new AppError(400, "Order total after discount must be at least ₹1.", "AMOUNT_TOO_LOW");
     }
     // Delivery is charged on the goods after the coupon; the coupon never reduces delivery.
-    const deliveryRule = await shopDeliveryService.ruleFor(websiteId);
-    const deliveryTo = await withDeliveryLocation(deliveryRule, { ...shippingAddress, lat: address.lat, lng: address.lng });
+    const deliveryRule = needsDelivery ? await shopDeliveryService.ruleFor(websiteId) : FREE_DELIVERY_RULE;
+    const deliveryTo =
+      shippingAddress && address
+        ? await withDeliveryLocation(deliveryRule, { ...shippingAddress, lat: address.lat, lng: address.lng })
+        : null;
     const delivery = quoteDelivery(deliveryRule, goodsPaise, listAmountPaise, deliveryTo);
     if (delivery.blocked) {
-      throw new AppError(400, deliveryRefusal(delivery, deliveryRule, shippingAddress.postalCode), "DELIVERY_NOT_AVAILABLE");
+      throw new AppError(400, deliveryRefusal(delivery, deliveryRule, shippingAddress?.postalCode), "DELIVERY_NOT_AVAILABLE");
     }
     const deliveryLabel = delivery.feePaise > 0 || delivery.freeApplied ? delivery.label : null;
     const totalPaise = goodsPaise + delivery.feePaise;
@@ -585,7 +595,7 @@ export class ShopCheckoutService {
               }
             : {}),
           publicAccessToken: newOrderAccessToken(),
-          shippingAddress: shippingAddress as Prisma.InputJsonValue,
+          shippingAddress: shippingAddress ? (shippingAddress as Prisma.InputJsonValue) : Prisma.DbNull,
           cashOnDelivery: paymentMethod === "cod",
           deliverySlotStart: slot ? new Date(slot.start) : null,
           deliverySlotLabel: slot?.orderLabel ?? null,

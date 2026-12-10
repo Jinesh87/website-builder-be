@@ -36,8 +36,13 @@ export type TemplateSampleProduct = {
   stock: number;
   /** One choice the buyer makes (e.g. Birth star). Same price for every value unless `prices` says otherwise. */
   option?: { name: string; values: string[]; prices?: number[] };
-  /** Product photo saved to the website's media library (an SVG drawing; products sharing a fileName share it). */
-  image?: { fileName: string; svg: string };
+  /**
+   * Product photo saved to the website's media library: an SVG drawing, or a photo at a public URL (the template's
+   * own pictures on the frontend). Products sharing a fileName share it.
+   */
+  image?: { fileName: string; svg: string } | { fileName: string; url: string };
+  /** False for course fees, workshop seats and the like: checkout skips the delivery address. Default true. */
+  needsDelivery?: boolean;
 };
 
 /**

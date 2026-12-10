@@ -33,6 +33,14 @@ async function replacementFile(url: string): Promise<{ buffer: Buffer; fileName:
   return file ? { buffer: await readObject(file.storageKey), fileName: file.fileName } : null;
 }
 
+/** The template's own picture: its SVG drawing, or the photo downloaded from its public URL. */
+async function pictureBytes(picture: NonNullable<TemplateSampleProduct["image"]>): Promise<Buffer> {
+  if ("svg" in picture) return Buffer.from(picture.svg);
+  const response = await fetch(picture.url, { signal: AbortSignal.timeout(15_000) });
+  if (!response.ok) throw new Error(`Picture ${picture.url} answered ${response.status}`);
+  return Buffer.from(await response.arrayBuffer());
+}
+
 /**
  * Saves each distinct sample picture once to the website's media library; returns fileName → media id.
  * A picture Super Admin replaced is copied from Template Studio instead (the template's drawing if that fails).
@@ -55,7 +63,7 @@ async function storePictures(
         clientId,
         websiteId,
         userId,
-        buffer: replacement?.buffer ?? Buffer.from(picture.svg),
+        buffer: replacement?.buffer ?? (await pictureBytes(picture)),
         fileName: replacement?.fileName ?? picture.fileName,
         altText: product.category,
       });
@@ -98,6 +106,7 @@ export async function createTemplateProducts(
         websiteId,
         clientId,
         categoryId: category ?? null,
+        needsDelivery: product.needsDelivery !== false,
         variants: {
           create: variants.map((variant, order) => ({
             id: randomUUID(),
