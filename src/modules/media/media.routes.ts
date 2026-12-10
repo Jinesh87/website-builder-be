@@ -6,10 +6,12 @@ import { receiveFile } from "../../common/middleware/receive-file.js";
 import { validate } from "../../common/middleware/validate.js";
 import { mediaBulkController } from "./controllers/media-bulk.controller.js";
 import { mediaClientsController } from "./controllers/media-clients.controller.js";
+import { mediaCopyController } from "./controllers/media-copy.controller.js";
 import { mediaController } from "./controllers/media.controller.js";
 import { MAX_UPLOAD_BYTES } from "./services/media.service.js";
 import {
   bulkDeleteMediaSchema,
+  copyMediaToClientSchema,
   createFolderSchema,
   folderIdParamsSchema,
   generateVariationsSchema,
@@ -65,6 +67,15 @@ mediaRouter.post(
   rateLimit({ name: "media-bulk-delete", max: 20, windowSeconds: 60 }),
   validate(bulkDeleteMediaSchema),
   mediaBulkController.remove,
+);
+// Super Admin: use another client's file for this client's website or template; copies it (once) into their library.
+mediaRouter.post(
+  "/:id/copy-to-client",
+  authorize(UserRole.SUPER_ADMIN),
+  rateLimit({ name: "media-copy-to-client", max: 300, windowSeconds: 60 * 60 }),
+  byId,
+  validate(copyMediaToClientSchema),
+  mediaCopyController.copyToClient,
 );
 mediaRouter.patch("/:id", byId, validate(updateMediaSchema), mediaController.update);
 mediaRouter.get("/:id/usage", byId, mediaController.usage);
