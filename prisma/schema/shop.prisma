@@ -47,6 +47,8 @@ model Product {
   returnsEnabled Boolean @default(true)
   /// Per-product return window in days. Null = use the shop default (shopReturnDays).
   returnDays     Int?
+  /// False for things nobody delivers (course fees, workshop seats): a cart of only these skips the address and delivery charge.
+  needsDelivery  Boolean @default(true)
   /// Food mark for grocery and restaurant shops: "veg" or "nonveg". Null = not food / not shown.
   diet           String?  @db.VarChar(10)
   /// Daily units per delivery slot time, e.g. {"13:00": 20}; refills every day. Used when the shop turns on daily slot stock.

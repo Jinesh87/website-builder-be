@@ -130,6 +130,7 @@ export const shopProductSchema = Joi.object({
   }),
   priceIncludesGst: Joi.boolean().allow(null).optional(),
   returnsEnabled: Joi.boolean().optional(),
+  needsDelivery: Joi.boolean().optional(),
   diet: Joi.string().valid("veg", "nonveg").allow(null, "").optional(),
   returnDays: Joi.number().integer().min(1).max(365).allow(null).optional().messages({
     "number.min": "Return window must be at least 1 day",

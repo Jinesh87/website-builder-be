@@ -23,12 +23,12 @@ const item = (name: string, category: string, price: number, stock: number, file
 
 /** A course: pay a seat reservation now, or the full fee. Stock = seats per batch. */
 const course = (name: string, file: string, reserve: number, full: number, seats: number, description: string): TemplateSampleProduct => ({
-  name, category: "Course fees", price: reserve, stock: seats, description, image: photo(`courses/${file}.jpg`),
+  name, category: "Course fees", price: reserve, stock: seats, description, needsDelivery: false, image: photo(`courses/${file}.jpg`),
   option: { name: "Payment", values: ["Seat reservation", "Full course fee"], prices: [reserve, full] },
 });
 
 const workshop = (name: string, file: string, fee: number, seats: number, description: string): TemplateSampleProduct => ({
-  name, category: "Workshops", price: fee, stock: seats, description, image: photo(`workshops/${file}.jpg`),
+  name, category: "Workshops", price: fee, stock: seats, description, needsDelivery: false, image: photo(`workshops/${file}.jpg`),
 });
 
 export const FASHION_SHOP_DEFAULTS: TemplateShopDefaults = {
@@ -61,6 +61,6 @@ export const FASHION_SHOP_DEFAULTS: TemplateShopDefaults = {
     workshop("Saree Draping Styles", "saree-draping", 600, 20, "Learn eight draping styles, from classic regional styles to modern pre-pleated drapes. 3 hours."),
     workshop("Designer Blouse Masterclass", "blouse-masterclass", 1500, 15, "Draft and stitch a princess-cut blouse with a designer back in one day."),
     workshop("Upcycling Old Garments", "upcycling", 500, 20, "Turn old sarees and shirts into bags, cushion covers and new clothes. 3 hours."),
-    { name: "Application fee", category: "Application fee", price: 500, stock: SERVICE_STOCK, description: "Admission application fee (non-refundable).", image: photo("pages/about-studio.jpg") },
+    { name: "Application fee", category: "Application fee", price: 500, stock: SERVICE_STOCK, description: "Admission application fee (non-refundable).", needsDelivery: false, image: photo("pages/about-studio.jpg") },
   ],
 };

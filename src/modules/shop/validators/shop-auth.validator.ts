@@ -136,8 +136,8 @@ const checkoutChoices = {
 };
 
 export const shopCheckoutStartSchema = Joi.object({
-  addressId: Joi.string().guid().required().messages({
-    "any.required": "Choose a delivery address before paying.",
+  // Optional here: checkout asks for it only when something in the cart needs delivery.
+  addressId: Joi.string().guid().optional().messages({
     "string.guid": "Choose a delivery address before paying.",
   }),
   couponCode: Joi.string().trim().max(40).allow("").optional(),

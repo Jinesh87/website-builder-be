@@ -496,6 +496,7 @@ export class ShopAuthService {
             images: true,
             gstPercent: true,
             priceIncludesGst: true,
+            needsDelivery: true,
             website: { select: { shopGstPercent: true, shopPriceIncludesGst: true } },
           },
         },
@@ -798,6 +799,7 @@ type CartRow = {
     images: Prisma.JsonValue;
     gstPercent: number | null;
     priceIncludesGst: boolean | null;
+    needsDelivery?: boolean;
     website: { shopGstPercent: number; shopPriceIncludesGst: boolean };
   };
   variant: { id: string; name: string; pricePaise: number; quantity: number; images: Prisma.JsonValue };
@@ -844,6 +846,7 @@ function toCartItemSummary(row: CartRow): ShopCartItemSummary {
     pricePaise: unit,
     imageUrl: firstImageUrl(row.variant.images) ?? firstImageUrl(row.product.images),
     outOfStock: row.variant.quantity <= 0,
+    needsDelivery: row.product.needsDelivery !== false,
     ...(row.note ? { note: row.note } : {}),
   };
 }

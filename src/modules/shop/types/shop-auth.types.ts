@@ -158,6 +158,8 @@ export type ShopCartItemSummary = {
   imageUrl?: string;
   /** True when the variant has no stock; the line stays in the cart but checkout refuses it. */
   outOfStock: boolean;
+  /** False for course fees, workshop seats and the like: a cart of only these needs no address. */
+  needsDelivery: boolean;
   /** Buyer's note for the line, e.g. devotee name, birth star and date for a pooja. */
   note?: string;
 };

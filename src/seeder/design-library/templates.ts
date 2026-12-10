@@ -41,6 +41,8 @@ export type TemplateSampleProduct = {
    * own pictures on the frontend). Products sharing a fileName share it.
    */
   image?: { fileName: string; svg: string } | { fileName: string; url: string };
+  /** False for course fees, workshop seats and the like: checkout skips the delivery address. Default true. */
+  needsDelivery?: boolean;
 };
 
 /**

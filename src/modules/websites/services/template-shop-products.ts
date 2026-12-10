@@ -106,6 +106,7 @@ export async function createTemplateProducts(
         websiteId,
         clientId,
         categoryId: category ?? null,
+        needsDelivery: product.needsDelivery !== false,
         variants: {
           create: variants.map((variant, order) => ({
             id: randomUUID(),
