@@ -77,15 +77,18 @@ export const INSTITUTE_TEMPLATE_KEY = "fashion-institute";
 type SetupPage = { templateKey: string | null; slug?: string; sections?: unknown };
 
 /**
- * Made from the Fashion Institute template before Courses / Workshops existed. A site made from a Template Studio
- * copy has another template key, so the old design is also recognised by its pages: Courses, Workshops, and an
- * Apply page whose fee step charges the shared "Admissions" application fee.
+ * A Fashion Institute site without its Courses / Workshops yet: one made before they existed, or one made from a
+ * Template Studio copy (another template key, so the template's starting courses weren't loaded). Copies are
+ * recognised by their pages: Courses, Workshops, and either the shared course page (current design) or an Apply
+ * page whose fee step charges the shared "Admissions" application fee (older design).
  */
 export function canSetUpInstitute(site: { instituteCourses: unknown; pages: SetupPage[] }): boolean {
   if (site.instituteCourses != null) return false;
   if (site.pages.some((page) => page.templateKey === INSTITUTE_TEMPLATE_KEY)) return true;
   const slugs = new Set(site.pages.map((page) => page.slug));
   if (!slugs.has("/courses") || !slugs.has("/workshops")) return false;
+  const coursePage = JSON.stringify(site.pages.find((page) => page.slug === "/course")?.sections ?? "");
+  if (coursePage.includes("data-wb-course-page")) return true;
   const apply = JSON.stringify(site.pages.find((page) => page.slug === "/apply")?.sections ?? "");
   return /data-wb-form-step=\\?["']fee/.test(apply) && /data-wb-booking-group=\\?["']Admissions/.test(apply);
 }

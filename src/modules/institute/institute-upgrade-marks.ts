@@ -66,7 +66,7 @@ export function markPageHtml(html: string, slug: string, feeStep: string): strin
   if (slug === "/courses") courseCards($, false);
   if (slug === "/workshops") workshopRows($, 0);
   // Apply: the fee step charges the chosen course's own application fee.
-  if (slug === "/apply" && feeStep) $("[data-wb-form-step='fee']").replaceWith(feeStep);
+  if (slug === "/apply" && feeStep) $("[data-wb-form-step='fee']").has("[data-wb-booking-group='Admissions']").replaceWith(feeStep);
   return $.html();
 }
 

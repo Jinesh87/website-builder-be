@@ -910,12 +910,21 @@ export class WebsiteService {
       await instituteService.linkTemplateProducts(website.id).catch((err: unknown) => logger.warn({ err, websiteId: website.id }, "Institute products not linked"));
     }
 
+    // A Template Studio copy of the Fashion Institute template has another key: its courses and workshops are set
+    // up here (the original template's come with templateSeed above).
+    let made = website;
+    if (template && !templateSeed?.instituteCourses && canSetUpInstitute(website as Parameters<typeof canSetUpInstitute>[0])) {
+      const { upgradeSite } = await import("../../institute/institute-upgrade.js");
+      await upgradeSite(website.id).catch((err: unknown) => logger.warn({ err, websiteId: website.id }, "Institute copy not set up"));
+      made = await prisma.website.findUniqueOrThrow({ where: { id: website.id }, include: detailInclude });
+    }
+
     logger.info(
       { websiteId: website.id, clientId, actorId: actor.id, template: template?.key ?? "blank" },
       "Website created",
     );
     const rules = await loadHostingRules();
-    return withAppReady(toDetail(website, rules.enabled, rules.reminderDays));
+    return withAppReady(toDetail(made, rules.enabled, rules.reminderDays));
   }
 
   async update(id: string, input: UpdateWebsiteInput, actor: AuthUser): Promise<WebsiteDetail> {

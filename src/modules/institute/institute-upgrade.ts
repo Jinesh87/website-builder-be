@@ -3,8 +3,9 @@
  * give way to the shared course and workshop pages, the existing lists get their marks (owner edits kept), the
  * starting courses and workshops link to the existing fee products (sold seats kept), and the separate "Application
  * fee" product goes (each course has its own now). Both the draft and the live copy change, so the live site shows
- * it straight away without publishing the owner's unpublished edits. Runs by itself at startup (upgradeInstituteSites)
- * and from Shop → "Set up now" (setUpInstitute).
+ * it straight away without publishing the owner's unpublished edits. Runs by itself at startup (upgradeInstituteSites),
+ * when a website is made from a Template Studio copy of the template (website.service create), and from Shop →
+ * "Set up now" (setUpInstitute).
  */
 import { randomUUID } from "node:crypto";
 import { AppError } from "../../common/errors/AppError.js";
@@ -74,7 +75,7 @@ async function upgradeLive(versionId: string, step: string): Promise<void> {
   await prisma.websiteVersion.update({ where: { id: versionId }, data: { snapshot: json({ ...snapshot, pages, footer: markFooter(snapshot.footer ?? null) }) } });
 }
 
-async function upgradeSite(siteId: string): Promise<void> {
+export async function upgradeSite(siteId: string): Promise<void> {
   const site = await prisma.website.findUnique({
     where: { id: siteId },
     select: { id: true, clientId: true, footer: true, instituteCourses: true, liveVersionId: true, pages: { orderBy: { sortOrder: "asc" } } },
@@ -127,7 +128,7 @@ export async function setUpInstitute(websiteId: string, actor: AuthUser): Promis
 export async function upgradeInstituteSites(): Promise<void> {
   try {
     const sites = await prisma.website.findMany({
-      where: { instituteCourses: { equals: Prisma.DbNull }, pages: { some: { OR: [{ templateKey: INSTITUTE_TEMPLATE_KEY }, { slug: "/apply" }] } } },
+      where: { instituteCourses: { equals: Prisma.DbNull }, pages: { some: { OR: [{ templateKey: INSTITUTE_TEMPLATE_KEY }, { slug: { in: ["/apply", "/course"] } }] } } },
       select: { id: true, instituteCourses: true, pages: { select: { templateKey: true, slug: true, sections: true } } },
     }).then((list) => list.filter(canSetUpInstitute));
     for (const site of sites) {
