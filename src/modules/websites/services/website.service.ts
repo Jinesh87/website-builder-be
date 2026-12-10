@@ -208,7 +208,7 @@ function toSummary(website: WebsiteWithSummary, billingEnabled: boolean, reminde
     shopEnabled: website.shopEnabled ?? false,
     hasTempleSchedule: website.templeSchedule != null,
     hasInstitute: website.instituteCourses != null,
-    canSetUpInstitute: "pages" in website ? canSetUpInstitute(website as { instituteCourses: unknown; pages: { templateKey: string | null }[] }) : false,
+    canSetUpInstitute: "pages" in website ? canSetUpInstitute(website as Parameters<typeof canSetUpInstitute>[0]) : false,
     appointmentsFeatureEnabled: website.client?.appointmentsFeatureEnabled ?? false,
     chatbotFeatureEnabled: website.client?.chatbotFeatureEnabled ?? false,
     languagesFeatureEnabled: website.client?.languagesFeatureEnabled ?? false,

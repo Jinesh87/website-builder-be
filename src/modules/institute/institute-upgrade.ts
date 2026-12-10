@@ -117,7 +117,7 @@ async function upgradeSite(siteId: string): Promise<void> {
 
 /** Shop → "Set up now" (in case the startup upgrade missed a site). */
 export async function setUpInstitute(websiteId: string, actor: AuthUser): Promise<void> {
-  const site = await prisma.website.findFirst({ where: { id: websiteId, ...scopeFor(actor) }, select: { instituteCourses: true, pages: { select: { templateKey: true } } } });
+  const site = await prisma.website.findFirst({ where: { id: websiteId, ...scopeFor(actor) }, select: { instituteCourses: true, pages: { select: { templateKey: true, slug: true, sections: true } } } });
   if (!site) throw new AppError(404, "Website not found", "WEBSITE_NOT_FOUND");
   if (!canSetUpInstitute(site)) throw new AppError(409, "This website can't get Courses and Workshops.", "INSTITUTE_SETUP_NOT_AVAILABLE");
   await upgradeSite(websiteId);
@@ -127,9 +127,9 @@ export async function setUpInstitute(websiteId: string, actor: AuthUser): Promis
 export async function upgradeInstituteSites(): Promise<void> {
   try {
     const sites = await prisma.website.findMany({
-      where: { instituteCourses: { equals: Prisma.DbNull }, pages: { some: { templateKey: INSTITUTE_TEMPLATE_KEY } } },
-      select: { id: true },
-    });
+      where: { instituteCourses: { equals: Prisma.DbNull }, pages: { some: { OR: [{ templateKey: INSTITUTE_TEMPLATE_KEY }, { slug: "/apply" }] } } },
+      select: { id: true, instituteCourses: true, pages: { select: { templateKey: true, slug: true, sections: true } } },
+    }).then((list) => list.filter(canSetUpInstitute));
     for (const site of sites) {
       await upgradeSite(site.id).catch((err: unknown) => logger.warn({ err, websiteId: site.id }, "Institute site not upgraded"));
     }
