@@ -287,6 +287,20 @@ async function withAppReady(detail: WebsiteDetail): Promise<WebsiteDetail> {
   return template?.appReady ? { ...detail, appReady: true } : detail;
 }
 
+/**
+ * Delivery slots and delivery areas belong to designs with a "Deliver to" picker and a "Next delivery" banner
+ * (ARA Shops and copies of it); other shops don't show them. Already switched on also counts, so they can be
+ * switched off.
+ */
+function hasDeliveryPicker(website: WebsiteWithPages): boolean {
+  return (
+    JSON.stringify(website.header ?? "").includes("data-wb-location-picker") ||
+    website.pages.some((page) => page.templateKey?.startsWith("ara-shops")) ||
+    parseDeliverySlots(website.shopDeliverySlots) !== null ||
+    readDeliveryAreas(website.shopDeliveryAreas).length > 0
+  );
+}
+
 function toDetail(website: WebsiteWithPages, billingEnabled = false, reminderDays = 0): WebsiteDetail {
   let header = (website.header && typeof website.header === "object"
     ? website.header
@@ -387,6 +401,7 @@ function toDetail(website: WebsiteWithPages, billingEnabled = false, reminderDay
       website.shopCodEnabled === true ||
       readDeliverySlotSetup(website.shopDeliverySlots) !== null ||
       readDeliveryAreas(website.shopDeliveryAreas).length > 0,
+    shopDeliveryPicker: hasDeliveryPicker(website),
     appReady: theme.app !== undefined,
     draft: {
       theme,
