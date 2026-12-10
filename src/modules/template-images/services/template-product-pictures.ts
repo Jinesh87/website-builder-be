@@ -21,7 +21,7 @@ export function collectProductPictures(products: readonly TemplateSampleProduct[
     const entry = byFile.get(key) ?? {
       key,
       label: "",
-      previewUrl: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(product.image.svg)}`,
+      previewUrl: "svg" in product.image ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(product.image.svg)}` : product.image.url,
       productNames: [],
     };
     entry.productNames.push(product.name);
