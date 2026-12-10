@@ -30,6 +30,9 @@ model MediaFile {
   altText      String?   @db.VarChar(300)
   storageKey   String    @unique @db.VarChar(512)
   uploadedById String?   @db.Uuid
+  /// Set on a copy Super Admin took from another client's library: the original file's id (no relation, so
+  /// the copy outlives it). Picking the same original for this client again reuses the copy.
+  sourceMediaId String?  @db.Uuid
   createdAt    DateTime  @default(now()) @db.Timestamptz(6)
   updatedAt    DateTime  @updatedAt @db.Timestamptz(6)
 
@@ -42,6 +45,7 @@ model MediaFile {
   shopInvoiceDesigns   ShopInvoiceDesign[]
   shopCategoryImages   ShopCategory[]          @relation("ShopCategoryImage")
 
+  @@unique([clientId, sourceMediaId])
   @@index([clientId, websiteId, createdAt])
   @@index([folderId])
   @@map("media_files")

@@ -79,3 +79,9 @@ export const MAX_BULK_DELETE = 100;
 export const bulkDeleteMediaSchema = Joi.object({
   ids: Joi.array().items(Joi.string().guid()).min(1).max(MAX_BULK_DELETE).unique().required(),
 });
+
+/** Super Admin: the client (and optionally its website) a file from another library is copied to. */
+export const copyMediaToClientSchema = Joi.object({
+  clientId: Joi.string().guid().required(),
+  websiteId: Joi.string().guid().optional(),
+});

@@ -51,13 +51,13 @@ const MAX_FOLDERS_PER_CLIENT = 50;
 const NOT_FOUND = () => new AppError(404, "File not found", "MEDIA_NOT_FOUND");
 const FOLDER_NOT_FOUND = () => new AppError(404, "Folder not found", "FOLDER_NOT_FOUND");
 
-type MediaFileWithClient = MediaFile & { client: { businessName: string } };
+export type MediaFileWithClient = MediaFile & { client: { businessName: string } };
 
 export function mediaUrl(id: string): string {
   return `${env.API_PUBLIC_URL}/api/media/files/${id}`;
 }
 
-function toView(file: MediaFileWithClient): MediaFileView {
+export function toView(file: MediaFileWithClient): MediaFileView {
   return {
     id: file.id,
     clientId: file.clientId,
