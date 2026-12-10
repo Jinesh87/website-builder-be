@@ -159,6 +159,8 @@ export type CreateWebsiteInput = WebsiteInfoInput & {
 
 export type UpdateWebsiteInput = WebsiteInfoInput & {
   name?: string;
+  /** New address; the old one stops working. */
+  subdomain?: string;
   seoToolsEnabled?: boolean;
   shopEnabled?: boolean;
   appointmentsEnabled?: boolean;

@@ -921,6 +921,14 @@ export class WebsiteService {
 
     const data: Prisma.WebsiteUpdateInput = {};
     if (input.name !== undefined) data.name = input.name.trim();
+    const oldSubdomain = input.subdomain === undefined
+      ? null
+      : (await prisma.website.findUniqueOrThrow({ where: { id }, select: { subdomain: true } })).subdomain;
+    const renamedFrom = oldSubdomain && input.subdomain !== oldSubdomain ? oldSubdomain : null;
+    if (renamedFrom) {
+      if (!(await isSubdomainAvailable(input.subdomain!))) throw SUBDOMAIN_TAKEN();
+      data.subdomain = input.subdomain;
+    }
     if (input.seoToolsEnabled !== undefined) data.seoToolsEnabled = input.seoToolsEnabled;
     if (input.shopEnabled !== undefined) {
       if (input.shopEnabled) {
@@ -1006,9 +1014,20 @@ export class WebsiteService {
       if (input[key] !== undefined) data[key] = emptyToNull(input[key]);
     }
 
-    const website = await prisma.website.update({ where: { id }, data, include: detailInclude });
+    let website: WebsiteWithPages;
+    try {
+      website = await prisma.website.update({ where: { id }, data, include: detailInclude });
+    } catch (error) {
+      if (renamedFrom && isUniqueViolation(error)) throw SUBDOMAIN_TAKEN();
+      throw error;
+    }
     const hostnames = (website.domains || []).map((d) => d.hostname);
     await liveSiteEngineService.purgeWebsiteCache(website.subdomain, hostnames);
+    // The old address stops serving pages straight away.
+    if (renamedFrom) {
+      await liveSiteEngineService.purgeWebsiteCache(renamedFrom);
+      logger.info({ websiteId: id, from: renamedFrom, to: website.subdomain, actorId: actor.id }, "Website address changed");
+    }
     const rules = await loadHostingRules();
     return withAppReady(toDetail(website, rules.enabled, rules.reminderDays));
   }
