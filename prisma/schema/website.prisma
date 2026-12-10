@@ -19,6 +19,10 @@ model Website {
   templeSchedule  Json?
   templeFestivals  Json?
   templeProgrammes Json?
+  /// Institute templates (Fashion Institute): courses and workshops managed in admin (Shop → Courses / Workshops).
+  /// Each one has its own page on the live site and a linked shop product for its fees. Null for every other website.
+  instituteCourses   Json?
+  instituteWorkshops Json?
   /// When true, shoppers can cart and checkout without creating an account.
   shopAllowGuestCheckout Boolean        @default(false)
   /// When true, the shop owner can sell in store from the POS till (Shop → POS).

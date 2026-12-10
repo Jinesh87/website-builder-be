@@ -1,5 +1,6 @@
 import type { TempleSchedule } from "../../modules/temple-schedule/temple-schedule.types.js";
 import type { TempleFestival, TempleProgramme } from "../../modules/temple-schedule/temple-content.types.js";
+import type { InstituteCourse, InstituteWorkshop } from "../../modules/institute/institute.types.js";
 import type {
   TemplateFooter,
   TemplateHeader,
@@ -68,6 +69,9 @@ export type WebsiteTemplateSeed = {
   /** Temple Connect: starting festival calendar and community programmes (admin → Festivals / Community programmes). */
   templeFestivals?: TempleFestival[];
   templeProgrammes?: TempleProgramme[];
+  /** Institute templates: starting courses and workshops (admin → Shop → Courses / Workshops). */
+  instituteCourses?: InstituteCourse[];
+  instituteWorkshops?: InstituteWorkshop[];
 };
 
 export const WEBSITE_TEMPLATE_SEEDS: WebsiteTemplateSeed[] = [

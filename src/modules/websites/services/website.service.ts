@@ -206,6 +206,7 @@ function toSummary(website: WebsiteWithSummary, billingEnabled: boolean, reminde
     shopFeatureEnabled: website.client?.shopFeatureEnabled ?? false,
     shopEnabled: website.shopEnabled ?? false,
     hasTempleSchedule: website.templeSchedule != null,
+    hasInstitute: website.instituteCourses != null,
     appointmentsFeatureEnabled: website.client?.appointmentsFeatureEnabled ?? false,
     chatbotFeatureEnabled: website.client?.chatbotFeatureEnabled ?? false,
     languagesFeatureEnabled: website.client?.languagesFeatureEnabled ?? false,
@@ -850,6 +851,8 @@ export class WebsiteService {
           ...(templateSeed?.templeSchedule ? { templeSchedule: templeSchedule(templateSeed.templeSchedule) } : {}),
           ...(templateSeed?.templeFestivals ? { templeFestivals: structuredClone(templateSeed.templeFestivals) as unknown as Prisma.InputJsonValue } : {}),
           ...(templateSeed?.templeProgrammes ? { templeProgrammes: structuredClone(templateSeed.templeProgrammes) as unknown as Prisma.InputJsonValue } : {}),
+          ...(templateSeed?.instituteCourses ? { instituteCourses: structuredClone(templateSeed.instituteCourses) as unknown as Prisma.InputJsonValue } : {}),
+          ...(templateSeed?.instituteWorkshops ? { instituteWorkshops: structuredClone(templateSeed.instituteWorkshops) as unknown as Prisma.InputJsonValue } : {}),
           ...(shopDefaults?.codEnabled ? { shopCodEnabled: true } : {}),
           ...(shopDefaults?.hideStockCount ? { shopShowStockCount: false } : {}),
           ...(shopDefaults?.deliverySlots
@@ -898,6 +901,11 @@ export class WebsiteService {
     if (shopDefaults?.products?.length && template) {
       const replaced = await templateImagesService.productPictures(template.id);
       await createTemplateProducts(website.id, clientId, actor.id, shopDefaults.products, replaced);
+    }
+    if (templateSeed?.instituteCourses) {
+      // Courses and workshops get their shop products (fees) linked; imported late to avoid a module cycle.
+      const { instituteService } = await import("../../institute/institute.service.js");
+      await instituteService.linkTemplateProducts(website.id).catch((err: unknown) => logger.warn({ err, websiteId: website.id }, "Institute products not linked"));
     }
 
     logger.info(

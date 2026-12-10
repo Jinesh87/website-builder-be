@@ -5,6 +5,7 @@ import type { WebsiteTemplateSeed } from "../templates.js";
 import { PREMIUM_BOUTIQUE } from "./premium-boutique.js";
 import { FASHION_DESIGN } from "./fashion-institute.design.js";
 import { FASHION_SHOP_DEFAULTS } from "./fashion-institute.products.js";
+import { FASHION_COURSES, FASHION_WORKSHOPS } from "./fashion-institute.seed.js";
 
 /**
  * "Fashion Institute": a fashion design and tailoring institute in the Fashion Institute design's own look (pages kept
@@ -44,17 +45,6 @@ function page(name: string, slug: string, pageType: TemplatePage["pageType"], se
   return { name, slug, pageType, showInNav, sections };
 }
 
-const COURSES: Array<[string, string]> = [
-  ["fashion-designing", "Fashion Designing"],
-  ["tailoring", "Tailoring"],
-  ["bridal-wear-designing", "Bridal Wear Designing"],
-  ["blouse-churidar-stitching", "Blouse & Churidar Stitching"],
-];
-const WORKSHOPS: Array<[string, string]> = [
-  ["saree-draping", "Saree Draping Styles"],
-  ["blouse-masterclass", "Designer Blouse Masterclass"],
-  ["upcycling", "Upcycling Old Garments"],
-];
 
 const product = page(
   "Product",
@@ -101,11 +91,13 @@ export const FASHION_INSTITUTE: WebsiteTemplateSeed = {
     page("Home", "/", "HOME", blocks.home),
     page("About Us", "/about", "ABOUT", blocks.about),
     page("Courses", "/courses", "CUSTOM", blocks.courses),
-    ...COURSES.map(([id, name]) => page(name, `/course-${id}`, "CUSTOM", blocks[`course:${id}`], false)),
+    // One course page and one workshop page: the live site shows /course-<id> and /workshop-<id> with them, filled
+    // with that course / workshop from admin (Shop → Courses / Workshops).
+    page("Course", "/course", "CUSTOM", blocks.course, false),
     page("Student Portfolio", "/portfolio", "CUSTOM", blocks.portfolio),
     page("Gallery", "/gallery", "CUSTOM", blocks.gallery),
     page("Workshops & Events", "/workshops", "CUSTOM", blocks.workshops),
-    ...WORKSHOPS.map(([id, name]) => page(name, `/workshop-${id}`, "CUSTOM", blocks[`workshop:${id}`], false)),
+    page("Workshop", "/workshop", "CUSTOM", blocks.workshop, false),
     page("Online Store", "/shop", "CUSTOM", blocks.shop),
     product,
     page("Contact Us", "/contact", "CONTACT", blocks.contact),
@@ -117,4 +109,6 @@ export const FASHION_INSTITUTE: WebsiteTemplateSeed = {
     ...policies,
   ],
   shopDefaults: FASHION_SHOP_DEFAULTS,
+  instituteCourses: FASHION_COURSES,
+  instituteWorkshops: FASHION_WORKSHOPS,
 };

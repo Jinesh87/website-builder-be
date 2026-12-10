@@ -38,6 +38,8 @@ export type WebsiteSummary = {
   shopEnabled: boolean;
   /** Made from a temple template: the admin shows the Temple schedule tab. */
   hasTempleSchedule: boolean;
+  /** Institute templates: Shop shows Courses and Workshops sections. */
+  hasInstitute: boolean;
   /** Super Admin has allowed this company to take appointments. */
   appointmentsFeatureEnabled: boolean;
   /** The company may turn the AI chatbot on for its websites. */
