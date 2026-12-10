@@ -124,6 +124,8 @@ export type WebsiteDetail = WebsiteSummary & {
    * that ships them (e.g. ARA Shops), or a shop that already has one of them switched on.
    */
   shopDeliveryOptions: boolean;
+  /** Delivery slots and areas apply (ARA Shops-style "Deliver to" picker, or already in use). */
+  shopDeliveryPicker: boolean;
   /** The editor offers "Install as phone app": template is app-ready (e.g. ARA Shops) or the site already has the setting. */
   appReady: boolean;
 };
