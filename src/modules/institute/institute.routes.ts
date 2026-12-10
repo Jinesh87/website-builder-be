@@ -4,6 +4,7 @@ import { UserRole } from "../../common/constants/roles.js";
 import { authenticate, authorize } from "../../common/middleware/authenticate.js";
 import { validate } from "../../common/middleware/validate.js";
 import { instituteService } from "./institute.service.js";
+import { setUpInstitute } from "./institute-upgrade.js";
 import { INSTITUTE_COURSES_MAX, INSTITUTE_WORKSHOPS_MAX, type InstituteCourse, type InstituteWorkshop } from "./institute.types.js";
 
 type Handler = (req: Request, res: Response) => Promise<void>;
@@ -79,6 +80,14 @@ instituteCoursesRouter.use(...guard);
 instituteCoursesRouter.get(
   "/",
   handle(async (req, res) => {
+    res.json({ courses: await instituteService.courses(String(req.params.id), req.user!) });
+  }),
+);
+/** Older Fashion Institute sites: turns Courses / Workshops on (see institute-upgrade.ts). */
+instituteCoursesRouter.post(
+  "/setup",
+  handle(async (req, res) => {
+    await setUpInstitute(String(req.params.id), req.user!);
     res.json({ courses: await instituteService.courses(String(req.params.id), req.user!) });
   }),
 );

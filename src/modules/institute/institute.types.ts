@@ -72,6 +72,13 @@ export const APPLICATION_FEE = "Application fee";
 export const SEAT_RESERVATION = "Seat reservation";
 export const FULL_COURSE_FEE = "Full course fee";
 
+export const INSTITUTE_TEMPLATE_KEY = "fashion-institute";
+
+/** Made from the Fashion Institute template before Courses / Workshops existed (Shop offers to set them up). */
+export function canSetUpInstitute(site: { instituteCourses: unknown; pages: { templateKey: string | null }[] }): boolean {
+  return site.instituteCourses == null && site.pages.some((page) => page.templateKey === INSTITUTE_TEMPLATE_KEY);
+}
+
 export function slugify(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "item";
 }

@@ -94,12 +94,19 @@ export const instituteService = {
   async linkTemplateProducts(websiteId: string): Promise<void> {
     const site = await prisma.website.findUnique({ where: { id: websiteId }, select });
     if (!site || site.instituteCourses == null) return;
-    const products = await prisma.product.findMany({ where: { websiteId }, select: { id: true, name: true, images: true } });
-    const link = async <T extends { name: string; image: InstituteImage; productId: string }>(item: T, sync: (i: T) => Promise<string>) => {
-      const found = products.find((p) => p.name.toLowerCase() === item.name.toLowerCase());
+    const products = await prisma.product.findMany({
+      where: { websiteId },
+      select: { id: true, name: true, images: true, variants: { select: { name: true, quantity: true } } },
+    });
+    const link = async <T extends { name: string; image: InstituteImage; productId: string; seats: number }>(item: T, sync: (i: T) => Promise<string>) => {
+      // Older sites named course products "<course> course".
+      const names = [item.name.toLowerCase(), `${item.name.toLowerCase()} course`];
+      const found = products.find((p) => names.includes(p.name.toLowerCase()));
       const first = found && Array.isArray(found.images) ? (found.images[0] as { mediaId?: string } | undefined) : undefined;
       const img = first?.mediaId ? { mediaId: first.mediaId, url: mediaUrl(first.mediaId) } : item.image;
-      const linked = { ...item, image: img, productId: found?.id ?? "" };
+      // Seats already sold on an existing product stay sold.
+      const seatRow = found?.variants.find((v) => v.name === "Seat reservation") ?? (found?.variants.length === 1 ? found.variants[0] : undefined);
+      const linked = { ...item, image: img, productId: found?.id ?? "", seats: seatRow ? seatRow.quantity : item.seats };
       return { ...linked, productId: await sync(linked) };
     };
     const courses = [];

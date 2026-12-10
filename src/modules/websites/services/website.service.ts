@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { canSetUpInstitute } from "../../institute/institute.types.js";
 import { parseDeliverySlots, type DeliverySlotsConfig } from "../../shop/utils/shop-delivery-slots.js";
 import { readDeliveryAreas } from "../../shop/utils/shop-delivery-areas.js";
 import { UserRole } from "../../../common/constants/roles.js";
@@ -207,6 +208,7 @@ function toSummary(website: WebsiteWithSummary, billingEnabled: boolean, reminde
     shopEnabled: website.shopEnabled ?? false,
     hasTempleSchedule: website.templeSchedule != null,
     hasInstitute: website.instituteCourses != null,
+    canSetUpInstitute: "pages" in website ? canSetUpInstitute(website as { instituteCourses: unknown; pages: { templateKey: string | null }[] }) : false,
     appointmentsFeatureEnabled: website.client?.appointmentsFeatureEnabled ?? false,
     chatbotFeatureEnabled: website.client?.chatbotFeatureEnabled ?? false,
     languagesFeatureEnabled: website.client?.languagesFeatureEnabled ?? false,
