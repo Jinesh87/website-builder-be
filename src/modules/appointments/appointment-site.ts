@@ -8,7 +8,7 @@ import { DomainStatus } from "../../generated/prisma/client.js";
  * Temporary: appointment bookings are not released yet. While false, live appointment websites stay as before
  * (no added sign-in / account pages); the frontend has the matching APPOINTMENT_BOOKINGS_ENABLED switch.
  */
-export const APPOINTMENT_BOOKINGS_ENABLED = false;
+export const APPOINTMENT_BOOKINGS_ENABLED = true;
 
 export type BookingSite = { id: string; clientId: string; name: string; baseUrl: string };
 

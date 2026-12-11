@@ -129,16 +129,32 @@ function withShopperAuthPages(pages: PublishSnapshot["pages"], businessName: str
 
 /** The auto-added login/account pages speak about shopping; on appointment websites they speak about booking. */
 function withAppointmentCopy(pages: PublishSnapshot["pages"], businessName: string): PublishSnapshot["pages"] {
-  const copy: Record<string, Record<string, string>> = {
-    "shop-login": { subheading: "Sign in to book and manage your appointments." },
-    "shop-account": {
-      subheading: `Your appointments and profile at ${businessName}.`,
-      guestText: "Sign in to book an appointment and see your bookings.",
-    },
+  // The sign-in section keeps its texts per form (login / register); the account section keeps them at the top.
+  const forms: Record<string, Record<string, string>> = {
+    login: { subheading: "Sign in to book and manage your appointments." },
+    register: { subheading: "Create an account to book appointments and see your bookings." },
+  };
+  const copy = (id: string, data: Record<string, unknown>): Record<string, unknown> | null => {
+    if (id === "shop-login") {
+      const next = { ...data };
+      for (const [form, texts] of Object.entries(forms)) next[form] = { ...((data[form] as object) ?? {}), ...texts };
+      return next;
+    }
+    if (id === "shop-account") {
+      return {
+        ...data,
+        subheading: `Your appointments and profile at ${businessName}.`,
+        guestText: "Sign in to book an appointment and see your bookings.",
+      };
+    }
+    return null;
   };
   return pages.map((page) =>
-    copy[page.id]
-      ? ({ ...page, sections: page.sections.map((section) => ({ ...section, data: { ...(section.data as object), ...copy[page.id] } })) } as typeof page)
+    page.id === "shop-login" || page.id === "shop-account"
+      ? ({
+          ...page,
+          sections: page.sections.map((section) => ({ ...section, data: copy(page.id, (section.data ?? {}) as Record<string, unknown>) })),
+        } as typeof page)
       : page,
   );
 }
