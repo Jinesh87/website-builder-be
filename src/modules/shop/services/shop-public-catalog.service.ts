@@ -80,17 +80,24 @@ export class ShopPublicCatalogService {
     order: "name" | "added" = "name",
   ): Promise<PublicShopProduct[]> {
     const group = row.group?.trim() ?? "";
+    // "*": the whole shop (a design whose shop page lists every product, e.g. Jewellery Brand).
+    const all = group === "*";
     const names = (row.categories ?? []).map((name) => name.trim()).filter(Boolean);
     const grouped =
+      !all &&
       group.length > 0 &&
       (await prisma.shopCategory.count({ where: { websiteId, group: { equals: group, mode: "insensitive" } } })) > 0;
-    if (!grouped && names.length === 0) return [];
+    if (!all && !grouped && names.length === 0) return [];
     const rows = await prisma.product.findMany({
       where: {
         ...listedWhere(websiteId),
-        category: grouped
-          ? { group: { equals: group, mode: "insensitive" } }
-          : { OR: names.map((name) => ({ name: { equals: name, mode: "insensitive" as const } })) },
+        ...(all
+          ? {}
+          : {
+              category: grouped
+                ? { group: { equals: group, mode: "insensitive" } }
+                : { OR: names.map((name) => ({ name: { equals: name, mode: "insensitive" as const } })) },
+            }),
       },
       include: productInclude,
       orderBy:

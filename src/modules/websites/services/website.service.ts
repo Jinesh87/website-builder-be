@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { canSetUpInstitute } from "../../institute/institute.types.js";
+import { canSetUpJewellery } from "../../jewellery/jewellery.types.js";
 import { parseDeliverySlots, type DeliverySlotsConfig } from "../../shop/utils/shop-delivery-slots.js";
 import { readDeliveryAreas } from "../../shop/utils/shop-delivery-areas.js";
 import { UserRole } from "../../../common/constants/roles.js";
@@ -208,6 +209,7 @@ function toSummary(website: WebsiteWithSummary, billingEnabled: boolean, reminde
     shopEnabled: website.shopEnabled ?? false,
     hasTempleSchedule: website.templeSchedule != null,
     hasInstitute: website.instituteCourses != null,
+    hasJewellery: website.jewelleryCollections != null,
     canSetUpInstitute: "pages" in website ? canSetUpInstitute(website as Parameters<typeof canSetUpInstitute>[0]) : false,
     appointmentsFeatureEnabled: website.client?.appointmentsFeatureEnabled ?? false,
     chatbotFeatureEnabled: website.client?.chatbotFeatureEnabled ?? false,
@@ -931,6 +933,14 @@ export class WebsiteService {
     if (template && !templateSeed?.instituteCourses && canSetUpInstitute(website as Parameters<typeof canSetUpInstitute>[0])) {
       const { upgradeSite } = await import("../../institute/institute-upgrade.js");
       await upgradeSite(website.id).catch((err: unknown) => logger.warn({ err, websiteId: website.id }, "Institute copy not set up"));
+      made = await prisma.website.findUniqueOrThrow({ where: { id: website.id }, include: detailInclude });
+    }
+    // Jewellery Brand (or a Template Studio copy of it): starting collections and designs, each design linked to
+    // its sample product. Imported late to avoid a module cycle.
+    if (template && canSetUpJewellery(website as Parameters<typeof canSetUpJewellery>[0])) {
+      const { jewelleryService } = await import("../../jewellery/jewellery.service.js");
+      const { JEWELLERY_SEED } = await import("../../../seeder/design-library/ecommerce/jewellery-brand.seed.js");
+      await jewelleryService.seedWebsite(website.id, JEWELLERY_SEED).catch((err: unknown) => logger.warn({ err, websiteId: website.id }, "Jewellery collections not set up"));
       made = await prisma.website.findUniqueOrThrow({ where: { id: website.id }, include: detailInclude });
     }
 

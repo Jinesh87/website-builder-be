@@ -37,6 +37,10 @@ export type TemplateSampleProduct = {
   stock: number;
   /** One choice the buyer makes (e.g. Birth star). Same price for every value unless `prices` says otherwise. */
   option?: { name: string; values: string[]; prices?: number[] };
+  /** Further choices after `option` (e.g. Metal after Size); with them every combination has `price`. */
+  moreOptions?: { name: string; values: string[] }[];
+  /** Details table on the product page, e.g. [{ label: "Metal", value: "18k gold" }]. */
+  details?: { label: string; value: string }[];
   /**
    * Product photo saved to the website's media library: an SVG drawing, or a photo at a public URL (the template's
    * own pictures on the frontend). Products sharing a fileName share it.
