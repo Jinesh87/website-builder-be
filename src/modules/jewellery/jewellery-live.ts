@@ -7,6 +7,7 @@ import { prisma } from "../../config/prisma.js";
 import type { PublishSnapshot } from "../websites/types/website.types.js";
 import { fillCollectionPage, fillProjectPage } from "./jewellery-detail-render.js";
 import { fillCollectionLists, fillProjectLists, type ShopLink } from "./jewellery-render.js";
+import { withoutShop } from "./jewellery-shop-off.js";
 import { readJewelleryCollections, readJewelleryProjects, type JewelleryCollection, type JewelleryProject } from "./jewellery.types.js";
 
 const MARKS = /data-wb-jw-/;
@@ -63,12 +64,15 @@ export async function applyJewelleryContent<S extends PublishSnapshot>(
   snapshot: S,
   slug: string,
   stored: { collections: unknown; portfolio: unknown },
+  /** Shop on (website switch and client feature). Off: no shop pages, links, icons or "View in shop". */
+  shopOpen = true,
 ): Promise<{ snapshot: S; slug: string }> {
   const collections = readJewelleryCollections(stored.collections);
   if (!collections) return { snapshot, slug };
   const projects = readJewelleryProjects(stored.portfolio);
+  if (!shopOpen) snapshot = withoutShop(snapshot);
   const { target, collection, project } = route(snapshot, slug, collections, projects);
-  const shop = await shopLinks(websiteId, projects.filter((p) => p.visible).map((p) => p.productId));
+  const shop = shopOpen ? await shopLinks(websiteId, projects.filter((p) => p.visible).map((p) => p.productId)) : new Map<string, ShopLink>();
   const shown = projects.filter((p) => p.visible);
   const at = project ? shown.findIndex((p) => p.id === project.id) : -1;
 

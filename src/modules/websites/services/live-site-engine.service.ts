@@ -673,14 +673,15 @@ Sitemap: ${domain}/sitemap.xml
       courses: website.instituteCourses,
       workshops: website.instituteWorkshops,
     });
+    const shopOpen = Boolean(website.shopEnabled && website.client.shopFeatureEnabled);
     // Jewellery sites: collections and designs from admin; /collection-<id> and /project-<id> fill the shared pages.
+    // With the shop off they keep everything but the shop pages, links and icons.
     const jewellery = await applyJewelleryContent(website.id, institute.snapshot, institute.slug, {
       collections: website.jewelleryCollections,
       portfolio: website.jewelleryPortfolio,
-    });
+    }, shopOpen);
     const snapshot = jewellery.snapshot;
     const pageSlug = jewellery.slug;
-    const shopOpen = Boolean(website.shopEnabled && website.client.shopFeatureEnabled);
     const appointmentsOpen = APPOINTMENT_BOOKINGS_ENABLED && !shopOpen && Boolean(website.appointmentsEnabled && website.client.appointmentsFeatureEnabled);
     const pages = shopOpen
       ? withShopperAuthPages(snapshot.pages, website.businessName || website.name)
