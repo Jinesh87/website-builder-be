@@ -8,7 +8,7 @@ import { authService } from "../../auth/services/auth.service.js";
 import { revokePasswordResetToken } from "../../auth/utils/password-reset.js";
 import { emailTaken } from "../../auth/utils/login-email.js";
 import { adminConsent } from "../../whatsapp/services/whatsapp-consent.js";
-import { signOutCompanyStaff } from "../../team/staff-company.js";
+import { signOutCompanyStaff } from "../../team/services/staff-company.js";
 import { purgeWebsitePages } from "../../websites/services/purge-website-pages.js";
 import type {
   ClientDetailsInput,

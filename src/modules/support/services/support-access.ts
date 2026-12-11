@@ -2,12 +2,12 @@
  * Who may work on which tickets in the dashboard: the company owner sees everything; staff see every
  * ticket or only the ones assigned to them (Team page). Nothing works while the Super Admin switch is off.
  */
-import { UserRole, UserStatus } from "../../common/constants/roles.js";
-import { AppError } from "../../common/errors/AppError.js";
-import type { AuthUser } from "../../common/middleware/authenticate.js";
-import { prisma } from "../../config/prisma.js";
-import type { Prisma } from "../../generated/prisma/client.js";
-import type { SupportActor } from "./support.types.js";
+import { UserRole, UserStatus } from "../../../common/constants/roles.js";
+import { AppError } from "../../../common/errors/AppError.js";
+import type { AuthUser } from "../../../common/middleware/authenticate.js";
+import { prisma } from "../../../config/prisma.js";
+import type { Prisma } from "../../../generated/prisma/client.js";
+import type { SupportActor } from "../types/support.types.js";
 
 export const SUPPORT_OFF = () =>
   new AppError(403, "Support tickets aren't turned on for this account. Contact us to have them turned on.", "SUPPORT_TICKETS_OFF");

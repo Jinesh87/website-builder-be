@@ -1,4 +1,4 @@
-import type { SupportMessageAuthor, SupportTicketPriority, SupportTicketStatus } from "../../generated/prisma/enums.js";
+import type { SupportMessageAuthor, SupportTicketPriority, SupportTicketStatus } from "../../../generated/prisma/enums.js";
 
 export type { SupportMessageAuthor, SupportTicketPriority, SupportTicketStatus };
 
@@ -95,6 +95,8 @@ export type CustomerTicketView = {
   unread: boolean;
   lastMessageAt: string;
   createdAt: string;
+  /** Latest message the visitor can see (internal notes never), shortened; only in the list. */
+  latest?: { fromTeam: boolean; text: string } | null;
 };
 
 export type CustomerTicketDetail = CustomerTicketView & { messages: SupportMessageView[] };
@@ -108,3 +110,6 @@ export type NewTicketInput = {
   priority?: SupportTicketPriority;
   message: string;
 };
+
+/** A visitor signed in to a website's Support portal (email code; no account row). */
+export type SupportVisitor = { websiteId: string; email: string };

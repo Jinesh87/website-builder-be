@@ -17,7 +17,7 @@ import { prisma } from "../../../config/prisma.js";
 import { Prisma, type User } from "../../../generated/prisma/client.js";
 import { emailService } from "../../email/services/email.service.js";
 import { partnerService } from "../../partner/services/partner.service.js";
-import { assertStaffCompanyActive } from "../../team/staff-company.js";
+import { assertStaffCompanyActive } from "../../team/services/staff-company.js";
 import type {
   AuthResult,
   ChangePasswordInput,

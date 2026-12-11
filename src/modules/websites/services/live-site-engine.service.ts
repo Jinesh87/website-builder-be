@@ -1,5 +1,5 @@
 import { APPOINTMENT_BOOKINGS_ENABLED } from "../../appointments/appointment-site.js";
-import { supportTicketsOpen, withSupportPortalPage } from "../../support/support-live-site.js";
+import { supportTicketsOpen, withSupportPortalPage } from "../../support/utils/support-live-site.js";
 import { applyTempleContent } from "../../temple-schedule/temple-schedule-render.js";
 import { applyInstituteContent } from "../../institute/institute-live.js";
 import { readTempleFestivals, readTempleProgrammes } from "../../temple-schedule/temple-content.types.js";

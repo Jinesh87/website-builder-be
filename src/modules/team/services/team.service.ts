@@ -3,17 +3,17 @@
  * Disabling a staff member suspends the login and signs them out everywhere.
  */
 import { randomUUID } from "node:crypto";
-import { UserRole, UserStatus } from "../../common/constants/roles.js";
-import { AppError } from "../../common/errors/AppError.js";
-import { hashPassword } from "../../common/utils/hash.js";
-import { logger } from "../../config/logger.js";
-import { prisma } from "../../config/prisma.js";
-import type { Prisma } from "../../generated/prisma/client.js";
-import { authService } from "../auth/services/auth.service.js";
-import { emailTaken } from "../auth/utils/login-email.js";
-import { revokePasswordResetToken } from "../auth/utils/password-reset.js";
+import { UserRole, UserStatus } from "../../../common/constants/roles.js";
+import { AppError } from "../../../common/errors/AppError.js";
+import { hashPassword } from "../../../common/utils/hash.js";
+import { logger } from "../../../config/logger.js";
+import { prisma } from "../../../config/prisma.js";
+import type { Prisma } from "../../../generated/prisma/client.js";
+import { authService } from "../../auth/services/auth.service.js";
+import { emailTaken } from "../../auth/utils/login-email.js";
+import { revokePasswordResetToken } from "../../auth/utils/password-reset.js";
 import { sendStaffInvite } from "./team-invite-email.js";
-import type { AddStaffInput, StaffMemberView, StaffStatus, UpdateStaffInput } from "./team.types.js";
+import type { AddStaffInput, StaffMemberView, StaffStatus, UpdateStaffInput } from "../types/team.types.js";
 
 const staffSelect = {
   id: true,

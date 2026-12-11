@@ -1,6 +1,6 @@
 /** Shared shaping of ticket rows into API views. */
-import type { Prisma } from "../../generated/prisma/client.js";
-import type { SupportMessageView, SupportTicketSummary } from "./support.types.js";
+import type { Prisma } from "../../../generated/prisma/client.js";
+import type { SupportMessageView, SupportTicketSummary } from "../types/support.types.js";
 
 export function ticketReference(prefix: string, number: number): string {
   return `${prefix}-${number}`;

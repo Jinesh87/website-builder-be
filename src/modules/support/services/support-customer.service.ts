@@ -1,17 +1,17 @@
 /**
  * Tickets from the visitor's side of a live website. Anyone can raise a ticket (guests pass the contact form's
- * anti-bot check). Visitors signed in to the Support portal (email code, see support-portal-auth) see every
+ * anti-bot check). Visitors signed in to the Support portal (email code, see support-portal-auth.service) see every
  * ticket raised with their email and can reply. Separate from shop / appointment accounts.
  */
-import { AppError } from "../../common/errors/AppError.js";
-import { logger } from "../../config/logger.js";
-import { prisma } from "../../config/prisma.js";
-import type { Prisma } from "../../generated/prisma/client.js";
-import type { SupportVisitor } from "./support-portal-auth.js";
+import { AppError } from "../../../common/errors/AppError.js";
+import { logger } from "../../../config/logger.js";
+import { prisma } from "../../../config/prisma.js";
+import type { Prisma } from "../../../generated/prisma/client.js";
+import type { SupportVisitor } from "../types/support.types.js";
 import { assertAllowedFiles, removeStoredFiles, sendTicketFile, storeTicketFiles } from "./support-attachments.js";
-import { messageSelect, ticketReference, toMessage } from "./support-format.js";
+import { messageSelect, ticketReference, toMessage } from "../utils/support-format.js";
 import { emailCustomer, notifyCompany, type TicketMailInfo } from "./support-notify.js";
-import type { CustomerTicketDetail, CustomerTicketView, NewTicketInput, UploadedFile } from "./support.types.js";
+import type { CustomerTicketDetail, CustomerTicketView, NewTicketInput, UploadedFile } from "../types/support.types.js";
 import type { Response } from "express";
 
 const DESK_OFF = () => new AppError(404, "Support tickets aren't available on this website.", "SUPPORT_TICKETS_OFF");
@@ -156,11 +156,18 @@ export const supportCustomerService = {
     const desk = await openDesk(visitor.websiteId);
     const rows = await prisma.supportTicket.findMany({
       where: mineWhere(visitor),
-      select: customerSelect,
+      select: {
+        ...customerSelect,
+        messages: { where: { internal: false, author: { not: "SYSTEM" } }, select: { author: true, body: true }, orderBy: { createdAt: "desc" }, take: 1 },
+      },
       orderBy: { lastMessageAt: "desc" },
       take: 200,
     });
-    return rows.map((row) => toView(desk.ticketPrefix, row));
+    return rows.map(({ messages, ...row }) => {
+      const last = messages[0];
+      const text = last ? last.body.replace(/\s+/g, " ").trim() : "";
+      return { ...toView(desk.ticketPrefix, row), latest: last ? { fromTeam: last.author !== "CUSTOMER", text: text.length > 160 ? `${text.slice(0, 157)}…` : text } : null };
+    });
   },
 
   /** Opening a ticket marks the company's replies read. Internal notes are never included. */

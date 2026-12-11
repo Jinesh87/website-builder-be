@@ -1,4 +1,4 @@
-import type { StaffTicketAccess } from "../../generated/prisma/enums.js";
+import type { StaffTicketAccess } from "../../../generated/prisma/enums.js";
 
 /** INVITED: hasn't set a password yet. DISABLED: the owner turned the login off. */
 export type StaffStatus = "INVITED" | "ACTIVE" | "DISABLED";

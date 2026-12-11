@@ -1,5 +1,5 @@
 import Joi from "joi";
-import { email, phone } from "../auth/validators/auth.validator.js";
+import { email, phone } from "../../auth/validators/auth.validator.js";
 
 const fullName = Joi.string().trim().min(1).max(120);
 const ticketAccess = Joi.string().valid("ALL", "ASSIGNED");

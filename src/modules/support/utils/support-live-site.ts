@@ -5,7 +5,7 @@
 import { randomUUID } from "node:crypto";
 
 /** Where the portal lives. Emails, "See My tickets" links and the "Track my tickets" band point here. */
-export const SUPPORT_PORTAL_PATH = "/support/tickets";
+export const SUPPORT_PORTAL_PATH = "/my-tickets";
 
 type Section = { type: string };
 type Page = { id: string; slug: string; sections: Section[] };

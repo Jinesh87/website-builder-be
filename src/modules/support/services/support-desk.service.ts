@@ -2,13 +2,14 @@
  * Per-website help desk settings (on/off, ticket number prefix, categories) and the company's saved replies.
  * Only the owner changes them; staff can read them.
  */
-import { AppError } from "../../common/errors/AppError.js";
-import { logger } from "../../config/logger.js";
-import { prisma } from "../../config/prisma.js";
-import { Prisma } from "../../generated/prisma/client.js";
-import { purgeWebsitePages } from "../websites/services/purge-website-pages.js";
+import { ensurePortalDraftPage } from "./support-portal-page.js";
+import { AppError } from "../../../common/errors/AppError.js";
+import { logger } from "../../../config/logger.js";
+import { prisma } from "../../../config/prisma.js";
+import { Prisma } from "../../../generated/prisma/client.js";
+import { purgeWebsitePages } from "../../websites/services/purge-website-pages.js";
 import { assertCompanyWebsite, assertOwner } from "./support-access.js";
-import type { DeskSettingsView, SavedReplyView, SupportActor } from "./support.types.js";
+import type { DeskSettingsView, SavedReplyView, SupportActor } from "../types/support.types.js";
 
 export const MAX_CATEGORIES = 30;
 export const MAX_SAVED_REPLIES = 100;
@@ -40,6 +41,8 @@ export const supportDeskService = {
   async get(actor: SupportActor, websiteId: string): Promise<DeskSettingsView> {
     const site = await assertCompanyWebsite(actor, websiteId);
     const desk = await prisma.supportDesk.findUnique({ where: { websiteId } });
+    // Websites that had tickets on before the portal page existed get it here.
+    if (desk?.enabled) await ensurePortalDraftPage(websiteId, actor.clientId);
     return {
       websiteId,
       enabled: desk?.enabled ?? false,
@@ -63,7 +66,7 @@ export const supportDeskService = {
     }));
   },
 
-  /** Turning tickets on or off changes the live pages (sign-in, My tickets), so their cache is dropped. */
+  /** Turning tickets on adds the "My tickets" page (get); on or off changes the live pages, so their cache is dropped. */
   async update(actor: SupportActor, websiteId: string, input: { enabled: boolean; ticketPrefix: string }): Promise<DeskSettingsView> {
     assertOwner(actor);
     await assertCompanyWebsite(actor, websiteId);

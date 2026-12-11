@@ -1,5 +1,5 @@
 import Joi from "joi";
-import { email, phone } from "../auth/validators/auth.validator.js";
+import { email, phone } from "../../auth/validators/auth.validator.js";
 
 const id = Joi.string().guid();
 const status = Joi.string().valid("OPEN", "IN_PROGRESS", "WAITING_ON_CUSTOMER", "RESOLVED", "CLOSED");

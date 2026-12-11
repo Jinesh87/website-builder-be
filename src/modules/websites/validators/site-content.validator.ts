@@ -48,6 +48,8 @@ import {
   SECTION_BACKGROUNDS,
   SECTION_SPACINGS,
   SECTION_TYPES,
+  SUPPORT_PORTAL_PREVIEWS,
+  SUPPORT_PORTAL_VARIANTS,
   SUPPORT_TICKETS_VARIANTS,
   SUPPORT_TRACK_VARIANTS,
   SPACING_SIZES,
@@ -1894,6 +1896,8 @@ const SECTION_DATA: Record<SectionType, Joi.ObjectSchema> = {
     otherTileLabel: optionalText(40),
   }),
   support_portal: Joi.object({
+    variant: Joi.string().valid(...SUPPORT_PORTAL_VARIANTS).optional(),
+    preview: Joi.string().valid(...SUPPORT_PORTAL_PREVIEWS).optional(),
     heading: optionalText(160),
     text: optionalText(400),
     signInHeading: optionalText(160),

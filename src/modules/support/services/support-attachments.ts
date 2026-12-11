@@ -4,11 +4,10 @@
  */
 import { randomUUID } from "node:crypto";
 import type { Response } from "express";
-import { receiveFiles } from "../../common/middleware/receive-file.js";
-import { AppError } from "../../common/errors/AppError.js";
-import { deleteObject, openObjectStream, putObject } from "../../common/storage/object-storage.js";
-import { logger } from "../../config/logger.js";
-import type { UploadedFile } from "./support.types.js";
+import { AppError } from "../../../common/errors/AppError.js";
+import { deleteObject, openObjectStream, putObject } from "../../../common/storage/object-storage.js";
+import { logger } from "../../../config/logger.js";
+import type { UploadedFile } from "../types/support.types.js";
 
 export const MAX_ATTACHMENT_MB = 15;
 export const MAX_FILES_PER_MESSAGE = 5;
@@ -40,17 +39,6 @@ const ALLOWED: Record<string, string> = {
 };
 
 export const ALLOWED_EXTENSIONS = Object.keys(ALLOWED);
-
-/** Multipart middleware for message forms: text fields plus up to 5 files in "files". */
-export const receiveTicketFiles = receiveFiles({
-  maxBytes: MAX_ATTACHMENT_MB * 1024 * 1024,
-  maxFiles: MAX_FILES_PER_MESSAGE,
-  tooLarge: (mb) => ({ message: `Each file can be at most ${mb} MB.`, code: "FILE_TOO_LARGE" }),
-});
-
-export function uploadedFiles(raw: unknown): UploadedFile[] {
-  return Array.isArray(raw) ? (raw as UploadedFile[]) : [];
-}
 
 function extensionOf(fileName: string): string {
   const dot = fileName.lastIndexOf(".");

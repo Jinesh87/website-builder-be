@@ -1,6 +1,6 @@
-import { UserRole, UserStatus } from "../../common/constants/roles.js";
-import { AppError } from "../../common/errors/AppError.js";
-import { prisma } from "../../config/prisma.js";
+import { UserRole, UserStatus } from "../../../common/constants/roles.js";
+import { AppError } from "../../../common/errors/AppError.js";
+import { prisma } from "../../../config/prisma.js";
 
 /** Staff can't sign in while their company's owner login is suspended by the Super Admin. */
 export async function assertStaffCompanyActive(clientId: string | null): Promise<void> {

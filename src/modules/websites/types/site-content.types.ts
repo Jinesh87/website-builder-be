@@ -1333,8 +1333,15 @@ export type SupportTicketsData = {
   otherTileLabel?: string;
 };
 
+/** Mirrors frontend support-tickets-types.ts; values are only ever appended. */
+export const SUPPORT_PORTAL_VARIANTS = ["classic", "dashboard", "sidebar", "timeline", "minimal"] as const;
+export const SUPPORT_PORTAL_PREVIEWS = ["signin", "code", "list", "ticket", "new"] as const;
+
 /** The Support portal: sign in with an emailed code, then My tickets. */
 export type SupportPortalData = {
+  variant?: (typeof SUPPORT_PORTAL_VARIANTS)[number];
+  /** Which state the editor canvas shows; visitors always get the real one. */
+  preview?: (typeof SUPPORT_PORTAL_PREVIEWS)[number];
   heading?: string;
   text?: string;
   signInHeading?: string;

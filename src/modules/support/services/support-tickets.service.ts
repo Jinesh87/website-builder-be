@@ -1,10 +1,10 @@
 /** Tickets in the dashboard: list, open, reply or add an internal note, and change status, priority, category or assignee. */
-import { AppError } from "../../common/errors/AppError.js";
-import { prisma } from "../../config/prisma.js";
-import type { Prisma } from "../../generated/prisma/client.js";
+import { AppError } from "../../../common/errors/AppError.js";
+import { prisma } from "../../../config/prisma.js";
+import type { Prisma } from "../../../generated/prisma/client.js";
 import { assignablePeople, TICKET_NOT_FOUND, visibleTickets } from "./support-access.js";
 import { assertAllowedFiles, removeStoredFiles, sendTicketFile, storeTicketFiles } from "./support-attachments.js";
-import { messageSelect, summarySelect, toMessage, toSummary } from "./support-format.js";
+import { messageSelect, summarySelect, toMessage, toSummary } from "../utils/support-format.js";
 import { emailCustomer, notifyCompany, type TicketMailInfo } from "./support-notify.js";
 import type {
   SupportActor,
@@ -15,7 +15,7 @@ import type {
   TicketStatusCounts,
   TicketUpdateInput,
   UploadedFile,
-} from "./support.types.js";
+} from "../types/support.types.js";
 import type { Response } from "express";
 
 const STATUSES: SupportTicketStatus[] = ["OPEN", "IN_PROGRESS", "WAITING_ON_CUSTOMER", "RESOLVED", "CLOSED"];

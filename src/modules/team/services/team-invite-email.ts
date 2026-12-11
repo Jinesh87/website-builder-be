@@ -1,7 +1,7 @@
-import { env, isProduction } from "../../config/env.js";
-import { logger } from "../../config/logger.js";
-import { createPasswordResetToken, INVITE_TOKEN_TTL_SECONDS } from "../auth/utils/password-reset.js";
-import { emailService } from "../email/services/email.service.js";
+import { env, isProduction } from "../../../config/env.js";
+import { logger } from "../../../config/logger.js";
+import { createPasswordResetToken, INVITE_TOKEN_TTL_SECONDS } from "../../auth/utils/password-reset.js";
+import { emailService } from "../../email/services/email.service.js";
 
 /** Emails a new staff member a link to set their password. Returns whether the email was sent. */
 export async function sendStaffInvite(staff: { id: string; email: string; fullName: string }, businessName: string): Promise<boolean> {

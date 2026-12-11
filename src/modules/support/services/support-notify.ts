@@ -2,15 +2,15 @@
  * Emails about tickets, and the owner's bell notifications. Sending never fails the request: the ticket
  * or reply is saved even if email is down.
  */
-import { UserRole, UserStatus } from "../../common/constants/roles.js";
-import { env } from "../../config/env.js";
-import { logger } from "../../config/logger.js";
-import { prisma } from "../../config/prisma.js";
-import { emailService } from "../email/services/email.service.js";
-import { escapeHtml } from "../email/templates/email.templates.js";
-import { notificationService } from "../notifications/services/notification.service.js";
-import { websiteLiveInfo } from "../websites/services/live-base-url.js";
-import { SUPPORT_PORTAL_PATH } from "./support-live-site.js";
+import { UserRole, UserStatus } from "../../../common/constants/roles.js";
+import { env } from "../../../config/env.js";
+import { logger } from "../../../config/logger.js";
+import { prisma } from "../../../config/prisma.js";
+import { emailService } from "../../email/services/email.service.js";
+import { escapeHtml } from "../../email/templates/email.templates.js";
+import { notificationService } from "../../notifications/services/notification.service.js";
+import { websiteLiveInfo } from "../../websites/services/live-base-url.js";
+import { SUPPORT_PORTAL_PATH } from "../utils/support-live-site.js";
 
 export type TicketMailInfo = {
   id: string;
