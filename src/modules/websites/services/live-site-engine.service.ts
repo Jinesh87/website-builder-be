@@ -1,4 +1,5 @@
 import { APPOINTMENT_BOOKINGS_ENABLED } from "../../appointments/appointment-site.js";
+import { supportTicketsOpen, withSupportPortalPage } from "../../support/support-live-site.js";
 import { applyTempleContent } from "../../temple-schedule/temple-schedule-render.js";
 import { applyInstituteContent } from "../../institute/institute-live.js";
 import { readTempleFestivals, readTempleProgrammes } from "../../temple-schedule/temple-content.types.js";
@@ -53,6 +54,10 @@ type ShopRender = {
   list?: PublicShopList;
   /** The website takes appointments (no shop): sign-in and the account page show booking. */
   appointments?: true;
+  /** Support tickets are on: the account page shows My Tickets and Support sections take tickets. */
+  supportTickets?: true;
+  /** Visitor accounts without a shop (appointments or tickets only): no orders, cart or wishlist. */
+  noShop?: true;
   live: true;
 };
 
@@ -226,12 +231,13 @@ const renderStateSelect = {
   shopReturnDays: true,
   shopReturnGuidelines: true,
   appointmentsEnabled: true,
+  supportDesk: { select: { enabled: true } },
   templeSchedule: true,
   templeFestivals: true,
   instituteCourses: true,
   instituteWorkshops: true,
   templeProgrammes: true,
-  client: { select: { shopFeatureEnabled: true, appointmentsFeatureEnabled: true } },
+  client: { select: { shopFeatureEnabled: true, appointmentsFeatureEnabled: true, supportTicketsFeatureEnabled: true } },
   domains: {
     where: { status: DomainStatus.ACTIVE },
     orderBy: { isPrimary: "desc" as const },
@@ -674,11 +680,14 @@ Sitemap: ${domain}/sitemap.xml
     const pageSlug = institute.slug;
     const shopOpen = Boolean(website.shopEnabled && website.client.shopFeatureEnabled);
     const appointmentsOpen = APPOINTMENT_BOOKINGS_ENABLED && !shopOpen && Boolean(website.appointmentsEnabled && website.client.appointmentsFeatureEnabled);
-    const pages = shopOpen
+    const ticketsOpen = supportTicketsOpen(website);
+    const sitePages = shopOpen
       ? withShopperAuthPages(snapshot.pages, website.businessName || website.name)
       : appointmentsOpen
         ? withAppointmentCopy(withShopperAuthPages(snapshot.pages, website.businessName || website.name), website.businessName || website.name)
         : snapshot.pages;
+    // Support tickets have their own portal page (email-code sign-in), never the shop account pages.
+    const pages = ticketsOpen ? withSupportPortalPage(sitePages, website.businessName || website.name) : sitePages;
     const resolved = resolvePublishedPage(pages, pageSlug);
     if (!resolved) {
       const notFoundHtml = this.renderNotFoundHtml(identifier, website.name);
@@ -777,15 +786,18 @@ Sitemap: ${domain}/sitemap.xml
           ...(paged ? { list: paged.list } : {}),
           ...(picked.length > 0 ? { picked } : {}),
           ...(Object.keys(selection).length > 0 ? { selection } : {}),
+          ...(ticketsOpen ? { supportTickets: true as const } : {}),
           live: true,
         }
-      : appointmentsOpen
+      : appointmentsOpen || ticketsOpen
         ? {
             websiteId: website.id,
             authHref: authPage ? (authPage.slug === "/" ? "/" : authPage.slug) : "/login",
             accountHref: accountPage ? (accountPage.slug === "/" ? "/" : accountPage.slug) : "/account",
             products: [],
-            appointments: true,
+            ...(appointmentsOpen ? { appointments: true as const } : {}),
+            ...(ticketsOpen ? { supportTickets: true as const } : {}),
+            noShop: true,
             live: true,
           }
         : undefined;

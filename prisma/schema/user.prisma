@@ -49,6 +49,9 @@ model User {
   websiteEnquiryActivity WebsiteEnquiryActivity[] @relation("WebsiteEnquiryActivityActor")
   questionnaireActivity QuestionnaireActivity[] @relation("QuestionnaireActivityActor")
   partner              Partner?                 @relation("PartnerUser")
+  staffMember          StaffMember?             @relation("StaffMemberUser")
+  assignedTickets      SupportTicket[]          @relation("SupportTicketAssignee")
+  supportMessages      SupportTicketMessage[]   @relation("SupportMessageAuthor")
   partnerReferrals     PartnerReferral[]        @relation("PartnerReferralUser")
 
   @@index([email])

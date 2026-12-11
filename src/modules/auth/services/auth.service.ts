@@ -17,6 +17,7 @@ import { prisma } from "../../../config/prisma.js";
 import { Prisma, type User } from "../../../generated/prisma/client.js";
 import { emailService } from "../../email/services/email.service.js";
 import { partnerService } from "../../partner/services/partner.service.js";
+import { assertStaffCompanyActive } from "../../team/staff-company.js";
 import type {
   AuthResult,
   ChangePasswordInput,
@@ -52,7 +53,7 @@ import {
 } from "../utils/verification-code.js";
 
 type UserWithClient = User & {
-  client: { id: string; businessName: string; shopFeatureEnabled: boolean; websites: { id: string }[] } | null;
+  client: { id: string; businessName: string; shopFeatureEnabled: boolean; supportTicketsFeatureEnabled: boolean; websites: { id: string }[] } | null;
 };
 
 /** `websites` holds at most one shop with the POS till on, so the session knows whether to show POS. */
@@ -61,6 +62,7 @@ const clientSelect = {
     id: true,
     businessName: true,
     shopFeatureEnabled: true,
+    supportTicketsFeatureEnabled: true,
     websites: { where: { shopEnabled: true, shopPosEnabled: true }, select: { id: true }, take: 1 },
   },
 } as const;
@@ -92,6 +94,7 @@ function toPublicUser(user: UserWithClient): PublicUser {
           businessName: user.client.businessName,
           shopFeatureEnabled: user.client.shopFeatureEnabled,
           posEnabled: user.client.shopFeatureEnabled && user.client.websites.length > 0,
+          supportTicketsFeatureEnabled: user.client.supportTicketsFeatureEnabled,
         }
       : null,
     createdAt: user.createdAt.toISOString(),
@@ -608,6 +611,7 @@ export class AuthService {
   }
 
   private async createSession(user: UserWithClient, remember: boolean): Promise<AuthResult> {
+    if (user.role === UserRole.STAFF) await assertStaffCompanyActive(user.clientId);
     if ((user.role === UserRole.CLIENT || user.role === UserRole.PARTNER) && !user.clientId) {
       const newClient = await prisma.client.create({
         data: {

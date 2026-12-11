@@ -1,0 +1,24 @@
+/// Which support tickets a staff member can see.
+enum StaffTicketAccess {
+  /// Every ticket of the company's websites.
+  ALL
+  /// Only tickets assigned to them.
+  ASSIGNED
+}
+
+/// A staff login a client owner added on their Team page. The login itself is a User with role STAFF
+/// (status SUSPENDED while disabled); this row holds what the staff member may do.
+model StaffMember {
+  id           String            @id @default(uuid()) @db.Uuid
+  userId       String            @unique @db.Uuid
+  clientId     String            @db.Uuid
+  ticketAccess StaffTicketAccess @default(ASSIGNED)
+  createdAt    DateTime          @default(now()) @db.Timestamptz(6)
+  updatedAt    DateTime          @updatedAt @db.Timestamptz(6)
+
+  user   User   @relation("StaffMemberUser", fields: [userId], references: [id], onDelete: Cascade)
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId])
+  @@map("staff_members")
+}

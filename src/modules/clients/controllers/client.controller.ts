@@ -47,6 +47,15 @@ export class ClientController {
     }
   };
 
+  setSupportTicketsFeature = async (req: Request<IdParams>, res: Response, next: NextFunction) => {
+    try {
+      const { supportTicketsFeatureEnabled } = req.body as { supportTicketsFeatureEnabled: boolean };
+      res.json({ client: await clientService.setSupportTicketsFeature(req.params.id, supportTicketsFeatureEnabled, req.user!.id) });
+    } catch (error) {
+      next(error);
+    }
+  };
+
   setNewsletterFeature = async (req: Request<IdParams>, res: Response, next: NextFunction) => {
     try {
       const { newsletterFeatureEnabled } = req.body as { newsletterFeatureEnabled: boolean };

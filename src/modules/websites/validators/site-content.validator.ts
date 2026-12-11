@@ -48,6 +48,8 @@ import {
   SECTION_BACKGROUNDS,
   SECTION_SPACINGS,
   SECTION_TYPES,
+  SUPPORT_TICKETS_VARIANTS,
+  SUPPORT_TRACK_VARIANTS,
   SPACING_SIZES,
   type SectionType,
   BLOG_DETAIL_DESIGNS,
@@ -1872,6 +1874,37 @@ const SECTION_DATA: Record<SectionType, Joi.ObjectSchema> = {
     newsletterDescription: optionalText(320),
   }),
   showcase: showcaseSchema({ text, optionalText, image, link, columns }),
+  support_tickets: Joi.object({
+    variant: Joi.string().valid(...SUPPORT_TICKETS_VARIANTS).optional(),
+    heading: optionalText(160),
+    text: optionalText(600),
+    submitLabel: optionalText(40),
+    successHeading: optionalText(120),
+    successText: optionalText(400),
+    showMyTicketsLink: Joi.boolean().optional(),
+    stepsHeading: optionalText(80),
+    steps: Joi.array()
+      .items(Joi.object({ title: text(80).required(), text: optionalText(200) }))
+      .max(5)
+      .optional(),
+    contactEmail: Joi.string().trim().max(120).allow("").optional(),
+    contactPhone: Joi.string().trim().max(40).allow("").optional(),
+    hours: optionalText(80),
+    tilesHeading: optionalText(120),
+    otherTileLabel: optionalText(40),
+  }),
+  support_portal: Joi.object({
+    heading: optionalText(160),
+    text: optionalText(400),
+    signInHeading: optionalText(160),
+    signInText: optionalText(400),
+  }),
+  support_track: Joi.object({
+    variant: Joi.string().valid(...SUPPORT_TRACK_VARIANTS).optional(),
+    heading: optionalText(160),
+    text: optionalText(300),
+    buttonLabel: optionalText(40),
+  }),
 };
 
 /** Content schema of each section type; the single source for validation and the AI field catalog. */

@@ -8,6 +8,7 @@ import { authService } from "../../auth/services/auth.service.js";
 import { revokePasswordResetToken } from "../../auth/utils/password-reset.js";
 import { emailTaken } from "../../auth/utils/login-email.js";
 import { adminConsent } from "../../whatsapp/services/whatsapp-consent.js";
+import { signOutCompanyStaff } from "../../team/staff-company.js";
 import { purgeWebsitePages } from "../../websites/services/purge-website-pages.js";
 import type {
   ClientDetailsInput,
@@ -50,6 +51,7 @@ function toView(client: ClientWithOwner): ClientView {
     chatbotFeatureEnabled: client.chatbotFeatureEnabled,
     languagesFeatureEnabled: client.languagesFeatureEnabled,
     newsletterFeatureEnabled: client.newsletterFeatureEnabled,
+    supportTicketsFeatureEnabled: client.supportTicketsFeatureEnabled,
     createdAt: client.createdAt.toISOString(),
     updatedAt: client.updatedAt.toISOString(),
     owner: owner
@@ -199,6 +201,14 @@ export class ClientService {
     return this.get(id);
   }
 
+  /** Support tickets and the Team page; staff keep their logins while off but can do nothing. */
+  async setSupportTicketsFeature(id: string, supportTicketsFeatureEnabled: boolean, actorId: string): Promise<ClientView> {
+    await this.findOrThrow(id);
+    await prisma.client.update({ where: { id }, data: { supportTicketsFeatureEnabled } });
+    logger.info({ clientId: id, actorId, supportTicketsFeatureEnabled }, "Client support tickets feature updated");
+    return this.get(id);
+  }
+
   async update(id: string, input: ClientDetailsInput, actorId: string): Promise<ClientView> {
     const client = await this.findOrThrow(id);
     const owner = client.users[0];
@@ -274,6 +284,7 @@ export class ClientService {
     }
     await prisma.user.update({ where: { id: owner.id }, data: { status: UserStatus.SUSPENDED } });
     await authService.revokeAllSessions(owner.id);
+    await signOutCompanyStaff(id);
     logger.info({ clientId: id, actorId }, "Client suspended");
     return this.get(id);
   }
