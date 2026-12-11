@@ -1,6 +1,6 @@
 import Joi from "joi";
 
-const email = Joi.string().trim().lowercase().email().max(255);
+export const email = Joi.string().trim().lowercase().email().max(255);
 
 /** bcrypt only uses the first 72 bytes, so cap the length there. */
 export const password = Joi.string()
@@ -28,7 +28,7 @@ export const username = Joi.string()
       "Use lowercase letters, numbers, dots, dashes or underscores, starting and ending with a letter or number",
   });
 
-const phone = Joi.string()
+export const phone = Joi.string()
   .trim()
   .pattern(/^\+?[0-9 ()-]{7,20}$/)
   .allow("")

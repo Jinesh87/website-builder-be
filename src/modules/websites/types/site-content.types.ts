@@ -213,6 +213,9 @@ export const SECTION_TYPES = [
   "account",
   "imported_html",
   "showcase",
+  "support_tickets",
+  "support_track",
+  "support_portal",
 ] as const;
 
 /** Mirrors frontend/src/site-kit/types.ts. Stored in site data, so values are only ever appended. */
@@ -1303,6 +1306,54 @@ export type SectionDataMap = {
   account: AccountData;
   imported_html: ImportedHtmlData;
   showcase: ShowcaseData;
+  support_tickets: SupportTicketsData;
+  support_track: SupportTrackData;
+  support_portal: SupportPortalData;
+};
+
+/** Mirrors frontend support-tickets-types.ts; values are only ever appended. */
+export const SUPPORT_TICKETS_VARIANTS = ["card", "split", "help-centre", "compact", "banner"] as const;
+export const SUPPORT_TRACK_VARIANTS = ["light", "brand"] as const;
+
+/** The live "Raise a ticket" form section. */
+export type SupportTicketsData = {
+  variant?: (typeof SUPPORT_TICKETS_VARIANTS)[number];
+  heading?: string;
+  text?: string;
+  submitLabel?: string;
+  successHeading?: string;
+  successText?: string;
+  showMyTicketsLink?: boolean;
+  stepsHeading?: string;
+  steps?: { title: string; text?: string }[];
+  contactEmail?: string;
+  contactPhone?: string;
+  hours?: string;
+  tilesHeading?: string;
+  otherTileLabel?: string;
+};
+
+/** Mirrors frontend support-tickets-types.ts; values are only ever appended. */
+export const SUPPORT_PORTAL_VARIANTS = ["classic", "dashboard", "sidebar", "timeline", "minimal"] as const;
+export const SUPPORT_PORTAL_PREVIEWS = ["signin", "code", "list", "ticket", "new"] as const;
+
+/** The Support portal: sign in with an emailed code, then My tickets. */
+export type SupportPortalData = {
+  variant?: (typeof SUPPORT_PORTAL_VARIANTS)[number];
+  /** Which state the editor canvas shows; visitors always get the real one. */
+  preview?: (typeof SUPPORT_PORTAL_PREVIEWS)[number];
+  heading?: string;
+  text?: string;
+  signInHeading?: string;
+  signInText?: string;
+};
+
+/** Slim "Track my tickets" band linking to My tickets. */
+export type SupportTrackData = {
+  variant?: (typeof SUPPORT_TRACK_VARIANTS)[number];
+  heading?: string;
+  text?: string;
+  buttonLabel?: string;
 };
 
 /** One editable text node extracted from an imported HTML page. */

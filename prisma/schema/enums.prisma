@@ -2,6 +2,8 @@ enum UserRole {
   SUPER_ADMIN
   CLIENT
   PARTNER
+  /// A client's team member (Team page): signs in to a limited dashboard (support tickets only).
+  STAFF
 }
 
 enum UserStatus {

@@ -12,13 +12,14 @@ const MAX_ATTEMPTS = 5;
  * "login" codes are keyed by the login challenge id rather than the user id, so two people sharing
  * one login (the Super Admin) don't overwrite each other's codes.
  */
-export type VerificationPurpose = "signup" | "email-change" | "shop-signup" | "login";
+export type VerificationPurpose = "signup" | "email-change" | "shop-signup" | "login" | "support-login";
 
 const KEY_PREFIX: Record<VerificationPurpose, string> = {
   signup: "auth:verify",
   "email-change": "auth:email-change",
   "shop-signup": "shop:verify",
   login: "auth:login-otp",
+  "support-login": "support:login",
 };
 
 const codeKey = (userId: string, purpose: VerificationPurpose) => `${KEY_PREFIX[purpose]}:code:${userId}`;

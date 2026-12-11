@@ -18,6 +18,8 @@ model Client {
   languagesFeatureEnabled Boolean @default(false)
   /// When true, the client's websites collect newsletter subscribers and can send newsletters (Super Admin switch).
   newsletterFeatureEnabled Boolean @default(false)
+  /// When true, the client may turn support tickets on for their websites and add staff (Super Admin switch).
+  supportTicketsFeatureEnabled Boolean @default(false)
   /// When true, the client may use their own OpenAI key (Super Admin switch).
   ownAiKeyFeatureEnabled Boolean @default(false)
   /// The client's own OpenAI key, encrypted (secret-box). Used instead of the platform key while the switch is on; no connects charged.
@@ -56,6 +58,8 @@ model Client {
   notifications        Notification[]
   questionnaires       Questionnaire[]
   partnerReferrals     PartnerReferral[]    @relation("PartnerReferralClient")
+  staffMembers         StaffMember[]
+  supportSavedReplies  SupportSavedReply[]
 
   @@map("clients")
 }

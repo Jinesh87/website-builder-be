@@ -117,6 +117,9 @@ model Website {
   appointmentBookings     AppointmentBooking[]
   appointmentSettings     AppointmentSettings?
   chatbot                 ChatbotConfig?
+  supportDesk             SupportDesk?
+  supportCategories       SupportCategory[]
+  supportTickets          SupportTicket[]
   languageConfig          SiteLanguageConfig?
   translations            SiteTranslation[]
   newsletterSubscribers   NewsletterSubscriber[]

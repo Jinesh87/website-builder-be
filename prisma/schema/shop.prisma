@@ -194,6 +194,7 @@ model ShopCustomer {
   couponRedemptions ShopCouponRedemption[]
   whatsappMessages  ShopWhatsAppMessage[]
   appointments      AppointmentBooking[]
+  supportTickets    SupportTicket[]
 
   @@unique([websiteId, email])
   @@index([websiteId, status])
