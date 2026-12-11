@@ -23,6 +23,10 @@ model Website {
   /// Each one has its own page on the live site and a linked shop product for its fees. Null for every other website.
   instituteCourses   Json?
   instituteWorkshops Json?
+  /// Jewellery Brand template: collections and design portfolio managed in admin (Shop → Collections / Portfolio).
+  /// Each one has its own page on the live site. Null for every other website.
+  jewelleryCollections Json?
+  jewelleryPortfolio   Json?
   /// When true, shoppers can cart and checkout without creating an account.
   shopAllowGuestCheckout Boolean        @default(false)
   /// When true, the shop owner can sell in store from the POS till (Shop → POS).

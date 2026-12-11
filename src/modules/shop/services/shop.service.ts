@@ -29,6 +29,7 @@ import type {
   ShopVariantView,
 } from "../types/shop.types.js";
 import { assertBarcodesFree } from "../utils/shop-barcodes.js";
+import { readProductDetails } from "../utils/product-details.js";
 
 /** Most categories and products one shop may have. */
 export const MAX_CATEGORIES = 500;
@@ -87,6 +88,7 @@ function toProduct(product: ProductRow): ShopProductView {
     priceIncludesGst: product.priceIncludesGst ?? null,
     returnsEnabled: product.returnsEnabled,
     needsDelivery: product.needsDelivery,
+    details: readProductDetails(product.details),
     diet: product.diet === "veg" || product.diet === "nonveg" ? product.diet : null,
     returnDays: product.returnDays,
     optionSets: readOptionSets(product.optionSets),
@@ -172,6 +174,7 @@ export function toPublicProduct(
     categoryName: product.category?.name ?? "",
     ...(product.category?.group ? { categoryGroup: product.category.group } : {}),
     ...(product.diet === "veg" || product.diet === "nonveg" ? { diet: product.diet } : {}),
+    ...(readProductDetails(product.details).length ? { details: readProductDetails(product.details) } : {}),
     gstPercent: gst.gstPercent,
     priceIncludesGst: gst.priceIncludesGst,
     returnDays: effectiveReturnDays(shop.shopReturnDays, product),
@@ -461,6 +464,7 @@ export class ShopService {
           returnsEnabled: input.returnsEnabled !== false,
           returnDays: input.returnDays ?? null,
           needsDelivery: input.needsDelivery !== false,
+          details: readProductDetails(input.details) as Prisma.InputJsonValue,
           ...(input.diet !== undefined ? { diet: input.diet || null } : {}),
           optionSets: expanded.stored as Prisma.InputJsonValue,
           images: images as Prisma.InputJsonValue,
@@ -531,6 +535,7 @@ export class ShopService {
           returnsEnabled: input.returnsEnabled !== false,
           returnDays: input.returnDays ?? null,
           ...(input.needsDelivery !== undefined ? { needsDelivery: input.needsDelivery } : {}),
+          ...(input.details !== undefined ? { details: readProductDetails(input.details) as Prisma.InputJsonValue } : {}),
           ...(input.diet !== undefined ? { diet: input.diet || null } : {}),
           optionSets: expanded.stored as Prisma.InputJsonValue,
           images: images as Prisma.InputJsonValue,

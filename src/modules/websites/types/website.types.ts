@@ -42,6 +42,8 @@ export type WebsiteSummary = {
   hasInstitute: boolean;
   /** Made from the Fashion Institute template before Courses / Workshops existed: Shop offers to set them up. */
   canSetUpInstitute: boolean;
+  /** Jewellery Brand template: Shop shows Collections and Portfolio sections. */
+  hasJewellery: boolean;
   /** Super Admin has allowed this company to take appointments. */
   appointmentsFeatureEnabled: boolean;
   /** The company may turn the AI chatbot on for its websites. */

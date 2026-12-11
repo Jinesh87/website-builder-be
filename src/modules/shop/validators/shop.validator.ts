@@ -1,5 +1,6 @@
 import Joi from "joi";
 import { PAYMENT_LOG_KINDS } from "../utils/shop-payment-log.js";
+import { PRODUCT_DETAIL_LABEL_MAX, PRODUCT_DETAIL_VALUE_MAX, PRODUCT_DETAILS_MAX } from "../utils/product-details.js";
 
 export const shopCategorySchema = Joi.object({
   name: Joi.string().trim().min(1).max(80).required().messages({
@@ -131,6 +132,11 @@ export const shopProductSchema = Joi.object({
   priceIncludesGst: Joi.boolean().allow(null).optional(),
   returnsEnabled: Joi.boolean().optional(),
   needsDelivery: Joi.boolean().optional(),
+  details: Joi.array()
+    .items(Joi.object({ label: Joi.string().trim().max(PRODUCT_DETAIL_LABEL_MAX).allow(""), value: Joi.string().trim().max(PRODUCT_DETAIL_VALUE_MAX).allow("") }))
+    .max(PRODUCT_DETAILS_MAX)
+    .optional()
+    .messages({ "array.max": `A product can have up to ${PRODUCT_DETAILS_MAX} detail rows` }),
   diet: Joi.string().valid("veg", "nonveg").allow(null, "").optional(),
   returnDays: Joi.number().integer().min(1).max(365).allow(null).optional().messages({
     "number.min": "Return window must be at least 1 day",

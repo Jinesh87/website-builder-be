@@ -1,6 +1,7 @@
 import { APPOINTMENT_BOOKINGS_ENABLED } from "../../appointments/appointment-site.js";
 import { applyTempleContent } from "../../temple-schedule/temple-schedule-render.js";
 import { applyInstituteContent } from "../../institute/institute-live.js";
+import { applyJewelleryContent } from "../../jewellery/jewellery-live.js";
 import { readTempleFestivals, readTempleProgrammes } from "../../temple-schedule/temple-content.types.js";
 import { liveProgrammes } from "../../temple-schedule/temple-programme-progress.js";
 import { readTempleSchedule } from "../../temple-schedule/temple-schedule.types.js";
@@ -230,6 +231,8 @@ const renderStateSelect = {
   templeFestivals: true,
   instituteCourses: true,
   instituteWorkshops: true,
+  jewelleryCollections: true,
+  jewelleryPortfolio: true,
   templeProgrammes: true,
   client: { select: { shopFeatureEnabled: true, appointmentsFeatureEnabled: true } },
   domains: {
@@ -670,9 +673,15 @@ Sitemap: ${domain}/sitemap.xml
       courses: website.instituteCourses,
       workshops: website.instituteWorkshops,
     });
-    const snapshot = institute.snapshot;
-    const pageSlug = institute.slug;
     const shopOpen = Boolean(website.shopEnabled && website.client.shopFeatureEnabled);
+    // Jewellery sites: collections and designs from admin; /collection-<id> and /project-<id> fill the shared pages.
+    // Collections and portfolio belong to the shop: with it off only the brand pages stay.
+    const jewellery = await applyJewelleryContent(website.id, institute.snapshot, institute.slug, {
+      collections: website.jewelleryCollections,
+      portfolio: website.jewelleryPortfolio,
+    }, shopOpen);
+    const snapshot = jewellery.snapshot;
+    const pageSlug = jewellery.slug;
     const appointmentsOpen = APPOINTMENT_BOOKINGS_ENABLED && !shopOpen && Boolean(website.appointmentsEnabled && website.client.appointmentsFeatureEnabled);
     const pages = shopOpen
       ? withShopperAuthPages(snapshot.pages, website.businessName || website.name)

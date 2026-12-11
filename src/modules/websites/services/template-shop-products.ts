@@ -13,13 +13,16 @@ import type { ShopOptionSetInput } from "../../shop/types/shop.types.js";
 import type { TemplateSampleProduct } from "../../../seeder/design-library/templates.js";
 
 function slugify(name: string): string {
-  return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || "item";
+  // "Lumière" → "lumiere", not "lumi-re".
+  return name.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || "item";
 }
 
 function optionSet(product: TemplateSampleProduct): ShopOptionSetInput {
   const pricePaise = Math.round(product.price * 100);
   const option = product.option;
   if (!option) return { pricePaise, costPaise: 0, options: [] };
+  // A second choice (e.g. ring Size and Metal): every combination has the product's price.
+  if (product.moreOptions?.length) return { pricePaise, costPaise: 0, options: [option, ...product.moreOptions].map(({ name, values }) => ({ name, values })) };
   const overrides = (option.prices ?? [])
     .map((price, index) => ({ key: variantKey([option.values[index] ?? ""]), pricePaise: Math.round(price * 100) }))
     .filter((row, index) => option.values[index] !== undefined && row.pricePaise !== pricePaise);
@@ -107,6 +110,7 @@ export async function createTemplateProducts(
         clientId,
         categoryId: category ?? null,
         needsDelivery: product.needsDelivery !== false,
+        ...(product.details?.length ? { details: product.details as Prisma.InputJsonValue } : {}),
         variants: {
           create: variants.map((variant, order) => ({
             id: randomUUID(),

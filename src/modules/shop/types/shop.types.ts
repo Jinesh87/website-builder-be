@@ -1,3 +1,4 @@
+import type { ProductDetail } from "../utils/product-details.js";
 export type ShopOptionInput = {
   name: string;
   values: string[];
@@ -67,6 +68,8 @@ export type ShopProductInput = {
   returnsEnabled?: boolean;
   /** False for course fees, workshop seats and other things nobody delivers. Defaults to true. */
   needsDelivery?: boolean;
+  /** Details table rows (label → value); omit to keep the saved ones. */
+  details?: ProductDetail[];
   /** "veg" / "nonveg" food mark; null or empty clears it. */
   diet?: ProductDiet | null;
   /** Null/omitted = use the shop default return window. */
@@ -180,6 +183,7 @@ export type ShopProductView = {
   returnsEnabled: boolean;
   /** False: nothing to deliver, so a cart of only these needs no address. */
   needsDelivery: boolean;
+  details: ProductDetail[];
   /** Null = use the shop default return window. */
   returnDays: number | null;
   diet: ProductDiet | null;
@@ -209,6 +213,8 @@ export type PublicShopProduct = {
   categoryName: string;
   /** The category's shelf group, e.g. "Fresh meat"; absent when it has none. */
   categoryGroup?: string;
+  /** Details table rows (metal, purity, …); absent when there are none. */
+  details?: ProductDetail[];
   /** Veg / non-veg food mark; absent when not set. */
   diet?: ProductDiet;
   gstPercent: number;
