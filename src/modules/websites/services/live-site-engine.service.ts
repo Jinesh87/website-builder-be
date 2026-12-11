@@ -675,7 +675,7 @@ Sitemap: ${domain}/sitemap.xml
     });
     const shopOpen = Boolean(website.shopEnabled && website.client.shopFeatureEnabled);
     // Jewellery sites: collections and designs from admin; /collection-<id> and /project-<id> fill the shared pages.
-    // With the shop off they keep everything but the shop pages, links and icons.
+    // Collections and portfolio belong to the shop: with it off only the brand pages stay.
     const jewellery = await applyJewelleryContent(website.id, institute.snapshot, institute.slug, {
       collections: website.jewelleryCollections,
       portfolio: website.jewelleryPortfolio,

@@ -64,7 +64,7 @@ export async function applyJewelleryContent<S extends PublishSnapshot>(
   snapshot: S,
   slug: string,
   stored: { collections: unknown; portfolio: unknown },
-  /** Shop on (website switch and client feature). Off: no shop pages, links, icons or "View in shop". */
+  /** Shop on (website switch and client feature). Off: no shop, collections or portfolio pages, links or icons. */
   shopOpen = true,
 ): Promise<{ snapshot: S; slug: string }> {
   const collections = readJewelleryCollections(stored.collections);
