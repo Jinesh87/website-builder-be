@@ -108,6 +108,7 @@ function languageSwitcher(codes: string[], current: string, href: (code: string)
 const SWITCHER_CSS = [
   ".wb-lang{position:fixed;left:16px;bottom:16px;z-index:2147482000;font-family:inherit;font-size:14px;font-weight:500;line-height:1.2;color:var(--color-text,#111)}",
   ".wb-lang.in-header{position:relative;left:auto;bottom:auto;z-index:50}",
+  "body:has([data-wb-menu]:not([hidden])) .wb-lang:not(.in-header){display:none}",
   ".wb-lang summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:pointer;padding:8px 12px;border-radius:999px;border:1px solid rgba(0,0,0,.12);background:var(--color-background,#fff);box-shadow:0 4px 14px rgba(0,0,0,.12)}",
   ".wb-lang.in-header summary{box-shadow:none;padding:6px 10px}",
   ".wb-lang summary::-webkit-details-marker{display:none}",
