@@ -112,6 +112,8 @@ export const AI_MODEL_PRICING: readonly ModelPrice[] = [
   { id: IMAGE_GENERATION_MODEL, inputPerMillion: 8, outputPerMillion: 30 },
   // Website chatbot knowledge search; embeddings have no output tokens.
   { id: "text-embedding-3-small", inputPerMillion: 0.02, outputPerMillion: 0 },
+  // Website chatbot voice messages: audio input tokens, text output tokens (about $0.003 a minute).
+  { id: "gpt-4o-mini-transcribe", inputPerMillion: 3, outputPerMillion: 5 },
 ];
 
 /** `AI_MODEL_PRICING` with the Super Admin's prices applied. */

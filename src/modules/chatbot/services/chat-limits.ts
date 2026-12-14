@@ -19,6 +19,8 @@ const dayKey = (websiteId: string) => `chatbot:day:${websiteId}:${shopToday()}`;
 export const chatLimits = {
   /** New conversations started from one IP address this hour. */
   newChat: (ip: string) => hit(`chatbot:new:${ip}`, 60 * 60),
+  /** Voice messages turned into text for one IP address this hour. */
+  voice: (ip: string) => hit(`chatbot:voice:${ip}`, 60 * 60),
   /** Messages in one conversation this minute. */
   perMinute: (sessionId: string) => hit(`chatbot:min:${sessionId}`, 60),
   /** Visitor messages on a website today (Indian time). */

@@ -14,5 +14,6 @@ export function readAppearance(value: unknown): ChatbotAppearance {
     avatarUrl: typeof stored.avatarUrl === "string" ? stored.avatarUrl : "",
     suggestions: Array.isArray(stored.suggestions) ? stored.suggestions.filter((item): item is string => typeof item === "string") : [],
     hideOnMobile: stored.hideOnMobile === true,
+    voiceInput: stored.voiceInput !== false,
   };
 }
