@@ -23,6 +23,9 @@ export type PublicUser = {
     appointmentsFeatureEnabled: boolean;
     /** Super Admin switch: support tickets and the Team page. */
     supportTicketsFeatureEnabled: boolean;
+    /** Super Admin switches: AI chatbot and newsletter (show their menus). */
+    chatbotFeatureEnabled: boolean;
+    newsletterFeatureEnabled: boolean;
   } | null;
   createdAt: string;
 };
