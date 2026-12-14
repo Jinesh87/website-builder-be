@@ -22,7 +22,7 @@ export async function sendDueReminders(now = new Date()): Promise<number> {
     where: { status: "CONFIRMED", reminderSentAt: null, startsAt: { gt: now, lte: new Date(now.getTime() + MAX_REMINDER_HOURS * 3_600_000) } },
     orderBy: { startsAt: "asc" },
     take: BATCH,
-    select: { id: true, websiteId: true, fullName: true, email: true, startsAt: true, endsAt: true, website: { select: { appointmentSettings: { select: { reminderHours: true } } } } },
+    select: { id: true, websiteId: true, fullName: true, email: true, phone: true, whatsappUpdates: true, startsAt: true, endsAt: true, website: { select: { appointmentSettings: { select: { reminderHours: true } } } } },
   });
   let sent = 0;
   for (const booking of due) {
