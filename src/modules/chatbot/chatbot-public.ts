@@ -4,6 +4,7 @@ import { rateLimit } from "../../common/middleware/rate-limit.js";
 import { prisma } from "../../config/prisma.js";
 import { openChatStream } from "./chat-stream-response.js";
 import { chatHistorySchema, chatMessageSchema } from "./chatbot.validator.js";
+import { handleVoiceRequest, VOICE_PATH } from "./chatbot-voice-public.js";
 import { answerMessage, conversationHistory } from "./services/chat.service.js";
 
 /** Chat API paths on a live site's own host (and under /live/:subdomain for previews). */
@@ -15,7 +16,7 @@ const messageLimit = rateLimit({ name: "site-chat", max: 30, windowSeconds: 60 }
 const historyLimit = rateLimit({ name: "site-chat-history", max: 60, windowSeconds: 60 });
 
 export function isChatRequest(req: Request): boolean {
-  return req.method === "POST" && (req.path === MESSAGE_PATH || req.path === HISTORY_PATH);
+  return req.method === "POST" && (req.path === MESSAGE_PATH || req.path === HISTORY_PATH || req.path === VOICE_PATH);
 }
 
 async function publishedWebsiteId(identifier: string): Promise<string | null> {
@@ -34,6 +35,18 @@ async function publishedWebsiteId(identifier: string): Promise<string | null> {
 
 /** Handles a chat request for the site `identifier` (subdomain or custom domain). */
 export function handleChatRequest(identifier: string, req: Request, res: Response, next: NextFunction): void {
+  if (req.path === VOICE_PATH) {
+    publishedWebsiteId(identifier)
+      .then((websiteId) => {
+        if (!websiteId) {
+          res.status(404).json({ error: { code: "NOT_FOUND", message: "Website not found" } });
+          return;
+        }
+        handleVoiceRequest(websiteId, req, res, next);
+      })
+      .catch(next);
+    return;
+  }
   const isMessage = req.path === MESSAGE_PATH;
   (isMessage ? messageLimit : historyLimit)(req, res, (limitError?: unknown) => {
     if (limitError) return next(limitError);

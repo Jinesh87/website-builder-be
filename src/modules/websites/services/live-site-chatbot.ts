@@ -10,6 +10,8 @@ export type ChatWidgetConfig = {
   basePath: string;
   messageUrl: string;
   historyUrl: string;
+  /** Where the mic button sends recordings; absent when voice messages are off. */
+  voiceUrl?: string;
   /** localStorage key for the visitor's conversation token. */
   storageKey: string;
 };
@@ -39,13 +41,15 @@ export async function chatbotBodyTags(websiteId: string, pageSlug: string, baseP
     },
   });
   if (!config?.enabled || !config.website.client.chatbotFeatureEnabled || config.hiddenOnSlugs.includes(pageSlug)) return "";
+  const appearance = readAppearance(config.appearance);
   const widget: ChatWidgetConfig = {
     botName: config.botName,
     welcomeMessage: config.welcomeMessage,
-    appearance: readAppearance(config.appearance),
+    appearance,
     basePath,
     messageUrl: `${basePath}/_wb/chat/message`,
     historyUrl: `${basePath}/_wb/chat/history`,
+    ...(appearance.voiceInput ? { voiceUrl: `${basePath}/_wb/chat/voice` } : {}),
     storageKey: `wb-chat:${websiteId}`,
   };
   const query = assetsVersion ? `?v=${encodeURIComponent(assetsVersion)}` : "";

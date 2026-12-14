@@ -32,6 +32,7 @@ export const chatbotSettingsSchema = Joi.object({
     ),
     suggestions: Joi.array().max(CHATBOT_LIMITS.suggestions).items(Joi.string().trim().min(1).max(80)),
     hideOnMobile: Joi.boolean(),
+    voiceInput: Joi.boolean(),
   }),
   hiddenOnSlugs: Joi.array().max(200).items(Joi.string().trim().max(160)),
   dailyMessageLimit: Joi.number().integer().min(CHATBOT_LIMITS.dailyMin).max(CHATBOT_LIMITS.dailyMax),

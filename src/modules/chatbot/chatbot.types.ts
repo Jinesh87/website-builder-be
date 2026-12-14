@@ -22,6 +22,8 @@ export type ChatbotAppearance = {
   /** Questions offered before the visitor types, at most MAX_SUGGESTIONS. */
   suggestions: string[];
   hideOnMobile: boolean;
+  /** Mic button: visitors can speak a message (turned into text they check before sending). */
+  voiceInput: boolean;
 };
 
 export type ChatbotFaq = { question: string; answer: string };
@@ -35,11 +37,16 @@ export const DEFAULT_APPEARANCE: ChatbotAppearance = {
   avatarUrl: "",
   suggestions: [],
   hideOnMobile: false,
+  voiceInput: true,
 };
 
 export const CHATBOT_LIMITS = {
   /** Characters in one visitor message. */
-  messageChars: 500,
+  messageChars: 4000,
+  /** Longest voice message in seconds (about 600 words, so the text fits messageChars). */
+  voiceSeconds: 240,
+  /** Voice messages one IP address can turn into text per hour. */
+  voicePerHourPerIp: 30,
   /** Visitor messages per conversation. */
   messagesPerConversation: 50,
   /** Visitor messages per conversation per minute. */
