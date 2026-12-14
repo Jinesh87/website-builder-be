@@ -1,4 +1,5 @@
 import { APPOINTMENT_BOOKINGS_ENABLED } from "../../appointments/appointment-site.js";
+import { productPageSeo } from "./live-product-seo.js";
 import { supportTicketsOpen, withSupportPortalPage } from "../../support/utils/support-live-site.js";
 import { applyTempleContent } from "../../temple-schedule/temple-schedule-render.js";
 import { applyInstituteContent } from "../../institute/institute-live.js";
@@ -839,13 +840,14 @@ Sitemap: ${domain}/sitemap.xml
     const faviconUrl = website.logoMediaId ? `${env.API_PUBLIC_URL}/api/media/files/${website.logoMediaId}` : "";
     const faviconTags = await faviconHeadTags(snapshot.theme?.favicon, website.logo);
 
-    const title = activeProduct
-      ? `${activeProduct.name} | ${businessName}`
-      : targetPage.seoTitle ||
-        (targetPage.slug === "/" ? `${businessName} — Official Website` : `${targetPage.name} | ${businessName}`);
-    const description = activeProduct?.description
-      ? activeProduct.description
-      : targetPage.seoDescription || businessDesc || `Welcome to ${businessName}. Discover our services, products, and contact details.`;
+    const productSeo = activeProduct ? productPageSeo(activeProduct, businessName, pageUrl) : null;
+    const title =
+      productSeo?.title ??
+      (targetPage.seoTitle ||
+        (targetPage.slug === "/" ? `${businessName} — Official Website` : `${targetPage.name} | ${businessName}`));
+    const description =
+      productSeo?.description ??
+      (targetPage.seoDescription || businessDesc || `Welcome to ${businessName}. Discover our services, products, and contact details.`);
 
     // Find prominent image for OG tag
     let ogImageUrl = activeProduct?.images[0]?.url || activeProduct?.variants.find((variant) => variant.images[0])?.images[0]?.url || "";
@@ -950,6 +952,8 @@ Sitemap: ${domain}/sitemap.xml
         }
       }
     }
+
+    if (productSeo) schemas.push(productSeo.schema);
 
     const schemaScripts = schemas
       .map((s) => `<script type="application/ld+json">${escapeJsonLd(JSON.stringify(s))}</script>`)

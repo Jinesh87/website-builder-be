@@ -9,6 +9,7 @@ import { receiveFile } from "../../common/middleware/receive-file.js";
 import { validate } from "../../common/middleware/validate.js";
 import { shopProductImportController } from "./controllers/shop-product-import.controller.js";
 import { shopController } from "./controllers/shop.controller.js";
+import { shopProductSeoController } from "./controllers/shop-product-seo.controller.js";
 import { shopSlotStockController } from "./controllers/shop-slot-stock.controller.js";
 import { shopPosController } from "./controllers/shop-pos.controller.js";
 import { shopSalesController } from "./controllers/shop-sales.controller.js";
@@ -48,6 +49,8 @@ import {
   shopRazorpayConnectSchema,
   shopProductParamsSchema,
   shopProductQuerySchema,
+  shopProductSeoSchema,
+  shopProductSeoSuggestSchema,
   shopProductSchema,
   shopUpdateCouponSchema,
   shopWebhookParamsSchema,
@@ -108,11 +111,26 @@ const receiveProductSheet = receiveFile({
 const importLimit = rateLimit({ name: "shop-product-import", max: 30, windowSeconds: 60 });
 shopRouter.post("/products/import/preview", websiteParams, importLimit, receiveProductSheet, shopProductImportController.preview);
 shopRouter.post("/products/import", websiteParams, importLimit, receiveProductSheet, shopProductImportController.apply);
+shopRouter.get("/products/import/seo", websiteParams, shopProductImportController.seoStatus);
 shopRouter.patch(
   "/products/:productId",
   validate(shopProductParamsSchema, "params"),
   validate(shopProductSchema),
   shopController.updateProduct,
+);
+// Search engine (SEO) fields: an AI suggestion (nothing saved), and saving just those fields.
+shopRouter.post(
+  "/products/seo/suggest",
+  websiteParams,
+  rateLimit({ name: "shop-product-seo-ai", max: 60, windowSeconds: 60 }),
+  validate(shopProductSeoSuggestSchema),
+  shopProductSeoController.suggest,
+);
+shopRouter.put(
+  "/products/:productId/seo",
+  validate(shopProductParamsSchema, "params"),
+  validate(shopProductSeoSchema),
+  shopProductSeoController.save,
 );
 shopRouter.delete(
   "/products/:productId",

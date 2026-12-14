@@ -30,6 +30,7 @@ import type {
 } from "../types/shop.types.js";
 import { assertBarcodesFree } from "../utils/shop-barcodes.js";
 import { readProductDetails } from "../utils/product-details.js";
+import { productSeoData, toProductSeoView } from "../utils/product-seo.js";
 
 /** Most categories and products one shop may have. */
 export const MAX_CATEGORIES = 500;
@@ -81,6 +82,7 @@ function toProduct(product: ProductRow): ShopProductView {
     name: product.name,
     slug: product.slug,
     description: product.description,
+    ...toProductSeoView(product),
     categoryId: product.categoryId,
     categoryName: product.category?.name ?? "",
     listed: product.listed !== false,
@@ -171,6 +173,8 @@ export function toPublicProduct(
     name: product.name,
     slug: product.slug,
     description: product.description,
+    ...(product.seoTitle ? { seoTitle: product.seoTitle } : {}),
+    ...(product.seoDescription ? { seoDescription: product.seoDescription } : {}),
     categoryName: product.category?.name ?? "",
     ...(product.category?.group ? { categoryGroup: product.category.group } : {}),
     ...(product.diet === "veg" || product.diet === "nonveg" ? { diet: product.diet } : {}),
@@ -458,6 +462,7 @@ export class ShopService {
           name: input.name.trim(),
           slug,
           description: emptyToNull(input.description),
+          ...productSeoData(input),
           listed: input.listed !== false,
           gstPercent: input.gstPercent ?? null,
           priceIncludesGst: input.priceIncludesGst ?? null,
@@ -529,6 +534,7 @@ export class ShopService {
           name: input.name.trim(),
           slug,
           description: emptyToNull(input.description),
+          ...productSeoData(input),
           listed: input.listed !== false,
           gstPercent: input.gstPercent ?? null,
           priceIncludesGst: input.priceIncludesGst ?? null,

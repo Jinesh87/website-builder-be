@@ -1,3 +1,4 @@
+import type { ProductSeoFields, ProductSeoInput } from "../utils/product-seo.js";
 import type { ProductDetail } from "../utils/product-details.js";
 export type ShopOptionInput = {
   name: string;
@@ -54,7 +55,7 @@ export type ShopImageView = {
   alt: string;
 };
 
-export type ShopProductInput = {
+export type ShopProductInput = ProductSeoInput & {
   name: string;
   description?: string;
   categoryId?: string | null;
@@ -168,7 +169,7 @@ export type ShopCategoryView = {
   visible: boolean;
 };
 
-export type ShopProductView = {
+export type ShopProductView = ProductSeoFields & {
   id: string;
   name: string;
   slug: string;
@@ -210,6 +211,9 @@ export type PublicShopProduct = {
   name: string;
   slug: string;
   description: string | null;
+  /** Search engine title and description for the product page; absent when not set. */
+  seoTitle?: string;
+  seoDescription?: string;
   categoryName: string;
   /** The category's shelf group, e.g. "Fresh meat"; absent when it has none. */
   categoryGroup?: string;
