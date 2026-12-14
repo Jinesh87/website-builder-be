@@ -17,6 +17,8 @@ const FEATURE_LABELS: Record<string, string> = {
   chatbot: "Website chatbot",
   chatbot_test: "Chatbot test",
   chatbot_knowledge: "Chatbot knowledge",
+  chatbot_voice: "Chatbot voice message",
+  chatbot_test_voice: "Chatbot test voice message",
   site_copilot_image: "Copilot image",
   media_image_variations: "Image variations",
   site_plan: "Site plan",

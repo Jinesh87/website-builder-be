@@ -9,6 +9,8 @@ import { chatbotSettingsSchema, chatHistorySchema, chatMessageSchema } from "./c
 import { answerMessage, conversationHistory } from "./services/chat.service.js";
 import { chatbotSettingsService, type ChatbotSettingsInput } from "./services/chatbot-settings.service.js";
 import { chatbotProblemsFor } from "./services/chatbot-health.js";
+import { receiveVoice } from "./chatbot-voice-public.js";
+import { transcribeVoiceMessage, type VoiceFile } from "./services/voice-message.service.js";
 
 type Handler = (req: Request, res: Response) => Promise<void>;
 const handle = (fn: Handler) => (req: Request, res: Response, next: NextFunction) => fn(req, res).catch(next);
@@ -57,6 +59,18 @@ chatbotRouter.get(
   validate(Joi.object({ id: Joi.string().guid().required(), sessionId: Joi.string().guid().required() }), "params"),
   handle(async (req, res) => {
     res.json({ messages: await chatbotSettingsService.transcript(websiteId(req), String(req.params.sessionId), req.user!) });
+  }),
+);
+
+/** The owner's test chat: a voice message turned into text, billed like a visitor's. */
+chatbotRouter.post(
+  "/test/voice",
+  rateLimit({ name: "chatbot-test-voice", max: 20, windowSeconds: 60, perUser: true }),
+  receiveVoice,
+  handle(async (req, res) => {
+    await chatbotSettingsService.openForOwner(websiteId(req), req.user!);
+    const file = req.file as VoiceFile | undefined;
+    res.json(await transcribeVoiceMessage({ websiteId: websiteId(req), ip: req.ip ?? "unknown", file, testUserId: req.user!.id }));
   }),
 );
 
