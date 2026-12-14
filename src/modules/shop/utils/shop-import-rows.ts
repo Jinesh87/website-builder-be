@@ -1,5 +1,6 @@
 import type { ShopOptionSetInput } from "../types/shop.types.js";
 import type { SheetRow } from "./shop-import-sheet.js";
+import { cleanSeoKeywords, PRODUCT_SEO_DESCRIPTION_MAX, PRODUCT_SEO_TITLE_MAX } from "./product-seo.js";
 
 /** Option columns in the template: Option 1 name / Option 1 value, up to this many. */
 export const IMPORT_OPTION_COLUMNS = 3;
@@ -18,6 +19,9 @@ type Field =
   | "stock"
   | "gst"
   | "listed"
+  | "seoTitle"
+  | "seoDescription"
+  | "seoKeywords"
   | `option${number}Name`
   | `option${number}Value`;
 
@@ -49,6 +53,12 @@ const ALIASES: Record<string, Field> = {
   listed: "listed",
   visible: "listed",
   showinshop: "listed",
+  seotitle: "seoTitle",
+  metatitle: "seoTitle",
+  seodescription: "seoDescription",
+  metadescription: "seoDescription",
+  seokeywords: "seoKeywords",
+  keywords: "seoKeywords",
 };
 for (let n = 1; n <= IMPORT_OPTION_COLUMNS; n += 1) {
   ALIASES[`option${n}name`] = `option${n}Name`;
@@ -63,6 +73,10 @@ export type ImportRow = {
   name: string;
   category: string | null;
   description: string | null;
+  /** Search engine title, description and keywords; null = leave as it is. */
+  seoTitle: string | null;
+  seoDescription: string | null;
+  seoKeywords: string[] | null;
   options: { name: string; value: string }[];
   pricePaise: number | null;
   costPaise: number | null;
@@ -129,6 +143,14 @@ export function parseImportRows(sheet: SheetRow[]): { rows: ImportRow[]; issues:
     if (category && category.length > 80) problems.push("Category must be 80 characters or less");
     const description = cell("description") || null;
     if (description && description.length > 2000) problems.push("Description must be 2000 characters or less");
+    const seoTitle = cell("seoTitle") || null;
+    if (seoTitle && seoTitle.length > PRODUCT_SEO_TITLE_MAX) problems.push(`SEO title must be ${PRODUCT_SEO_TITLE_MAX} characters or less`);
+    const seoDescription = cell("seoDescription") || null;
+    if (seoDescription && seoDescription.length > PRODUCT_SEO_DESCRIPTION_MAX)
+      problems.push(`SEO description must be ${PRODUCT_SEO_DESCRIPTION_MAX} characters or less`);
+    // Keywords are separated by commas or semicolons inside the one cell.
+    const keywordText = cell("seoKeywords");
+    const seoKeywords = keywordText ? cleanSeoKeywords(keywordText.split(/[,;]/)) : null;
 
     const money = (field: "price" | "cost", label: string) => {
       const text = cell(field);
@@ -185,7 +207,7 @@ export function parseImportRows(sheet: SheetRow[]): { rows: ImportRow[]; issues:
       issues.push({ line, message: problems.join("; ") });
       continue;
     }
-    rows.push({ line, name, category, description, options, pricePaise, costPaise, sku, barcode, stock, gstPercent, listed });
+    rows.push({ line, name, category, description, seoTitle, seoDescription, seoKeywords, options, pricePaise, costPaise, sku, barcode, stock, gstPercent, listed });
   }
   if (body.length === 0) issues.push({ line: null, message: "The file has a header but no product rows." });
   return { rows, issues };

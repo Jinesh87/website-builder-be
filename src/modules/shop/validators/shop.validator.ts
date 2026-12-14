@@ -1,6 +1,12 @@
 import Joi from "joi";
 import { PAYMENT_LOG_KINDS } from "../utils/shop-payment-log.js";
 import { PRODUCT_DETAIL_LABEL_MAX, PRODUCT_DETAIL_VALUE_MAX, PRODUCT_DETAILS_MAX } from "../utils/product-details.js";
+import {
+  PRODUCT_SEO_DESCRIPTION_MAX,
+  PRODUCT_SEO_KEYWORDS_MAX,
+  PRODUCT_SEO_KEYWORD_LENGTH_MAX,
+  PRODUCT_SEO_TITLE_MAX,
+} from "../utils/product-seo.js";
 
 export const shopCategorySchema = Joi.object({
   name: Joi.string().trim().min(1).max(80).required().messages({
@@ -116,11 +122,37 @@ const optionSetSchema = Joi.object({
     .optional(),
 });
 
+const productSeoFields = {
+  seoTitle: Joi.string().trim().max(PRODUCT_SEO_TITLE_MAX).allow("", null).optional(),
+  seoDescription: Joi.string().trim().max(PRODUCT_SEO_DESCRIPTION_MAX).allow("", null).optional(),
+  seoKeywords: Joi.array()
+    .items(Joi.string().trim().max(PRODUCT_SEO_KEYWORD_LENGTH_MAX).allow(""))
+    .max(PRODUCT_SEO_KEYWORDS_MAX)
+    .optional()
+    .messages({ "array.max": `Up to ${PRODUCT_SEO_KEYWORDS_MAX} keywords` }),
+};
+
+/** Saving only a product's search engine fields (the site SEO check). */
+export const shopProductSeoSchema = Joi.object(productSeoFields);
+
+/** What the AI needs to suggest SEO for a product, saved or not. */
+export const shopProductSeoSuggestSchema = Joi.object({
+  name: Joi.string().trim().min(1).max(160).required().messages({ "string.empty": "Enter a product name first" }),
+  description: Joi.string().trim().max(2000).allow("").optional(),
+  categoryName: Joi.string().trim().max(160).allow("").optional(),
+  price: Joi.string().trim().max(40).allow("").optional(),
+  details: Joi.array().items(Joi.string().trim().max(200)).max(20).optional(),
+  currentTitle: Joi.string().trim().max(PRODUCT_SEO_TITLE_MAX).allow("", null).optional(),
+  currentDescription: Joi.string().trim().max(PRODUCT_SEO_DESCRIPTION_MAX).allow("", null).optional(),
+  keywords: Joi.array().items(Joi.string().trim().max(PRODUCT_SEO_KEYWORD_LENGTH_MAX)).max(PRODUCT_SEO_KEYWORDS_MAX).optional(),
+});
+
 export const shopProductSchema = Joi.object({
   name: Joi.string().trim().min(1).max(160).required().messages({
     "string.empty": "Enter a product name",
   }),
   description: Joi.string().trim().max(2000).allow("").optional(),
+  ...productSeoFields,
   categoryId: Joi.string().guid().allow(null, "").optional().messages({
     "string.guid": "Choose a valid category",
   }),

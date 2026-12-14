@@ -29,6 +29,7 @@ const FEATURE_LABELS: Record<string, string> = {
   section_add: "Add section",
   page_seo: "SEO",
   page_seo_audit: "SEO audit",
+  product_seo: "Product SEO",
 };
 
 export type AiUsageRecord = {

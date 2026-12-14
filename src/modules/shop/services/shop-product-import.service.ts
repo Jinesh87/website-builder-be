@@ -1,4 +1,5 @@
 import { AppError } from "../../../common/errors/AppError.js";
+import { AUTO_SEO_MAX_PRODUCTS, shopProductSeoAutoService } from "./shop-product-seo-auto.service.js";
 import type { AuthUser } from "../../../common/middleware/authenticate.js";
 import { prisma } from "../../../config/prisma.js";
 import type { ShopOptionSetInput, ShopProductInput } from "../types/shop.types.js";
@@ -39,7 +40,17 @@ export type ImportSummary = {
   items: ImportPreviewItem[];
 };
 
-export type ImportResult = ImportSummary & { applied: boolean; created: number; updated: number; failures: ImportIssue[] };
+export type ImportResult = ImportSummary & {
+  applied: boolean;
+  created: number;
+  updated: number;
+  failures: ImportIssue[];
+  /** Products created or updated, for "Write SEO with AI". */
+  productIds: string[];
+};
+
+/** Preview only: how many products would get AI-written SEO, and roughly what that costs. */
+export type ImportSeoEstimate = { seoMissing: number; seoConnectsEach: number | null };
 
 function firstValue<T>(rows: ImportRow[], pick: (row: ImportRow) => T | null): T | null {
   for (const row of rows) {
@@ -84,15 +95,26 @@ function productCategory(name: string, rows: ImportRow[]): { category: string | 
 
 export class ShopProductImportService {
   /** Reads the file and works out what would change, without saving anything. */
-  async preview(websiteId: string, file: Express.Multer.File | undefined, actor: AuthUser): Promise<ImportSummary> {
-    const { summary } = await this.plan(websiteId, file, actor);
-    return summary;
+  async preview(websiteId: string, file: Express.Multer.File | undefined, actor: AuthUser): Promise<ImportSummary & ImportSeoEstimate> {
+    const { summary, creates, updates } = await this.plan(websiteId, file, actor);
+    // New products with no SEO in the sheet, plus updated ones that have none and get none from the sheet.
+    const sheetSeo = (rows: ImportRow[]) => rows.some((row) => row.seoTitle || row.seoDescription);
+    const newMissing = creates.filter((plan) => !sheetSeo(plan.rows)).length;
+    const updateIds = updates.filter((plan) => !sheetSeo(plan.rows.map((r) => r.row))).map((plan) => plan.productId);
+    const updateMissing = (await shopProductSeoAutoService.candidates(websiteId, updateIds)).length;
+    const website = await prisma.website.findUniqueOrThrow({ where: { id: websiteId }, select: { clientId: true } });
+    return {
+      ...summary,
+      seoMissing: Math.min(newMissing + updateMissing, AUTO_SEO_MAX_PRODUCTS),
+      seoConnectsEach: await shopProductSeoAutoService.connectsEach(website.clientId),
+    };
   }
 
   /** Re-plans the file and, when it has no problems, creates and updates the products. */
   async apply(websiteId: string, file: Express.Multer.File | undefined, actor: AuthUser): Promise<ImportResult> {
     const { summary, creates, updates, categories } = await this.plan(websiteId, file, actor);
-    if (summary.issues.length > 0) return { ...summary, applied: false, created: 0, updated: 0, failures: [] };
+    if (summary.issues.length > 0) return { ...summary, applied: false, created: 0, updated: 0, failures: [], productIds: [] };
+    const productIds: string[] = [];
 
     const failures: ImportIssue[] = [];
     let created = 0;
@@ -129,6 +151,7 @@ export class ShopProductImportService {
           product.variants.map((variant) => ({ variantId: variant.id, stock: stockByLabel.get(variant.name.toLowerCase()) ?? null })),
         );
         created += 1;
+        productIds.push(product.id);
       } catch (error) {
         failures.push({ line: plan.rows[0].line, message: `${plan.name}: ${error instanceof Error ? error.message : "couldn't be created"}` });
       }
@@ -139,12 +162,13 @@ export class ShopProductImportService {
       try {
         await this.applyUpdate(websiteId, plan, categoryId(plan.category), actor);
         updated += 1;
+        productIds.push(plan.productId);
       } catch (error) {
         failures.push({ line: plan.rows[0].row.line, message: `${plan.name}: ${error instanceof Error ? error.message : "couldn't be updated"}` });
       }
     }
     purgeShopPages(websiteId);
-    return { ...summary, applied: true, created, updated, failures };
+    return { ...summary, applied: true, created, updated, failures, productIds };
   }
 
   private async plan(websiteId: string, file: Express.Multer.File | undefined, actor: AuthUser) {
@@ -282,6 +306,9 @@ export class ShopProductImportService {
         input: {
           name: group[0].name,
           description: firstValue(group, (row) => row.description) ?? undefined,
+          seoTitle: firstValue(group, (row) => row.seoTitle) ?? undefined,
+          seoDescription: firstValue(group, (row) => row.seoDescription) ?? undefined,
+          seoKeywords: firstValue(group, (row) => row.seoKeywords) ?? undefined,
           listed: firstValue(group, (row) => row.listed) ?? true,
           gstPercent: firstValue(group, (row) => row.gstPercent),
           optionSets: built.sets,
@@ -360,6 +387,12 @@ export class ShopProductImportService {
     const listed = firstValue(rows, (row) => row.listed);
     if (categoryId !== undefined && categoryId !== product.categoryId) changed = true;
     if (description !== null && description !== product.description) changed = true;
+    const seoTitle = firstValue(rows, (row) => row.seoTitle);
+    const seoDescription = firstValue(rows, (row) => row.seoDescription);
+    const seoKeywords = firstValue(rows, (row) => row.seoKeywords);
+    if (seoTitle !== null && seoTitle !== product.seoTitle) changed = true;
+    if (seoDescription !== null && seoDescription !== product.seoDescription) changed = true;
+    if (seoKeywords !== null && seoKeywords.join(",") !== product.seoKeywords.join(",")) changed = true;
     if (gstPercent !== null && gstPercent !== product.gstPercent) changed = true;
     if (listed !== null && listed !== product.listed) changed = true;
 
@@ -371,6 +404,9 @@ export class ShopProductImportService {
         {
           name: product.name,
           description: description ?? product.description ?? undefined,
+          seoTitle: seoTitle ?? product.seoTitle,
+          seoDescription: seoDescription ?? product.seoDescription,
+          seoKeywords: seoKeywords ?? product.seoKeywords,
           categoryId: categoryId !== undefined ? categoryId : product.categoryId,
           listed: listed ?? product.listed,
           gstPercent: gstPercent ?? product.gstPercent,

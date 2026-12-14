@@ -20,6 +20,23 @@ describe("parseCsv", () => {
 });
 
 describe("parseImportRows", () => {
+  it("reads SEO title, description and keywords, and leaves them out when blank", () => {
+    const { rows, issues } = rowsOf(
+      `Product name,Price,SEO title,Meta description,Keywords\nSaree,999,Kasavu Saree | Rock,Pure cotton kasavu saree.,"Kasavu Saree; onam saree, kasavu saree"\nMug,199,,,`,
+    );
+    assert.deepEqual(issues, []);
+    assert.equal(rows[0].seoTitle, "Kasavu Saree | Rock");
+    assert.equal(rows[0].seoDescription, "Pure cotton kasavu saree.");
+    assert.deepEqual(rows[0].seoKeywords, ["kasavu saree", "onam saree"]);
+    assert.equal(rows[1].seoTitle, null);
+    assert.equal(rows[1].seoKeywords, null);
+  });
+
+  it("refuses an SEO title that is too long", () => {
+    const { issues } = rowsOf(`Product name,Price,SEO title\nSaree,999,${"x".repeat(161)}`);
+    assert.match(issues[0]?.message ?? "", /SEO title must be 160 characters or less/);
+  });
+
   it("reads rupees, stock, GST and Yes/No, and tolerates header spelling", () => {
     const { rows, issues } = rowsOf(`product NAME,price (INR),Cost price,Qty,GST,Visible\nMug,"₹1,499.50",Rs 600,"1,200",18%,no`);
     assert.deepEqual(issues, []);

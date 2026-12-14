@@ -37,6 +37,11 @@ model Product {
   name        String   @db.VarChar(160)
   slug        String   @db.VarChar(160)
   description String?  @db.VarChar(2000)
+  /// Search engine title and description for the product page; null = built from the name and description.
+  seoTitle       String?  @db.VarChar(160)
+  seoDescription String?  @db.VarChar(320)
+  /// Target search phrases; editor/AI context, not rendered as a meta tag.
+  seoKeywords    String[] @default([])
   /// When false, the product is hidden from the live shop catalogue.
   listed         Boolean @default(true)
   /// GST rate as a whole percent (0–100). Null = use the shop default (shopGstPercent).
