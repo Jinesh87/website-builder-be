@@ -114,8 +114,17 @@ function withShopperAuthPages(pages: PublishSnapshot["pages"], businessName: str
   const hasAccount = pages.some((page) => page.slug === "/account" || page.slug === "account" || page.sections.some((s) => s.type === "account"));
   if (hasLogin && hasAccount) return pages;
   const next = [...pages];
+  // The owner may keep the account section on a page of their own (e.g. /appointments): sign-in goes there.
+  const ownAccount = pages.find((page) => page.sections.some((s) => s.type === "account"))?.slug;
+  const afterSignIn = ownAccount && ownAccount !== "/" ? (ownAccount.startsWith("/") ? ownAccount : `/${ownAccount}`) : null;
   const add = (kind: "login" | "account") => {
     const page = shopPage(kind, businessName);
+    if (kind === "login" && afterSignIn) {
+      for (const section of page.sections) {
+        const data = section.data as { successLink?: { label?: string; href?: string } };
+        if (section.type === "auth") data.successLink = { ...data.successLink, href: afterSignIn };
+      }
+    }
     next.push({
       id: `shop-${kind}`,
       name: page.name,
