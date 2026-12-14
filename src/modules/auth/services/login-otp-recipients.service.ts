@@ -10,6 +10,9 @@ export type LoginOtpRecipientView = {
   createdAt: string;
 };
 
+/** An inbox that can receive a login code; the account's own email has isAccount. */
+export type LoginOtpInbox = { email: string; label: string | null; isAccount: boolean };
+
 export type LoginOtpRecipientsView = {
   /** The Super Admin account's own email: always receives the code and can't be removed here. */
   accountEmail: string | null;
@@ -57,18 +60,30 @@ export class LoginOtpRecipientsService {
   }
 
   /**
-   * Every inbox the login code goes to: Super Admin gets the extra list; a client user also gets the
-   * client's other emails (e.g. the agency's inbox); everyone else only their own email.
+   * Every inbox the login code can go to: Super Admin also gets the extra list; a client user also gets
+   * the client's other emails (e.g. the agency's inbox); everyone else only their own email.
+   * The account's own email comes first.
    */
-  async recipientsFor(user: { id: string; role: string; email: string | null }): Promise<string[]> {
-    const own = user.email ? [user.email.toLowerCase()] : [];
+  async optionsFor(user: { id: string; role: string; email: string | null }): Promise<LoginOtpInbox[]> {
+    const own: LoginOtpInbox[] = user.email ? [{ email: user.email.toLowerCase(), label: null, isAccount: true }] : [];
+    let extra: LoginOtpInbox[] = [];
     if (user.role === UserRole.CLIENT) {
       const row = await prisma.user.findUnique({ where: { id: user.id }, select: { client: { select: { otherEmails: true } } } });
-      return [...new Set([...own, ...(row?.client?.otherEmails ?? []).map((email) => email.toLowerCase())])];
+      extra = (row?.client?.otherEmails ?? []).map((email) => ({ email: email.toLowerCase(), label: null, isAccount: false }));
+    } else if (user.role === UserRole.SUPER_ADMIN) {
+      const rows = await prisma.loginOtpRecipient.findMany({ select: { email: true, label: true }, orderBy: { createdAt: "asc" } });
+      extra = rows.map((row) => ({ email: row.email, label: row.label, isAccount: false }));
     }
-    if (user.role !== UserRole.SUPER_ADMIN) return own;
-    const extra = await prisma.loginOtpRecipient.findMany({ select: { email: true } });
-    return [...new Set([...own, ...extra.map((row) => row.email)])];
+    const seen = new Set<string>();
+    return [...own, ...extra].filter((inbox) => {
+      if (seen.has(inbox.email)) return false;
+      seen.add(inbox.email);
+      return true;
+    });
+  }
+
+  async recipientsFor(user: { id: string; role: string; email: string | null }): Promise<string[]> {
+    return (await this.optionsFor(user)).map((inbox) => inbox.email);
   }
 }
 

@@ -103,6 +103,11 @@ export const resendLoginOtpSchema = Joi.object({
   challengeId: loginChallengeId,
 });
 
+export const sendLoginOtpSchema = Joi.object({
+  challengeId: loginChallengeId,
+  optionId: Joi.number().integer().min(0).max(99).required(),
+});
+
 export const addLoginOtpRecipientSchema = Joi.object({
   email: email.required(),
   label: Joi.string().trim().max(100).allow("").optional(),

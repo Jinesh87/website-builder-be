@@ -9,6 +9,7 @@ import {
   emailOnlySchema,
   loginSchema,
   resendLoginOtpSchema,
+  sendLoginOtpSchema,
   resetPasswordQuerySchema,
   resetPasswordSchema,
   signupSchema,
@@ -58,6 +59,12 @@ authRouter.post(
   rateLimit({ name: "login-otp-resend", max: 10, windowSeconds: HOUR }),
   validate(resendLoginOtpSchema),
   authController.resendLoginOtp,
+);
+authRouter.post(
+  "/login/send-otp",
+  rateLimit({ name: "login-otp-send", max: 10, windowSeconds: HOUR }),
+  validate(sendLoginOtpSchema),
+  authController.sendLoginOtp,
 );
 authRouter.post("/refresh", authController.refresh);
 authRouter.post("/logout", authController.logout);

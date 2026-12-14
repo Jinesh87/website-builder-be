@@ -279,6 +279,11 @@ export class AuthService {
     return loginOtpService.resend(challengeId, (userId) => this.findActiveUser(userId));
   }
 
+  /** Accounts with several inboxes: send the code to the one the user picked. */
+  async sendLoginOtp(challengeId: string, optionId: number): Promise<LoginOtpChallenge> {
+    return loginOtpService.send(challengeId, optionId, (userId) => this.findActiveUser(userId));
+  }
+
   /** Re-reads the account so a suspension between the password and code steps still blocks the login. */
   private async completeLogin(userId: string, remember: boolean): Promise<AuthResult> {
     const existing = await this.findActiveUser(userId);

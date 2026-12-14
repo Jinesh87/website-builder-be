@@ -63,6 +63,14 @@ export class AuthController {
     }
   };
 
+  sendLoginOtp = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      res.status(200).json(await authService.sendLoginOtp(req.body.challengeId, Number(req.body.optionId)));
+    } catch (error) {
+      next(error);
+    }
+  };
+
   refresh = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const refreshToken = getRefreshToken(req);

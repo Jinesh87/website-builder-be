@@ -63,12 +63,21 @@ export type VerificationDispatch = {
   resendAvailableInSeconds: number;
 };
 
+/** One inbox the login code can go to, as the login page shows it (email partly hidden). */
+export type LoginOtpOption = { id: number; email: string; label: string | null; isAccount: boolean };
+
 /** Returned by login instead of a session when an emailed code is still needed. */
 export type LoginOtpChallenge = {
   otpRequired: true;
   /** Opaque id of the pending login; sent back with the code. */
   challengeId: string;
-  /** Masked inboxes the code was sent to. */
+  /** True while the user still has to pick which inbox gets the code (accounts with several inboxes). */
+  chooseRecipient: boolean;
+  /** Every inbox the code can be sent to; one is picked by its id. */
+  options: LoginOtpOption[];
+  /** Id of the option the code went to; null until one is chosen. */
+  chosenId: number | null;
+  /** Masked inbox the code was sent to; empty until one is chosen. */
   sentTo: string[];
   expiresInMinutes: number;
   resendAvailableInSeconds: number;
