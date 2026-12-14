@@ -6,8 +6,13 @@ import { claimSlot } from "./appointment-availability.js";
 import { bookingSelect, canChange, toBookingView, type AppointmentBookingView } from "./appointment-booking.view.js";
 import { notifyOwner, sendBookingEmail } from "./appointment-emails.js";
 import { bookingRules, openBookingSite } from "./appointment-site.js";
+import { toWhatsAppNumber } from "../whatsapp/services/whatsapp-phone.js";
+import { bookingWhatsAppOpen } from "./appointment-whatsapp.js";
 
-export type BookInput = { slotId: string; note?: string; phone?: string };
+export type BookInput = { slotId: string; note?: string; phone?: string; whatsappUpdates?: boolean };
+
+/** Shown with My Appointments: whether to offer "Send me updates on WhatsApp", and the number to prefill. */
+export type BookingWhatsAppOffer = { available: boolean; phone: string | null };
 
 /** Past bookings shown in My Appointments. */
 const PAST_LIMIT = 30;
@@ -29,6 +34,11 @@ export class AppointmentBookingService {
     const rules = await bookingRules(websiteId);
     const customer = await prisma.shopCustomer.findFirst({ where: { id: customerId, websiteId }, select: { fullName: true, email: true, phone: true } });
     if (!customer) throw new AppError(401, "Please sign in again.", "UNAUTHORIZED");
+    const phone = input.phone?.trim() || customer.phone;
+    const whatsappUpdates = Boolean(input.whatsappUpdates) && (await bookingWhatsAppOpen(websiteId));
+    if (whatsappUpdates && !toWhatsAppNumber(phone)) {
+      throw new AppError(400, "Enter your WhatsApp number.", "VALIDATION_ERROR", [{ path: ["phone"], message: "Enter your WhatsApp number, e.g. 98765 43210" }]);
+    }
 
     const booking = await prisma.$transaction(async (tx) => {
       const slot = await claimSlot(tx, websiteId, input.slotId);
@@ -46,7 +56,8 @@ export class AppointmentBookingService {
           confirmedAt: rules.autoConfirm ? new Date() : null,
           fullName: customer.fullName,
           email: customer.email,
-          phone: input.phone?.trim() || customer.phone,
+          phone,
+          whatsappUpdates,
           note: input.note?.trim() || null,
         },
         select: bookingSelect,
@@ -56,6 +67,12 @@ export class AppointmentBookingService {
     await sendBookingEmail(rules.autoConfirm ? "confirmed" : "requested", site, booking);
     notifyOwner(site, "booked", booking);
     return { ...toBookingView(booking), canChange: canChange(booking, rules.changeCutoffHours) };
+  }
+
+  async whatsappOffer(websiteId: string, customerId: string): Promise<BookingWhatsAppOffer> {
+    if (!(await bookingWhatsAppOpen(websiteId))) return { available: false, phone: null };
+    const customer = await prisma.shopCustomer.findFirst({ where: { id: customerId, websiteId }, select: { phone: true } });
+    return { available: true, phone: customer?.phone ?? null };
   }
 
   /** Upcoming bookings (soonest first), then recent past and cancelled ones. */

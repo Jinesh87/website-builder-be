@@ -48,12 +48,15 @@ model AppointmentBooking {
   confirmedAt    DateTime?         @db.Timestamptz(6)
   completedAt    DateTime?         @db.Timestamptz(6)
   reminderSentAt DateTime?         @db.Timestamptz(6)
+  /// The visitor ticked "Send me updates on WhatsApp"; cleared when they reply STOP.
+  whatsappUpdates Boolean          @default(false)
   createdAt      DateTime          @default(now()) @db.Timestamptz(6)
   updatedAt      DateTime          @updatedAt @db.Timestamptz(6)
 
   website  Website          @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
   slot     AppointmentSlot? @relation(fields: [slotId], references: [id], onDelete: SetNull)
   customer ShopCustomer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  whatsappMessages AppointmentWhatsAppMessage[]
 
   @@index([websiteId, startsAt])
   @@index([slotId, status])
@@ -71,9 +74,33 @@ model AppointmentSettings {
   reminderHours     Int      @default(24)
   /// Visitors can cancel or reschedule until this many hours before the appointment.
   changeCutoffHours Int      @default(2)
+  /// Send booking updates on WhatsApp from the website's own number (the same connection as the shop's WhatsApp).
+  whatsappEnabled   Boolean  @default(false)
   updatedAt         DateTime @updatedAt @db.Timestamptz(6)
 
   website Website @relation(fields: [websiteId], references: [id], onDelete: Cascade)
 
   @@map("appointment_settings")
+}
+
+/// One WhatsApp booking update to one visitor, with its delivery status from the website's WhatsApp webhook.
+model AppointmentWhatsAppMessage {
+  id          String                @id @default(uuid()) @db.Uuid
+  websiteId   String                @db.Uuid
+  bookingId   String                @db.Uuid
+  /// requested, confirmed, rescheduled, cancelled, reminder or completed.
+  kind        String                @db.VarChar(20)
+  /// Digits only, with country code.
+  toPhone     String                @db.VarChar(20)
+  status      WhatsAppMessageStatus
+  waMessageId String?               @unique @db.VarChar(128)
+  error       String?               @db.VarChar(300)
+  createdAt   DateTime              @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime              @updatedAt @db.Timestamptz(6)
+
+  booking AppointmentBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([websiteId, createdAt])
+  @@index([bookingId])
+  @@map("appointment_whatsapp_messages")
 }

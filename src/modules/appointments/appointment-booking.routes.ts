@@ -46,7 +46,11 @@ siteAppointmentsRouter.get(
   validate(siteParamsSchema, "params"),
   authenticateShopCustomer,
   handle(async (req, res) => {
-    res.json({ appointments: await appointmentBookingService.listMine(site(req), customer(req)) });
+    const [appointments, whatsapp] = await Promise.all([
+      appointmentBookingService.listMine(site(req), customer(req)),
+      appointmentBookingService.whatsappOffer(site(req), customer(req)),
+    ]);
+    res.json({ appointments, whatsapp });
   }),
 );
 

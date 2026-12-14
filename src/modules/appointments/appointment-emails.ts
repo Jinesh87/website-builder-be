@@ -7,10 +7,22 @@ import { escapeHtml } from "../email/templates/email.templates.js";
 import { emailService } from "../email/services/email.service.js";
 import { notificationService } from "../notifications/services/notification.service.js";
 import { whenLabel, type BookingSite } from "./appointment-site.js";
+import { sendBookingWhatsApp } from "./appointment-whatsapp.js";
 
 export type BookingEmailKind = "requested" | "confirmed" | "cancelled" | "rescheduled" | "reminder" | "completed";
 
-type MailBooking = { fullName: string; email: string; startsAt: Date; endsAt: Date; cancelReason?: string | null; status?: string };
+type MailBooking = {
+  fullName: string;
+  email: string;
+  startsAt: Date;
+  endsAt: Date;
+  cancelReason?: string | null;
+  status?: string;
+  /** With these, the visitor also gets the update on WhatsApp when they asked for it. */
+  id?: string;
+  phone?: string | null;
+  whatsappUpdates?: boolean;
+};
 
 const COPY: Record<BookingEmailKind, { subject: string; heading: string; body: string }> = {
   requested: {
@@ -44,7 +56,11 @@ ${reason ? p(escapeHtml(reason)) : ""}${showManage ? p(`<a href="${escapeHtml(ma
   return { subject: fill(copy.subject), html, text: lines.join("\n\n") };
 }
 
+/** Emails the visitor, and sends the same update on WhatsApp in the background when they asked for it. */
 export async function sendBookingEmail(kind: BookingEmailKind, site: BookingSite, booking: MailBooking): Promise<boolean> {
+  if (booking.id && booking.whatsappUpdates) {
+    void sendBookingWhatsApp(kind, site, { id: booking.id, fullName: booking.fullName, phone: booking.phone ?? null, whatsappUpdates: true, startsAt: booking.startsAt, endsAt: booking.endsAt });
+  }
   try {
     await emailService.sendRendered({ to: booking.email, ...render(kind, site, booking) });
     return true;

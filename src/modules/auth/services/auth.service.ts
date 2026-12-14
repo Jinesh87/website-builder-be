@@ -53,7 +53,7 @@ import {
 } from "../utils/verification-code.js";
 
 type UserWithClient = User & {
-  client: { id: string; businessName: string; shopFeatureEnabled: boolean; supportTicketsFeatureEnabled: boolean; websites: { id: string }[] } | null;
+  client: { id: string; businessName: string; shopFeatureEnabled: boolean; supportTicketsFeatureEnabled: boolean; appointmentsFeatureEnabled: boolean; chatbotFeatureEnabled: boolean; newsletterFeatureEnabled: boolean; websites: { id: string }[] } | null;
 };
 
 /** `websites` holds at most one shop with the POS till on, so the session knows whether to show POS. */
@@ -63,6 +63,9 @@ const clientSelect = {
     businessName: true,
     shopFeatureEnabled: true,
     supportTicketsFeatureEnabled: true,
+    appointmentsFeatureEnabled: true,
+    chatbotFeatureEnabled: true,
+    newsletterFeatureEnabled: true,
     websites: { where: { shopEnabled: true, shopPosEnabled: true }, select: { id: true }, take: 1 },
   },
 } as const;
@@ -94,7 +97,10 @@ function toPublicUser(user: UserWithClient): PublicUser {
           businessName: user.client.businessName,
           shopFeatureEnabled: user.client.shopFeatureEnabled,
           posEnabled: user.client.shopFeatureEnabled && user.client.websites.length > 0,
+          appointmentsFeatureEnabled: user.client.appointmentsFeatureEnabled,
           supportTicketsFeatureEnabled: user.client.supportTicketsFeatureEnabled,
+          chatbotFeatureEnabled: user.client.chatbotFeatureEnabled,
+          newsletterFeatureEnabled: user.client.newsletterFeatureEnabled,
         }
       : null,
     createdAt: user.createdAt.toISOString(),

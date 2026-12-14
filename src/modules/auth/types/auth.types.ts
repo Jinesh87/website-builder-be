@@ -19,8 +19,13 @@ export type PublicUser = {
     businessName: string;
     shopFeatureEnabled: boolean;
     posEnabled: boolean;
+    /** Super Admin switch: appointments (shows the Appointments menu). */
+    appointmentsFeatureEnabled: boolean;
     /** Super Admin switch: support tickets and the Team page. */
     supportTicketsFeatureEnabled: boolean;
+    /** Super Admin switches: AI chatbot and newsletter (show their menus). */
+    chatbotFeatureEnabled: boolean;
+    newsletterFeatureEnabled: boolean;
   } | null;
   createdAt: string;
 };

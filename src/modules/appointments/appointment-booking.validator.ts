@@ -16,6 +16,7 @@ export const bookSchema = Joi.object({
   slotId: uuid.required().messages({ "any.required": "Pick a time" }),
   note: Joi.string().trim().allow("").max(1000),
   phone: Joi.string().trim().allow("").max(32).pattern(/^[+0-9 ()-]*$/).messages({ "string.pattern.base": "Enter a valid phone number" }),
+  whatsappUpdates: Joi.boolean(),
 });
 
 export const cancelSchema = Joi.object({ reason });

@@ -52,6 +52,7 @@ import {
   SUPPORT_PORTAL_VARIANTS,
   SUPPORT_TICKETS_VARIANTS,
   SUPPORT_TRACK_VARIANTS,
+  BOOKING_VARIANTS,
   SPACING_SIZES,
   type SectionType,
   BLOG_DETAIL_DESIGNS,
@@ -1908,6 +1909,12 @@ const SECTION_DATA: Record<SectionType, Joi.ObjectSchema> = {
     heading: optionalText(160),
     text: optionalText(300),
     buttonLabel: optionalText(40),
+  }),
+  booking: Joi.object({
+    variant: Joi.string().valid(...BOOKING_VARIANTS).optional(),
+    heading: optionalText(160),
+    text: optionalText(300),
+    myLinkLabel: optionalText(40),
   }),
 };
 

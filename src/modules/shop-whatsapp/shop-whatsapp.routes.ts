@@ -11,6 +11,7 @@ import { prisma } from "../../config/prisma.js";
 import { isValidSignature } from "../whatsapp/services/whatsapp-webhook.js";
 import { authenticateShopCustomer } from "../shop/middleware/authenticate-shop-customer.js";
 import { openShopForAdmin } from "../shop/services/shop-admin-access.js";
+import { appointmentSlotService } from "../appointments/appointment-slot.service.js";
 import { shopWhatsAppConfigService } from "./services/shop-whatsapp-config.service.js";
 import { shopWhatsAppConsentService } from "./services/shop-whatsapp-consent.service.js";
 import { MAX_CARDS, MAX_OFFER_TEXT, OFFER_TEMPLATE_KINDS } from "./services/shop-whatsapp-offer-template.js";
@@ -62,6 +63,21 @@ async function shopFor(req: Request): Promise<{ websiteId: string; clientId: str
   return { websiteId, clientId };
 }
 
+/**
+ * The website's client, for the WhatsApp number itself: shop websites (offers) and booking websites
+ * (appointment updates) share this connection. Templates and offers stay shop-only ({@link shopFor}).
+ */
+async function numberFor(req: Request): Promise<{ websiteId: string; clientId: string }> {
+  try {
+    return await shopFor(req);
+  } catch (shopError) {
+    if (!(shopError instanceof AppError) || (shopError.code !== "SHOP_OFF" && shopError.code !== "SHOP_NOT_ALLOWED")) throw shopError;
+    const website = await appointmentSlotService.openForAdmin(String(req.params.id), req.user!).catch(() => null);
+    if (!website) throw shopError;
+    return { websiteId: website.id, clientId: website.clientId };
+  }
+}
+
 /** Shop owner: /api/websites/:id/shop/whatsapp */
 export const shopWhatsAppAdminRouter = Router({ mergeParams: true });
 shopWhatsAppAdminRouter.use(authenticate, authorize(UserRole.SUPER_ADMIN, UserRole.CLIENT, UserRole.PARTNER), websiteParams);
@@ -69,7 +85,7 @@ shopWhatsAppAdminRouter.use(authenticate, authorize(UserRole.SUPER_ADMIN, UserRo
 shopWhatsAppAdminRouter.get(
   "/",
   handle(async (req, res) => {
-    const { websiteId } = await shopFor(req);
+    const { websiteId } = await numberFor(req);
     res.json({ whatsapp: await shopWhatsAppConfigService.getView(websiteId) });
   }),
 );
@@ -78,14 +94,14 @@ shopWhatsAppAdminRouter.put(
   rateLimit({ name: "shop-whatsapp-save", max: 20, windowSeconds: 60 * 60 }),
   validate(saveSchema),
   handle(async (req, res) => {
-    const { websiteId, clientId } = await shopFor(req);
+    const { websiteId, clientId } = await numberFor(req);
     res.json({ whatsapp: await shopWhatsAppConfigService.save(websiteId, clientId, req.body) });
   }),
 );
 shopWhatsAppAdminRouter.delete(
   "/",
   handle(async (req, res) => {
-    const { websiteId } = await shopFor(req);
+    const { websiteId } = await numberFor(req);
     await shopWhatsAppConfigService.remove(websiteId);
     res.json({ whatsapp: await shopWhatsAppConfigService.getView(websiteId) });
   }),

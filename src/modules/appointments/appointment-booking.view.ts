@@ -17,6 +17,8 @@ export type AppointmentBookingView = {
   fullName: string;
   email: string;
   phone: string | null;
+  /** The visitor asked for updates on WhatsApp. */
+  whatsappUpdates: boolean;
   note: string | null;
   cancelledBy: "customer" | "admin" | null;
   cancelReason: string | null;
@@ -33,6 +35,7 @@ export const bookingSelect = {
   fullName: true,
   email: true,
   phone: true,
+  whatsappUpdates: true,
   note: true,
   cancelledBy: true,
   cancelReason: true,
@@ -47,6 +50,7 @@ export type BookingRow = {
   fullName: string;
   email: string;
   phone: string | null;
+  whatsappUpdates: boolean;
   note: string | null;
   cancelledBy: string | null;
   cancelReason: string | null;
@@ -72,6 +76,7 @@ export function toBookingView(row: BookingRow): AppointmentBookingView {
     fullName: row.fullName,
     email: row.email,
     phone: row.phone,
+    whatsappUpdates: row.whatsappUpdates,
     note: row.note,
     cancelledBy: row.cancelledBy === "customer" || row.cancelledBy === "admin" ? row.cancelledBy : null,
     cancelReason: row.cancelReason,

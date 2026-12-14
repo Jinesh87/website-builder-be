@@ -216,6 +216,7 @@ export const SECTION_TYPES = [
   "support_tickets",
   "support_track",
   "support_portal",
+  "booking",
 ] as const;
 
 /** Mirrors frontend/src/site-kit/types.ts. Stored in site data, so values are only ever appended. */
@@ -1309,6 +1310,7 @@ export type SectionDataMap = {
   support_tickets: SupportTicketsData;
   support_track: SupportTrackData;
   support_portal: SupportPortalData;
+  booking: BookingData;
 };
 
 /** Mirrors frontend support-tickets-types.ts; values are only ever appended. */
@@ -1346,6 +1348,17 @@ export type SupportPortalData = {
   text?: string;
   signInHeading?: string;
   signInText?: string;
+};
+
+/** Mirrors frontend booking-types.ts; values are only ever appended. */
+export const BOOKING_VARIANTS = ["split", "stacked"] as const;
+
+/** "Booking calendar": open appointment times for every visitor; sign-in only to book. */
+export type BookingData = {
+  variant?: (typeof BOOKING_VARIANTS)[number];
+  heading?: string;
+  text?: string;
+  myLinkLabel?: string;
 };
 
 /** Slim "Track my tickets" band linking to My tickets. */
