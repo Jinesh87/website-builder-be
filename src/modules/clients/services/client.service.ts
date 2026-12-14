@@ -206,6 +206,10 @@ export class ClientService {
     await this.findOrThrow(id);
     await prisma.client.update({ where: { id }, data: { supportTicketsFeatureEnabled } });
     logger.info({ clientId: id, actorId, supportTicketsFeatureEnabled }, "Client support tickets feature updated");
+    // Live pages carry the ticket forms' website id and the My tickets page only while tickets are open,
+    // so switching the feature must refresh every site that has tickets turned on.
+    const websites = await prisma.website.findMany({ where: { clientId: id, supportDesk: { enabled: true } }, select: { id: true } });
+    for (const website of websites) purgeWebsitePages(website.id, "support tickets feature");
     return this.get(id);
   }
 
