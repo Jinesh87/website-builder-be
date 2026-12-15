@@ -9,9 +9,17 @@ import { prisma } from "../../config/prisma.js";
 import { websiteService } from "../websites/services/website.service.js";
 import { newsletterCampaignsService } from "./newsletter-campaigns.service.js";
 import { newsletterQuota } from "./newsletter-quota.js";
+import { newsletterScheduleService } from "./newsletter-schedule.service.js";
+import { newsletterTemplatesService } from "./newsletter-templates.service.js";
 import { newsletterSubscribersService } from "./newsletter-subscribers.service.js";
 import type { CampaignContent, NewsletterOverview, SubscriberListQuery } from "./newsletter.types.js";
-import { campaignContentSchema, subscriberListQuerySchema } from "./newsletter.validator.js";
+import {
+  campaignContentSchema,
+  campaignPreviewSchema,
+  campaignScheduleSchema,
+  subscriberListQuerySchema,
+  templateSchema,
+} from "./newsletter.validator.js";
 
 type Handler = (req: Request, res: Response) => Promise<void>;
 const handle = (fn: Handler) => (req: Request, res: Response, next: NextFunction) => fn(req, res).catch(next);
@@ -102,6 +110,16 @@ newsletterRouter.post(
     res.status(201).json({ campaign });
   }),
 );
+newsletterRouter.post(
+  "/campaigns/preview",
+  rateLimit({ name: "newsletter-preview", max: 240, windowSeconds: 60 }),
+  websiteParams,
+  validate(campaignPreviewSchema),
+  handle(async (req, res) => {
+    const site = await siteFor(req);
+    res.json({ html: await newsletterCampaignsService.preview(site.id, req.body as CampaignContent) });
+  }),
+);
 newsletterRouter.get(
   "/campaigns/:itemId",
   itemParams,
@@ -155,6 +173,56 @@ newsletterRouter.post(
   handle(async (req, res) => {
     const site = await siteFor(req);
     res.json({ campaign: await newsletterCampaignsService.send(site.id, String(req.params.itemId), req.user!.id) });
+  }),
+);
+
+newsletterRouter.post(
+  "/campaigns/:itemId/schedule",
+  rateLimit({ name: "newsletter-send", max: 20, windowSeconds: 60 * 60 }),
+  itemParams,
+  validate(campaignScheduleSchema),
+  handle(async (req, res) => {
+    const site = await siteFor(req);
+    const { sendAt } = req.body as { sendAt: Date };
+    res.json({ campaign: await newsletterScheduleService.schedule(site.id, String(req.params.itemId), new Date(sendAt)) });
+  }),
+);
+newsletterRouter.post(
+  "/campaigns/:itemId/unschedule",
+  itemParams,
+  handle(async (req, res) => {
+    const site = await siteFor(req);
+    res.json({ campaign: await newsletterScheduleService.unschedule(site.id, String(req.params.itemId)) });
+  }),
+);
+
+/* ---------- My templates ---------- */
+
+newsletterRouter.get(
+  "/templates",
+  websiteParams,
+  handle(async (req, res) => {
+    const site = await siteFor(req);
+    res.json({ templates: await newsletterTemplatesService.list(site.id) });
+  }),
+);
+newsletterRouter.post(
+  "/templates",
+  websiteParams,
+  validate(templateSchema),
+  handle(async (req, res) => {
+    const site = await siteFor(req);
+    const input = req.body as CampaignContent & { name: string };
+    res.status(201).json({ template: await newsletterTemplatesService.create(site.id, site.clientId, input, req.user!.id) });
+  }),
+);
+newsletterRouter.delete(
+  "/templates/:itemId",
+  itemParams,
+  handle(async (req, res) => {
+    const site = await siteFor(req);
+    await newsletterTemplatesService.remove(site.id, String(req.params.itemId));
+    res.status(204).end();
   }),
 );
 

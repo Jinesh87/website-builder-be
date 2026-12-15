@@ -28,19 +28,33 @@ export type SubscriberListResult = {
   counts: SubscriberCounts;
 };
 
+export type NewsletterDesign = "newsletter" | "personal" | "promotion" | "announcement" | "event" | "custom";
+
 /** What the owner writes. Blank optional fields are left out of the email. */
 export type CampaignContent = {
+  /** A NewsletterDesign; missing or unknown = the plain "newsletter" design. */
+  design?: string | null;
   subject: string;
   heading?: string | null;
   body: string;
   imageUrl?: string | null;
   buttonLabel?: string | null;
   buttonUrl?: string | null;
+  /** Promotion design. */
+  couponCode?: string | null;
+  /** Event design: date, time and place. */
+  eventDetails?: string | null;
+  /** Custom HTML design: the owner's own email HTML. */
+  customHtml?: string | null;
 };
 
 export type CampaignView = Required<CampaignContent> & {
   id: string;
   status: NewsletterCampaignStatus;
+  /** When a SCHEDULED newsletter starts sending (ISO). */
+  scheduledAt: string | null;
+  /** Subscribers who unsubscribed after this was sent and before the next one (null until it's sent). */
+  unsubscribedAfter: number | null;
   sender: NewsletterSender | null;
   recipientCount: number;
   sentCount: number;
@@ -51,6 +65,9 @@ export type CampaignView = Required<CampaignContent> & {
   createdAt: string;
   updatedAt: string;
 };
+
+/** A newsletter saved to start new ones from. */
+export type TemplateView = Required<CampaignContent> & { id: string; name: string; createdAt: string };
 
 /** Monthly sending allowance of one website through the platform's email account. */
 export type NewsletterQuota = {

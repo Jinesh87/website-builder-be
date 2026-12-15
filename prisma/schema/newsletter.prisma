@@ -5,6 +5,8 @@ enum NewsletterSubscriberStatus {
 
 enum NewsletterCampaignStatus {
   DRAFT
+  /// Waiting for `scheduledAt`; the send worker starts it then. Still editable until it starts.
+  SCHEDULED
   SENDING
   SENT
   /// Stopped part-way (e.g. the email account rejected every send); `lastError` says why.
@@ -59,7 +61,17 @@ model NewsletterCampaign {
   imageUrl       String?                  @db.VarChar(1000)
   buttonLabel    String?                  @db.VarChar(60)
   buttonUrl      String?                  @db.VarChar(1000)
+  /// Email design: newsletter, promotion, announcement or event.
+  design         String                   @default("newsletter") @db.VarChar(20)
+  /// Promotion design: the code shown in a dashed box.
+  couponCode     String?                  @db.VarChar(40)
+  /// Event design: date, time and place, e.g. "Sat 21 Dec, 6 pm · Kochi".
+  eventDetails   String?                  @db.VarChar(160)
+  /// Custom HTML design: the owner's own email HTML (cleaned when it's rendered).
+  customHtml     String?                  @db.Text
   status         NewsletterCampaignStatus @default(DRAFT)
+  /// When a SCHEDULED newsletter starts sending.
+  scheduledAt    DateTime?                @db.Timestamptz(6)
   /// Set when sending starts.
   sender         NewsletterSender?
   /// Subscribers when sending started; reserved against the monthly quota.
@@ -81,5 +93,32 @@ model NewsletterCampaign {
 
   @@index([websiteId, createdAt])
   @@index([status])
+  @@index([status, scheduledAt])
   @@map("newsletter_campaigns")
+}
+
+/// A newsletter the owner saved to start new ones from ("Save as my template").
+model NewsletterTemplate {
+  id           String   @id @default(uuid()) @db.Uuid
+  websiteId    String   @db.Uuid
+  clientId     String   @db.Uuid
+  name         String   @db.VarChar(80)
+  design       String   @default("newsletter") @db.VarChar(20)
+  subject      String   @db.VarChar(200)
+  heading      String?  @db.VarChar(200)
+  body         String   @db.Text
+  imageUrl     String?  @db.VarChar(1000)
+  buttonLabel  String?  @db.VarChar(60)
+  buttonUrl    String?  @db.VarChar(1000)
+  couponCode   String?  @db.VarChar(40)
+  eventDetails String?  @db.VarChar(160)
+  customHtml   String?  @db.Text
+  createdById  String?  @db.Uuid
+  createdAt    DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(6)
+
+  website Website @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
+
+  @@index([websiteId, createdAt])
+  @@map("newsletter_templates")
 }
