@@ -47,6 +47,7 @@ import { adminAppointmentsRouter, siteAppointmentsRouter } from "./modules/appoi
 import appointmentWhatsAppRouter from "./modules/appointments/appointment-whatsapp.routes.js";
 import chatbotRouter, { chatbotStatusRouter } from "./modules/chatbot/chatbot.routes.js";
 import newsletterRouter from "./modules/newsletter/newsletter.routes.js";
+import qrCodesRouter from "./modules/qr-codes/qr-codes.routes.js";
 import newsletterPublicRouter from "./modules/newsletter/newsletter-public.routes.js";
 import teamRouter from "./modules/team/team.routes.js";
 import supportRouter from "./modules/support/support.routes.js";
@@ -170,6 +171,7 @@ app.use("/api/shop/:websiteId/support", siteSupportRouter);
 app.use("/api/websites/:id/chatbot", chatbotRouter);
 app.use("/api/chatbot", chatbotStatusRouter);
 app.use("/api/websites/:id/newsletter", newsletterRouter);
+app.use("/api/websites/:id/qr-codes", qrCodesRouter);
 app.use("/api/public/newsletter", newsletterPublicRouter);
 app.use("/api/websites/:id/languages", siteLanguagesRouter);
 app.use("/api/websites/:id/temple-schedule", templeScheduleRouter);

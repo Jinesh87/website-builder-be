@@ -1,0 +1,26 @@
+/// A QR code the website owner made and saved ("Table menu", "Diwali offer"), to download again later.
+model QrCode {
+  id          String   @id @default(uuid()) @db.Uuid
+  websiteId   String   @db.Uuid
+  clientId    String   @db.Uuid
+  name        String   @db.VarChar(80)
+  /// What it opens: page, product, link, whatsapp or phone.
+  kind        String   @db.VarChar(20)
+  /// The page slug, product id, phone number or link the owner chose (to show and edit it again).
+  target      String   @db.VarChar(1000)
+  /// The address the QR code holds.
+  url         String   @db.VarChar(2000)
+  /// Hex colour of the dark squares.
+  color       String   @default("#111827") @db.VarChar(7)
+  withLogo    Boolean  @default(false)
+  /// Line printed under the code, e.g. "Scan to see our menu".
+  caption     String?  @db.VarChar(80)
+  createdById String?  @db.Uuid
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+
+  website Website @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
+
+  @@index([websiteId, createdAt])
+  @@map("qr_codes")
+}

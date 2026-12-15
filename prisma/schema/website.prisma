@@ -125,6 +125,7 @@ model Website {
   newsletterSubscribers   NewsletterSubscriber[]
   newsletterCampaigns     NewsletterCampaign[]
   newsletterTemplates     NewsletterTemplate[]
+  qrCodes                 QrCode[]
 
   /// Target for (websiteId, clientId) foreign keys, which guarantee child rows
   /// can never point at a website owned by a different client.
