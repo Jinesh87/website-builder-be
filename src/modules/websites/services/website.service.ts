@@ -232,6 +232,8 @@ function toSummary(website: WebsiteWithSummary, billingEnabled: boolean, reminde
     shopPriceIncludesGst: website.shopPriceIncludesGst !== false,
     shopCodEnabled: website.shopCodEnabled ?? false,
     shopShowStockCount: website.shopShowStockCount !== false,
+    shopPriceRequest: website.shopPriceRequest === true,
+    shopPriceRequestLabel: website.shopPriceRequestLabel === "enquire" ? "enquire" : "request",
     shopDeliveryAreas: readDeliveryAreas(website.shopDeliveryAreas),
     shopDeliverySlots: readDeliverySlotSetup(website.shopDeliverySlots),
     hostingAttention: hosting
@@ -1019,6 +1021,12 @@ export class WebsiteService {
     }
     if (input.shopShowStockCount !== undefined) {
       data.shopShowStockCount = input.shopShowStockCount;
+    }
+    if (input.shopPriceRequest !== undefined) {
+      data.shopPriceRequest = input.shopPriceRequest;
+    }
+    if (input.shopPriceRequestLabel !== undefined) {
+      data.shopPriceRequestLabel = input.shopPriceRequestLabel;
     }
     if (input.shopDeliveryAreas !== undefined) {
       data.shopDeliveryAreas = input.shopDeliveryAreas

@@ -1,0 +1,58 @@
+/// A shopper asked to be emailed when an out-of-stock product (one option, e.g. "M / Blue") is back. One email per sign-up.
+/// Kept by option name, not variant id: saving a product recreates its variants, and the wait must survive that.
+model ShopStockAlert {
+  id         String    @id @default(uuid()) @db.Uuid
+  websiteId  String    @db.Uuid
+  clientId   String    @db.Uuid
+  productId  String    @db.Uuid
+  /// The variant's name when they signed up ("Default" for a product without options); matched case-insensitively.
+  variantName String   @db.VarChar(160)
+  email      String    @db.VarChar(255)
+  /// "waiting" until stock returns, then "sent" (or "failed" when the email couldn't go).
+  status     String    @default("waiting") @db.VarChar(10)
+  error      String?   @db.VarChar(300)
+  sentAt     DateTime? @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(6)
+
+  website Website        @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
+  product Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, variantName, email])
+  @@index([status, productId])
+  @@index([websiteId, status])
+  @@map("shop_stock_alerts")
+}
+
+/// A back-in-stock email wording the shop owner saved (Shop → Stock alerts → Alert email). Ready-made ones live in code.
+model ShopStockAlertTemplate {
+  id          String   @id @default(uuid()) @db.Uuid
+  websiteId   String   @db.Uuid
+  clientId    String   @db.Uuid
+  name        String   @db.VarChar(80)
+  subject     String   @db.VarChar(200)
+  heading     String   @db.VarChar(160)
+  /// Plain text with {{placeholders}}; {{buyLink}} becomes a clickable link.
+  message     String   @db.Text
+  buttonLabel String   @db.VarChar(40)
+  showButton  Boolean  @default(true)
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+
+  website Website @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
+
+  @@index([websiteId])
+  @@map("shop_stock_alert_templates")
+}
+
+/// Which template a shop's back-in-stock emails use: a ready-made key ("standard", …) or a saved template's id.
+model ShopStockAlertEmail {
+  websiteId      String   @id @db.Uuid
+  clientId       String   @db.Uuid
+  activeTemplate String   @default("standard") @db.VarChar(40)
+  updatedAt      DateTime @updatedAt @db.Timestamptz(6)
+
+  website Website @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
+
+  @@unique([websiteId, clientId])
+  @@map("shop_stock_alert_emails")
+}

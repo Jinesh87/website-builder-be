@@ -31,6 +31,9 @@ import type {
 import { assertBarcodesFree } from "../utils/shop-barcodes.js";
 import { readProductDetails } from "../utils/product-details.js";
 import { productSeoData, toProductSeoView } from "../utils/product-seo.js";
+import { hidesPrice, priceRequestButton, readPriceMode, type PriceRequestShop } from "../utils/shop-price-request.js";
+import type { DeliverySlotsConfig } from "../utils/shop-delivery-slots.js";
+import { usesSlotStock } from "../utils/shop-slot-stock.js";
 
 /** Most categories and products one shop may have. */
 export const MAX_CATEGORIES = 500;
@@ -92,6 +95,7 @@ function toProduct(product: ProductRow): ShopProductView {
     needsDelivery: product.needsDelivery,
     details: readProductDetails(product.details),
     diet: product.diet === "veg" || product.diet === "nonveg" ? product.diet : null,
+    priceMode: readPriceMode(product.priceMode),
     returnDays: product.returnDays,
     optionSets: readOptionSets(product.optionSets),
     images: readImages(product.images),
@@ -153,16 +157,23 @@ export function variantPhotos(
 
 export function toPublicProduct(
   product: ProductRow,
-  shop: { shopReturnDays: number | null; shopGstPercent: number; shopPriceIncludesGst: boolean; shopShowStockCount?: boolean },
+  shop: {
+    shopReturnDays: number | null;
+    shopGstPercent: number;
+    shopPriceIncludesGst: boolean;
+    shopShowStockCount?: boolean;
+  } & PriceRequestShop & { slotStock?: DeliverySlotsConfig | null },
 ): PublicShopProduct {
   const optionSets = readOptionSets(product.optionSets);
   const gst = effectiveGst(product, shop);
+  // A hidden price never reaches the page, not even in its data.
+  const onRequest = hidesPrice(product, shop);
   const variants: PublicShopVariant[] = product.variants.map((variant) => {
     const images = variantPhotos(variant, optionSets);
     return {
     id: variant.id,
     name: variant.name,
-    pricePaise: payableUnitPaise(variant.pricePaise, gst),
+    pricePaise: onRequest ? 0 : payableUnitPaise(variant.pricePaise, gst),
     quantity: variant.quantity,
     images: images.map(({ url, alt }) => ({ url, alt })),
     options: optionValues(optionSets, variant.name),
@@ -185,6 +196,8 @@ export function toPublicProduct(
     images: readImages(product.images).map(({ url, alt }) => ({ url, alt })),
     variants,
     ...(shop.shopShowStockCount === false ? { hideStockCount: true as const } : {}),
+    ...(onRequest ? { priceRequest: { label: priceRequestButton(shop.shopPriceRequestLabel) } } : {}),
+    ...(usesSlotStock(shop.slotStock ?? null, product.slotStock) ? { noStockAlerts: true as const } : {}),
   };
 }
 
@@ -469,6 +482,7 @@ export class ShopService {
           returnsEnabled: input.returnsEnabled !== false,
           returnDays: input.returnDays ?? null,
           needsDelivery: input.needsDelivery !== false,
+          priceMode: readPriceMode(input.priceMode),
           details: readProductDetails(input.details) as Prisma.InputJsonValue,
           ...(input.diet !== undefined ? { diet: input.diet || null } : {}),
           optionSets: expanded.stored as Prisma.InputJsonValue,
@@ -543,6 +557,7 @@ export class ShopService {
           ...(input.needsDelivery !== undefined ? { needsDelivery: input.needsDelivery } : {}),
           ...(input.details !== undefined ? { details: readProductDetails(input.details) as Prisma.InputJsonValue } : {}),
           ...(input.diet !== undefined ? { diet: input.diet || null } : {}),
+          ...(input.priceMode !== undefined ? { priceMode: readPriceMode(input.priceMode) } : {}),
           optionSets: expanded.stored as Prisma.InputJsonValue,
           images: images as Prisma.InputJsonValue,
           variants: { create: variantRows(expanded.variants, quantities) },

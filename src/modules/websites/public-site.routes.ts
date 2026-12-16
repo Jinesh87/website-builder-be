@@ -3,6 +3,7 @@ import { rateLimit } from "../../common/middleware/rate-limit.js";
 import { env } from "../../config/env.js";
 import { handleChatRequest, isChatRequest } from "../chatbot/chatbot-public.js";
 import { handleNewsletterSignup, isNewsletterSignup } from "../newsletter/newsletter-signup.js";
+import { handleProductAsk, isProductAsk } from "../shop-requests/controllers/product-ask.controller.js";
 import { extractIdentifier, publicSiteController } from "./controllers/public-site.controller.js";
 
 export const publicSiteRouter = Router();
@@ -18,12 +19,17 @@ const newsletterLimit = rateLimit({ name: "site-newsletter", max: 10, windowSeco
 const newsletterSignup = (req: Request, res: Response, next: NextFunction) =>
   newsletterLimit(req, res, (error?: unknown) => (error ? next(error) : handleNewsletterSignup(extractIdentifier(req), req, res, next)));
 
+const productAskLimit = rateLimit({ name: "site-product-ask", max: 15, windowSeconds: 10 * 60 });
+const productAsk = (req: Request, res: Response, next: NextFunction) =>
+  productAskLimit(req, res, (error?: unknown) => (error ? next(error) : handleProductAsk(extractIdentifier(req), req, res, next)));
+
 const isChallenge = (req: Request) => req.method === "GET" && (req.path === "/contact/challenge" || req.path === "/api/contact/challenge");
 
 // Public contact form endpoint for client websites, and its anti-bot challenge
 publicSiteRouter.post("/api/public/site/:subdomain/contact", submitContact);
 publicSiteRouter.get("/api/public/site/:subdomain/contact/challenge", contactChallenge);
 publicSiteRouter.post("/api/public/site/:subdomain/newsletter", newsletterSignup);
+publicSiteRouter.post("/api/public/site/:subdomain/product-ask", productAsk);
 
 // Shared stylesheet and runtime of the live renderer, identical for every site.
 publicSiteRouter.get("/_wb/site.css", publicSiteController.serveAsset("css"));
@@ -37,6 +43,7 @@ publicSiteRouter.use("/live/:subdomain", (req, res, next) => {
   }
   if (isChallenge(req)) return contactChallenge(req, res, next);
   if (isNewsletterSignup(req)) return newsletterSignup(req, res, next);
+  if (isProductAsk(req)) return productAsk(req, res, next);
   if (isChatRequest(req)) return handleChatRequest(extractIdentifier(req), req, res, next);
   if (req.path === "/sitemap.xml") {
     return publicSiteController.serveSitemap(req, res, next);
@@ -73,6 +80,7 @@ publicSiteRouter.use((req, res, next) => {
   }
   if (isChallenge(req)) return contactChallenge(req, res, next);
   if (isNewsletterSignup(req)) return newsletterSignup(req, res, next);
+  if (isProductAsk(req)) return productAsk(req, res, next);
   // Website chatbot
   if (isChatRequest(req)) return handleChatRequest(extractIdentifier(req), req, res, next);
 

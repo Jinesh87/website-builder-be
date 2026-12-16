@@ -65,6 +65,10 @@ export type WebsiteSummary = {
   /** Online shoppers may pick Cash on Delivery. */
   shopCodEnabled: boolean;
   shopShowStockCount: boolean;
+  /** Hide prices shop-wide and show a request button instead of Add to cart (products can override). */
+  shopPriceRequest: boolean;
+  /** "request" = Request a price, "enquire" = Enquire now. */
+  shopPriceRequestLabel: "request" | "enquire";
   /** Areas offered in the site's "Deliver to" picker. */
   shopDeliveryAreas: ShopDeliveryArea[];
   /** Delivery slot setup; null when never set. */
@@ -181,6 +185,8 @@ export type UpdateWebsiteInput = WebsiteInfoInput & {
   shopPriceIncludesGst?: boolean;
   shopCodEnabled?: boolean;
   shopShowStockCount?: boolean;
+  shopPriceRequest?: boolean;
+  shopPriceRequestLabel?: "request" | "enquire";
   shopDeliveryAreas?: ShopDeliveryArea[];
   /** Pass null to clear the slot setup. */
   shopDeliverySlots?: DeliverySlotsConfig | null;

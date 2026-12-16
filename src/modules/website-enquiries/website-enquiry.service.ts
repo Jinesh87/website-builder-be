@@ -238,7 +238,7 @@ export class WebsiteEnquiryService {
       name: clip(input.senderName, 120) ?? "Website visitor",
       email: clip(input.senderEmail?.toLowerCase(), 255),
       phone: clip(input.senderPhone, 50),
-      subject: subjectOf(input.fields),
+      subject: clip(input.subject, 200) ?? subjectOf(input.fields),
       message: input.message.trim().slice(0, 10_000),
       fields: input.fields,
       ...(spamReason

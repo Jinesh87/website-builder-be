@@ -173,6 +173,8 @@ export type ShopWishlistItemSummary = {
   productSlug: string;
   categoryName: string;
   pricePaise: number;
+  /** The shop hides this product's price (pricePaise is 0): show "Price on request". */
+  priceOnRequest?: true;
   imageUrl?: string;
   addedAt: string;
 };

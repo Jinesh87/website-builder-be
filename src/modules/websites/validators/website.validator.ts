@@ -170,6 +170,8 @@ export const updateWebsiteSchema = Joi.object({
   shopPriceIncludesGst: Joi.boolean().optional(),
   shopCodEnabled: Joi.boolean().optional(),
   shopShowStockCount: Joi.boolean().optional(),
+  shopPriceRequest: Joi.boolean().optional(),
+  shopPriceRequestLabel: Joi.string().valid("request", "enquire").optional(),
   shopDeliveryAreas: Joi.array()
     .items(
       Joi.object({

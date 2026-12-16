@@ -304,7 +304,7 @@ function shopCards(
       href: `${detailBase}/${encodeURIComponent(product.slug)}${query ? `?${query}` : ""}`,
       name: product.name,
       label: group.label,
-      price: pricePaise === undefined ? "" : formatInr(pricePaise),
+      price: product.priceRequest ? "Price on request" : pricePaise === undefined ? "" : formatInr(pricePaise),
       image: group.variants.find((variant) => variant.images[0])?.images[0]?.url || product.images[0]?.url || "",
     };
   });
@@ -367,7 +367,7 @@ function legacyShopHtml(
         const options = variant.options.length > 0 ? variant.options : product.variants.length > 1 ? [{ name: "Option", value: variant.name }] : [];
         const photos = variant.images.length > 0 ? variant.images : product.images;
         return {
-          price: formatInr(variant.pricePaise),
+          price: product.priceRequest ? "Price on request" : formatInr(variant.pricePaise),
           stock: variant.quantity > 0 ? `${variant.quantity} in stock` : "Out of stock",
           out: variant.quantity <= 0,
           image: photos[0]?.url ?? "",
@@ -405,7 +405,7 @@ function legacyShopHtml(
               return `<li style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.65rem;align-items:center;"><div style="display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;min-width:0;"><code style="padding:.15rem .45rem;border:1px solid rgba(0,0,0,.12);border-radius:.35rem;font-weight:700;">${escapeHtml(coupon.code)}</code><span style="font-weight:600;">${escapeHtml(offer)}</span><span style="color:var(--color-muted);font-size:.8rem;">${escapeHtml(scope)}</span></div><button type="button" data-wb-copy-coupon="${escapeHtml(coupon.code)}" data-wb-copy-default="Copy" style="border:1px solid rgba(0,0,0,.14);border-radius:999px;background:transparent;padding:.3rem .7rem;font:inherit;font-size:.78rem;font-weight:600;cursor:pointer;"><span data-wb-copy-label="">Copy</span></button></li>`;
             })
             .join("")}</ul><p style="margin:.45rem 0 0;font-size:.75rem;color:var(--color-muted);">Copy a code and apply it at checkout</p></div></details>`;
-    return `<article data-wb-detail="" style="padding:4.5rem 0;"><div class="container" style="max-width:960px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:2rem;align-items:start;"><div>${image ? `<img data-wb-hero="" src="${escapeHtml(image)}" alt="${escapeHtml(product.name)}" style="width:100%;aspect-ratio:1;object-fit:contain;background:rgba(0,0,0,.04);border-radius:0.85rem;" />` : ""}${thumbHtml}</div><div><p><a href="${escapeHtml(backHref)}">${escapeHtml(backLabel)}</a></p><h1 class="section-title">${escapeHtml(product.name)}</h1>${data.showDescription === false || !product.description ? "" : `<p class="subtitle">${escapeHtml(product.description)}</p>`}${policyHtml}${returnHtml}<p data-wb-price="" style="font-size:1.45rem;font-weight:700;margin:.5rem 0;">${escapeHtml(first ? formatInr(first.pricePaise) : "")}</p>${data.showStock === false ? "" : `<p data-wb-stock="" style="color:var(--color-muted);">${escapeHtml(stock)}</p>`}${couponHtml}${optionHtml}<script type="application/json" data-wb-variants="">${payload}</script><script>${SHOP_DETAIL_PICK}</script></div></div></article>`;
+    return `<article data-wb-detail="" style="padding:4.5rem 0;"><div class="container" style="max-width:960px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:2rem;align-items:start;"><div>${image ? `<img data-wb-hero="" src="${escapeHtml(image)}" alt="${escapeHtml(product.name)}" style="width:100%;aspect-ratio:1;object-fit:contain;background:rgba(0,0,0,.04);border-radius:0.85rem;" />` : ""}${thumbHtml}</div><div><p><a href="${escapeHtml(backHref)}">${escapeHtml(backLabel)}</a></p><h1 class="section-title">${escapeHtml(product.name)}</h1>${data.showDescription === false || !product.description ? "" : `<p class="subtitle">${escapeHtml(product.description)}</p>`}${policyHtml}${returnHtml}<p data-wb-price="" style="font-size:1.45rem;font-weight:700;margin:.5rem 0;">${escapeHtml(product.priceRequest ? "Price on request" : first ? formatInr(first.pricePaise) : "")}</p>${data.showStock === false ? "" : `<p data-wb-stock="" style="color:var(--color-muted);">${escapeHtml(stock)}</p>`}${couponHtml}${optionHtml}<script type="application/json" data-wb-variants="">${payload}</script><script>${SHOP_DETAIL_PICK}</script></div></div></article>`;
   }
 
   const list = shop?.products ?? [];

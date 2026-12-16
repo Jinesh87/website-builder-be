@@ -51,4 +51,6 @@ export type WebsiteEnquiryInput = {
   senderPhone?: string;
   message: string;
   fields: WebsiteEnquiryField[];
+  /** Set by the site itself (e.g. "Price request: Teak sofa"); otherwise taken from a form's Subject answer. */
+  subject?: string;
 };

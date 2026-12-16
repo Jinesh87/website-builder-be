@@ -18,7 +18,8 @@ import type { JewelleryCollection, JewelleryProject } from "./jewellery.types.js
 type $T = cheerio.CheerioAPI;
 type Node = ReturnType<$T>;
 /** Shop product of a design: its page and starting price (₹). */
-export type ShopLink = { slug: string; price: number };
+/** price: lowest price in rupees, or null when the shop asks for price requests. */
+export type ShopLink = { slug: string; price: number | null };
 
 export const inr = (rupees: number) => `₹${Math.round(rupees).toLocaleString("en-IN")}`;
 export const collectionPath = (c: { id: string }) => `/collection-${c.id}`;
@@ -98,7 +99,7 @@ function fillProjectCard(card: Node, p: JewelleryProject, shop: ShopLink | undef
   setImage(card, "data-wb-jw-p-image", p.images[0]?.url ?? "", p.title);
   setHref(card, "data-wb-jw-p-link", projectPath(p));
   const pill = card.find("[data-wb-jw-p-shop]");
-  if (shop) pill.text(`In the shop · ${inr(shop.price)}`);
+  if (shop) pill.text(shop.price === null ? "In the shop" : `In the shop · ${inr(shop.price)}`);
   else pill.remove();
   if (filtered) card.attr("data-wb-filter-item", p.category);
 }

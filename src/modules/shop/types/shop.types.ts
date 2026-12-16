@@ -1,3 +1,4 @@
+import type { PriceMode } from "../utils/shop-price-request.js";
 import type { ProductSeoFields, ProductSeoInput } from "../utils/product-seo.js";
 import type { ProductDetail } from "../utils/product-details.js";
 export type ShopOptionInput = {
@@ -73,6 +74,8 @@ export type ShopProductInput = ProductSeoInput & {
   details?: ProductDetail[];
   /** "veg" / "nonveg" food mark; null or empty clears it. */
   diet?: ProductDiet | null;
+  /** Price on the live site: "show", "request" (hidden, Request a price button) or null = the shop setting. */
+  priceMode?: PriceMode | null;
   /** Null/omitted = use the shop default return window. */
   returnDays?: number | null;
   optionSets: ShopOptionSetInput[];
@@ -188,6 +191,8 @@ export type ShopProductView = ProductSeoFields & {
   /** Null = use the shop default return window. */
   returnDays: number | null;
   diet: ProductDiet | null;
+  /** Null = the shop setting (Shop settings → Request a price). */
+  priceMode: PriceMode | null;
   optionSets: ShopOptionSetView[];
   images: ShopImageView[];
   variants: ShopVariantView[];
@@ -229,4 +234,8 @@ export type PublicShopProduct = {
   variants: PublicShopVariant[];
   /** Set when the shop hides stock numbers: say "In stock" instead of "12 in stock". */
   hideStockCount?: true;
+  /** Price on request: variant prices are 0 and the site shows this button instead of Add to cart. */
+  priceRequest?: { label: string };
+  /** Daily slot stock refills every day, so the site offers no "Notify me when it's back". */
+  noStockAlerts?: true;
 };

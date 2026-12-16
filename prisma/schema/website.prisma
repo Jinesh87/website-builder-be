@@ -46,6 +46,10 @@ model Website {
   shopCodEnabled        Boolean             @default(false)
   /// When false, the live site hides stock numbers ("8 left", "12 in stock") and just says it's available.
   shopShowStockCount    Boolean             @default(true)
+  /// When true, the live site hides prices and shows a "Request a price" button instead of Add to cart. Products can override it.
+  shopPriceRequest      Boolean             @default(false)
+  /// Words on that button: "request" = Request a price, "enquire" = Enquire now.
+  shopPriceRequestLabel String              @default("request") @db.VarChar(10)
   /// Delivery slot setup ({ enabled, daysAhead, cutoffMinutes, slots: [{ time, label?, enabled? }] }). Null = slots off.
   shopDeliverySlots     Json?
   /// Areas the shop delivers to ([{ name, pincode? }]); shown in the site's "Deliver to" picker. Empty = picker off.
@@ -126,6 +130,9 @@ model Website {
   newsletterCampaigns     NewsletterCampaign[]
   newsletterTemplates     NewsletterTemplate[]
   qrCodes                 QrCode[]
+  shopStockAlerts         ShopStockAlert[]
+  shopStockAlertTemplates ShopStockAlertTemplate[]
+  shopStockAlertEmail     ShopStockAlertEmail?
 
   /// Target for (websiteId, clientId) foreign keys, which guarantee child rows
   /// can never point at a website owned by a different client.

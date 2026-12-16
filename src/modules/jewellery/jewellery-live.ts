@@ -2,6 +2,7 @@
  * Live pages of a jewellery website: /collection-<id> and /project-<id> show the design's collection / project page
  * (/collection, /project) filled with that one, and every list of collections and designs comes from admin.
  */
+import { hidesPrice } from "../shop/utils/shop-price-request.js";
 import * as cheerio from "cheerio";
 import { prisma } from "../../config/prisma.js";
 import type { PublishSnapshot } from "../websites/types/website.types.js";
@@ -20,12 +21,17 @@ export async function shopLinks(websiteId: string, ids: string[]): Promise<Map<s
   if (!wanted.length) return new Map();
   const rows = await prisma.product.findMany({
     where: { websiteId, id: { in: wanted }, listed: true },
-    select: { id: true, slug: true, variants: { select: { pricePaise: true } } },
+    select: { id: true, slug: true, priceMode: true, variants: { select: { pricePaise: true } } },
   });
+  const website = await prisma.website.findUnique({ where: { id: websiteId }, select: { shopPriceRequest: true } });
+  const shop = { shopPriceRequest: website?.shopPriceRequest === true };
   return new Map(
     rows
       .filter((row) => row.variants.length)
-      .map((row) => [row.id, { slug: row.slug, price: Math.min(...row.variants.map((v) => v.pricePaise)) / 100 }]),
+      .map((row) => [
+        row.id,
+        { slug: row.slug, price: hidesPrice(row, shop) ? null : Math.min(...row.variants.map((v) => v.pricePaise)) / 100 },
+      ]),
   );
 }
 

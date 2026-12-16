@@ -1,6 +1,7 @@
 import { prisma } from "../../../config/prisma.js";
 import type { Prisma } from "../../../generated/prisma/client.js";
 import type { PublicShopList, PublicShopListQuery, PublicShopProduct } from "../types/shop.types.js";
+import { parseDeliverySlots, type DeliverySlotsConfig } from "../utils/shop-delivery-slots.js";
 import { pagePublicCatalog, productInclude, toPublicProduct, type ProductRow } from "./shop.service.js";
 
 /** Shop-wide settings every public product needs (GST defaults, return window). */
@@ -9,6 +10,11 @@ export type PublicShopSettings = {
   shopGstPercent: number;
   shopPriceIncludesGst: boolean;
   shopShowStockCount: boolean;
+  /** Request a price: hide prices shop-wide (products can override) and the button's words. */
+  shopPriceRequest: boolean;
+  shopPriceRequestLabel: string;
+  /** Delivery slots with daily stock; those products refill every day and get no back-in-stock alerts. */
+  slotStock: DeliverySlotsConfig | null;
 };
 
 /** Listed products of one shop; the live site never shows unlisted ones, or ones in a hidden category. */
@@ -31,6 +37,9 @@ export class ShopPublicCatalogService {
         shopGstPercent: true,
         shopPriceIncludesGst: true,
         shopShowStockCount: true,
+        shopPriceRequest: true,
+        shopPriceRequestLabel: true,
+        shopDeliverySlots: true,
         client: { select: { shopFeatureEnabled: true } },
       },
     });
@@ -40,6 +49,9 @@ export class ShopPublicCatalogService {
       shopGstPercent: website.shopGstPercent ?? 0,
       shopPriceIncludesGst: website.shopPriceIncludesGst !== false,
       shopShowStockCount: website.shopShowStockCount !== false,
+      shopPriceRequest: website.shopPriceRequest === true,
+      shopPriceRequestLabel: website.shopPriceRequestLabel,
+      slotStock: parseDeliverySlots(website.shopDeliverySlots),
     };
   }
 
@@ -163,6 +175,8 @@ export class ShopPublicCatalogService {
           priceIncludesGst: true,
           returnsEnabled: true,
           returnDays: true,
+          priceMode: true,
+          slotStock: true,
           // Only a search reads the description.
           description: Boolean(needle),
           category: { select: { name: true, group: true } },

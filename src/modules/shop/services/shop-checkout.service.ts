@@ -46,6 +46,7 @@ import { recordOrderStatusEvent, toTimelineEvent, type ShopOrderTimelineEvent } 
 import { newOrderAccessToken, orderTrackUrl } from "../utils/shop-order-access.js";
 import { shopOrderEmailsService } from "./shop-order-emails.service.js";
 import { env } from "../../../config/env.js";
+import { assertPricesShown } from "../utils/shop-price-request.js";
 
 function siteUrl(subdomain: string, customDomain: string | null): string {
   if (customDomain) return `https://${customDomain}`;
@@ -497,6 +498,7 @@ export class ShopCheckoutService {
       orderBy: { updatedAt: "desc" },
     });
     if (cart.length === 0) throw new AppError(400, "Your cart is empty.", "CART_EMPTY");
+    await assertPricesShown(websiteId, cart.map((line) => line.productId));
 
     const fromSlotStock = await checkCartSlotStock(
       websiteId,

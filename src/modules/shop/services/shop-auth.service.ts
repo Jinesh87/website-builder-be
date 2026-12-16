@@ -50,6 +50,7 @@ import type {
   ShopVerificationDispatch,
 } from "../types/shop-auth.types.js";
 import { shopCheckoutService } from "./shop-checkout.service.js";
+import { assertPricesShown, hidesPrice } from "../utils/shop-price-request.js";
 
 const dummyPasswordHash = hashPassword(randomUUID());
 const MAX_ADDRESSES = 10;
@@ -520,8 +521,9 @@ export class ShopAuthService {
             images: true,
             gstPercent: true,
             priceIncludesGst: true,
+            priceMode: true,
             category: { select: { name: true } },
-            website: { select: { shopGstPercent: true, shopPriceIncludesGst: true } },
+            website: { select: { shopGstPercent: true, shopPriceIncludesGst: true, shopPriceRequest: true } },
           },
         },
         variant: { select: { id: true, name: true, pricePaise: true, images: true } },
@@ -587,6 +589,7 @@ export class ShopAuthService {
       },
     });
     if (!variant) throw new AppError(404, "That product is no longer available.", "VARIANT_NOT_FOUND");
+    await assertPricesShown(websiteId, [variant.productId]);
     // Out-of-stock variants may still be added; checkout refuses them until restocked.
     const existing = await prisma.shopCartItem.findUnique({
       where: { customerId_variantId: { customerId: customer.id, variantId: variant.id } },
@@ -817,7 +820,8 @@ type WishlistRow = {
     images: Prisma.JsonValue;
     gstPercent: number | null;
     priceIncludesGst: boolean | null;
-    website: { shopGstPercent: number; shopPriceIncludesGst: boolean };
+    priceMode: string | null;
+    website: { shopGstPercent: number; shopPriceIncludesGst: boolean; shopPriceRequest: boolean };
     category: { name: string } | null;
   };
   variant: { id: string; name: string; pricePaise: number; images: Prisma.JsonValue };
@@ -852,7 +856,8 @@ function toCartItemSummary(row: CartRow): ShopCartItemSummary {
 }
 
 function toWishlistItemSummary(row: WishlistRow): ShopWishlistItemSummary {
-  const unit = payableUnitPaise(
+  const hidden = hidesPrice(row.product, row.product.website);
+  const unit = hidden ? 0 : payableUnitPaise(
     row.variant.pricePaise,
     effectiveGst(row.product, row.product.website),
   );
@@ -868,6 +873,7 @@ function toWishlistItemSummary(row: WishlistRow): ShopWishlistItemSummary {
     imageUrl:
       firstImageUrl(row.product.images) ??
       firstImageUrl(row.variant.images),
+    ...(hidden ? { priceOnRequest: true as const } : {}),
     addedAt: row.updatedAt.toISOString(),
   };
 }

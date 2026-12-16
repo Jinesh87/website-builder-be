@@ -1,3 +1,4 @@
+import { PRICE_MODES } from "../utils/shop-price-request.js";
 import Joi from "joi";
 import { PAYMENT_LOG_KINDS } from "../utils/shop-payment-log.js";
 import { PRODUCT_DETAIL_LABEL_MAX, PRODUCT_DETAIL_VALUE_MAX, PRODUCT_DETAILS_MAX } from "../utils/product-details.js";
@@ -164,6 +165,7 @@ export const shopProductSchema = Joi.object({
   priceIncludesGst: Joi.boolean().allow(null).optional(),
   returnsEnabled: Joi.boolean().optional(),
   needsDelivery: Joi.boolean().optional(),
+  priceMode: Joi.string().valid(...PRICE_MODES).allow(null, "").optional(),
   details: Joi.array()
     .items(Joi.object({ label: Joi.string().trim().max(PRODUCT_DETAIL_LABEL_MAX).allow(""), value: Joi.string().trim().max(PRODUCT_DETAIL_VALUE_MAX).allow("") }))
     .max(PRODUCT_DETAILS_MAX)

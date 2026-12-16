@@ -78,7 +78,7 @@ export function fillProjectPage(
 
   page.find("[data-wb-jw-pp-similar]").attr("href", `/custom?like=${encodeURIComponent(p.title)}`);
   const shop = page.find("[data-wb-jw-pp-shop]");
-  if (ctx.shop) shop.attr("href", productPath(ctx.shop.slug)).text(`View in shop · ${inr(ctx.shop.price)}`);
+  if (ctx.shop) shop.attr("href", productPath(ctx.shop.slug)).text(ctx.shop.price === null ? "View in shop" : `View in shop · ${inr(ctx.shop.price)}`);
   else shop.remove();
   for (const [mark, other, arrow] of [["data-wb-jw-pp-prev", ctx.prev, "←"], ["data-wb-jw-pp-next", ctx.next, "→"]] as const) {
     const link = page.find(`[${mark}]`);

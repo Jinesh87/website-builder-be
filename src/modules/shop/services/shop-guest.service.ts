@@ -27,6 +27,7 @@ import type {
 import { shopCheckoutService, type ShopCheckoutConfirmation } from "./shop-checkout.service.js";
 import { shopInvoiceService } from "./shop-invoice.service.js";
 import type { ShopCustomerAddress } from "../../../generated/prisma/client.js";
+import { assertPricesShown, hidesPrice } from "../utils/shop-price-request.js";
 
 type GuestCheckoutInput = {
   email: string;
@@ -116,8 +117,9 @@ const wishlistInclude = {
       images: true,
       gstPercent: true,
       priceIncludesGst: true,
+      priceMode: true,
       category: { select: { name: true } },
-      website: { select: { shopGstPercent: true, shopPriceIncludesGst: true } },
+      website: { select: { shopGstPercent: true, shopPriceIncludesGst: true, shopPriceRequest: true } },
     },
   },
   variant: { select: { id: true, name: true, pricePaise: true, images: true } },
@@ -154,12 +156,14 @@ function toWishlistSummary(row: {
     images: Prisma.JsonValue;
     gstPercent: number | null;
     priceIncludesGst: boolean | null;
+    priceMode: string | null;
     category: { name: string } | null;
-    website: { shopGstPercent: number; shopPriceIncludesGst: boolean };
+    website: { shopGstPercent: number; shopPriceIncludesGst: boolean; shopPriceRequest: boolean };
   };
   variant: { name: string; pricePaise: number; images: Prisma.JsonValue };
 }): ShopWishlistItemSummary {
-  const unit = payableUnitPaise(row.variant.pricePaise, effectiveGst(row.product, row.product.website));
+  const hidden = hidesPrice(row.product, row.product.website);
+  const unit = hidden ? 0 : payableUnitPaise(row.variant.pricePaise, effectiveGst(row.product, row.product.website));
   return {
     id: row.id,
     productId: row.productId,
@@ -170,6 +174,7 @@ function toWishlistSummary(row: {
     categoryName: row.product.category?.name ?? "",
     pricePaise: unit,
     imageUrl: firstImageUrl(row.product.images) ?? firstImageUrl(row.variant.images),
+    ...(hidden ? { priceOnRequest: true as const } : {}),
     addedAt: row.updatedAt.toISOString(),
   };
 }
@@ -231,6 +236,7 @@ export class ShopGuestService {
       },
     });
     if (!variant) throw new AppError(404, "That product is no longer available.", "VARIANT_NOT_FOUND");
+    await assertPricesShown(websiteId, [variant.productId]);
     // Out-of-stock variants may still be added; checkout refuses them until restocked.
     const existing = await prisma.shopCartItem.findUnique({
       where: { guestSessionId_variantId: { guestSessionId, variantId: variant.id } },
