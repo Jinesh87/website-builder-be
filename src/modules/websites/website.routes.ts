@@ -6,6 +6,7 @@ import {
   authorize,
 } from "../../common/middleware/authenticate.js";
 import { rateLimit } from "../../common/middleware/rate-limit.js";
+import { limitConcurrent } from "../../common/middleware/limit-concurrent.js";
 import { receiveFile } from "../../common/middleware/receive-file.js";
 import { validate } from "../../common/middleware/validate.js";
 import { websiteController } from "./controllers/website.controller.js";
@@ -34,6 +35,13 @@ import {
 import { rebuildImportedHtmlSchema } from "./validators/imported-html-code.validator.js";
 
 const IMPORT_MAX_BYTES = 50 * 1024 * 1024;
+
+// An import unpacks the whole zip in memory, so one runs at a time on each server; the next waits its turn.
+const oneImportAtATime = limitConcurrent({
+  max: 1,
+  maxWaiting: 5,
+  busyMessage: "Several websites are being imported right now. Please try again in a minute.",
+});
 
 const receiveImportFile = receiveFile({
   maxBytes: IMPORT_MAX_BYTES,
@@ -113,6 +121,7 @@ websitesRouter.post(
     perUser: true,
     exemptRoles: [UserRole.SUPER_ADMIN],
   }),
+  oneImportAtATime,
   receiveImportFile,
   validate(importHtmlWebsiteSchema),
   websiteController.importHtml,

@@ -1,10 +1,11 @@
-import { sanitizeSvg } from "./svg-file.js";
+import { readFile } from "node:fs/promises";
+import { MAX_SVG_BYTES, sanitizeSvg } from "./svg-file.js";
 import { randomUUID } from "node:crypto";
 import { MediaKind } from "../../../common/constants/media.js";
 import { UserRole } from "../../../common/constants/roles.js";
 import { AppError } from "../../../common/errors/AppError.js";
 import type { AuthUser } from "../../../common/middleware/authenticate.js";
-import { deleteObject, putObject } from "../../../common/storage/object-storage.js";
+import { deleteObject } from "../../../common/storage/object-storage.js";
 import { env } from "../../../config/env.js";
 import { logger } from "../../../config/logger.js";
 import { prisma } from "../../../config/prisma.js";
@@ -12,6 +13,7 @@ import type { MediaFile, Prisma } from "../../../generated/prisma/client.js";
 import { HostingStatus } from "../../../generated/prisma/enums.js";
 import type {
   CreateFolderInput,
+  DiskUpload,
   FolderListQuery,
   GenerateVariationsInput,
   ImageSample,
@@ -30,7 +32,7 @@ import { MEDIA_FONT_FILTER } from "../types/media.types.js";
 import { usedMediaIdsForClient } from "./media-usage.js";
 import { aiSettingsService } from "../../admin-settings/services/ai-settings.service.js";
 import { detectFile, detectFont, detectIcon, type DetectedFile } from "./file-signature.js";
-import { optimizeMp4FastStart } from "./mp4-faststart.service.js";
+import { putMediaPayload, readHead, type MediaPayload } from "./media-payload.js";
 import { generateImageVariations } from "./openai-image-variations.client.js";
 
 const MB = 1024 * 1024;
@@ -246,8 +248,6 @@ export class MediaService {
   }
 
   async upload(file: UploadedFile, input: UploadMediaInput, actor: AuthUser): Promise<MediaFileView> {
-    const clientId = await targetClientId(actor, input.clientId);
-
     // SVG (logos, drawings) is text, so it's recognised and cleaned of scripts and outside links separately.
     const media = detectFile(file.buffer);
     const svg = media ? null : sanitizeSvg(file.buffer);
@@ -260,6 +260,31 @@ export class MediaService {
       );
     }
     if (svg) file = { ...file, buffer: svg.buffer, size: svg.buffer.length };
+    return this.uploadDetected(file, detected, input, actor);
+  }
+
+  /**
+   * A library upload that arrived as a temp file. Videos are streamed from disk to storage; everything else
+   * (images, PDFs, SVG) is small enough to read in and goes through upload() as before.
+   */
+  async uploadFromDisk(file: DiskUpload, input: UploadMediaInput, actor: AuthUser): Promise<MediaFileView> {
+    const detected = detectFile(await readHead(file.path));
+    if (detected?.kind === MediaKind.VIDEO) return this.uploadDetected(file, detected, input, actor);
+    const limit = detected ? MAX_BYTES_BY_KIND[detected.kind] : MAX_SVG_BYTES;
+    // Don't read a big file in only to refuse it: same answers upload() would give.
+    if (file.size > limit) {
+      if (detected) throw new AppError(413, `This file is too large. The limit is ${limit / MB} MB.`, "FILE_TOO_LARGE");
+      throw new AppError(
+        415,
+        "This file type isn't supported. Upload JPG, PNG, WebP, GIF, AVIF or SVG images, MP4 or WebM videos, or PDF documents.",
+        "UNSUPPORTED_FILE_TYPE",
+      );
+    }
+    return this.upload({ buffer: await readFile(file.path), originalName: file.originalName, size: file.size }, input, actor);
+  }
+
+  private async uploadDetected(file: MediaPayload, detected: DetectedFile, input: UploadMediaInput, actor: AuthUser): Promise<MediaFileView> {
+    const clientId = await targetClientId(actor, input.clientId);
     const maxBytes = MAX_BYTES_BY_KIND[detected.kind];
     if (file.size > maxBytes) {
       throw new AppError(413, `This file is too large. The limit is ${maxBytes / MB} MB.`, "FILE_TOO_LARGE");
@@ -375,7 +400,7 @@ export class MediaService {
   }
 
   private async store(
-    file: Pick<UploadedFile, "buffer" | "size" | "originalName">,
+    file: MediaPayload,
     detected: DetectedFile,
     target: { clientId: string; websiteId: string | null; folderId: string | null; altText: string | null; uploadedById: string | null },
   ): Promise<MediaFileView> {
@@ -385,36 +410,9 @@ export class MediaService {
       throw new AppError(409, "Your media storage is full. Delete some files first.", "STORAGE_LIMIT");
     }
 
-    let payloadBuffer = file.buffer;
-    let payloadSize = file.size;
-    let width = detected.width ?? null;
-    let height = detected.height ?? null;
-
-    if (detected.kind === MediaKind.VIDEO && detected.mimeType === "video/mp4") {
-      const faststart = optimizeMp4FastStart(file.buffer);
-      if (faststart.optimized) {
-        payloadBuffer = faststart.buffer;
-        payloadSize = faststart.buffer.length;
-        logger.info(
-          {
-            originalSize: file.size,
-            optimizedSize: payloadSize,
-            width: faststart.width,
-            height: faststart.height,
-            durationSec: faststart.durationSec,
-          },
-          "Optimized MP4 for instant web streaming (FastStart moov shift applied)",
-        );
-      }
-      if (faststart.width && faststart.height) {
-        width = faststart.width;
-        height = faststart.height;
-      }
-    }
-
     const id = randomUUID();
     const storageKey = `clients/${clientId}/media/${id}.${detected.extension}`;
-    await putObject({ key: storageKey, body: payloadBuffer, contentType: detected.mimeType });
+    const { size: payloadSize, width, height } = await putMediaPayload(storageKey, file, detected);
 
     try {
       const created = await prisma.mediaFile.create({

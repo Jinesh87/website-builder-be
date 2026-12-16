@@ -89,14 +89,76 @@ function readTopLevelBoxes(buf: Buffer): Mp4Box[] {
   return boxes;
 }
 
+/** Video size and length, read from a `moov` box on its own (`headerSize` = 8, or 16 for a 64-bit size). */
+export function moovMetadata(moov: Buffer, headerSize: number): Pick<Mp4Metadata, "width" | "height" | "durationSec"> {
+  let width: number | undefined;
+  let height: number | undefined;
+  let durationSec: number | undefined;
+  walkBoxes(moov, headerSize, moov.length, (type, boxStart, boxSize) => {
+    // Track Header (tkhd) -> width & height
+    if (type === "tkhd" && boxSize >= 84) {
+      const version = moov.readUInt8(boxStart + 8);
+      const widthOffset = version === 0 ? boxStart + 84 : boxStart + 96;
+      const heightOffset = version === 0 ? boxStart + 88 : boxStart + 100;
+      if (heightOffset + 4 <= boxStart + boxSize) {
+        const w = moov.readUInt16BE(widthOffset);
+        const h = moov.readUInt16BE(heightOffset);
+        // Valid visual video track has non-zero dimensions
+        if (w > 0 && h > 0 && (!width || !height)) {
+          width = w;
+          height = h;
+        }
+      }
+    }
+    // Movie Header (mvhd) -> duration & timescale
+    if (type === "mvhd" && boxSize >= 28) {
+      const version = moov.readUInt8(boxStart + 8);
+      if (version === 0 && boxStart + 28 <= moov.length) {
+        const timescale = moov.readUInt32BE(boxStart + 20);
+        const duration = moov.readUInt32BE(boxStart + 24);
+        if (timescale > 0) durationSec = Math.round((duration / timescale) * 100) / 100;
+      } else if (version === 1 && boxStart + 40 <= moov.length) {
+        const timescale = moov.readUInt32BE(boxStart + 28);
+        const duration = Number(moov.readBigUInt64BE(boxStart + 32));
+        if (timescale > 0) durationSec = Math.round((duration / timescale) * 100) / 100;
+      }
+    }
+  });
+  return { width, height, durationSec };
+}
+
+/**
+ * Moving `moov` ahead of `mdat` pushes every sample `delta` bytes later, so the chunk offset
+ * tables (`stco` 32-bit, `co64` 64-bit) inside this moov copy are increased by `delta`.
+ */
+export function shiftChunkOffsets(moov: Buffer, delta: number): void {
+  walkBoxes(moov, 0, moov.length, (type, boxStart, boxSize) => {
+    if (type === "stco" && boxSize >= 16) {
+      const count = Math.min(moov.readUInt32BE(boxStart + 12), Math.floor((boxSize - 16) / 4));
+      for (let i = 0; i < count; i++) {
+        const pos = boxStart + 16 + i * 4;
+        moov.writeUInt32BE(moov.readUInt32BE(pos) + delta, pos);
+      }
+    }
+    if (type === "co64" && boxSize >= 16) {
+      const count = Math.min(moov.readUInt32BE(boxStart + 12), Math.floor((boxSize - 16) / 8));
+      const bigDelta = BigInt(delta);
+      for (let i = 0; i < count; i++) {
+        const pos = boxStart + 16 + i * 8;
+        moov.writeBigUInt64BE(moov.readBigUInt64BE(pos) + bigDelta, pos);
+      }
+    }
+  });
+}
+
 /**
  * Optimizes an MP4 video buffer for instant, zero-buffering web playback.
- * 
+ *
  * 1. Visually Lossless: Does not touch or re-encode video/audio samples in `mdat`.
  * 2. Zero-CPU / Zero-Lag: Shifts the `moov` (movie metadata index) ahead of `mdat`
  *    and increments chunk offset tables (`stco`/`co64`) in milliseconds.
  * 3. Extracts video track dimensions (`width`, `height`) and `durationSec`.
- * 4. Completely immune to CPU exhaustion and server crashes (pure in-memory Buffer manipulation).
+ * Uploads use mp4-faststart-file.ts (same steps, from a file on disk); this one serves files already in memory (HTML imports).
  */
 export function optimizeMp4FastStart(inputBuffer: Buffer): Mp4Metadata {
   try {
@@ -104,108 +166,20 @@ export function optimizeMp4FastStart(inputBuffer: Buffer): Mp4Metadata {
     const moovBox = topBoxes.find((b) => b.type === "moov");
     const mdatBox = topBoxes.find((b) => b.type === "mdat");
 
-    let detectedWidth: number | undefined;
-    let detectedHeight: number | undefined;
-    let detectedDurationSec: number | undefined;
-
-    // Helper to inspect metadata inside moov
-    const inspectMoovMetadata = (buf: Buffer, moovOffset: number, moovSize: number, headerSize: number) => {
-      walkBoxes(buf, moovOffset + headerSize, moovOffset + moovSize, (type, boxStart, boxSize) => {
-        // Track Header (tkhd) -> width & height
-        if (type === "tkhd" && boxSize >= 84) {
-          const version = buf.readUInt8(boxStart + 8);
-          const widthOffset = version === 0 ? boxStart + 84 : boxStart + 96;
-          const heightOffset = version === 0 ? boxStart + 88 : boxStart + 100;
-
-          if (heightOffset + 4 <= boxStart + boxSize) {
-            const w = buf.readUInt16BE(widthOffset);
-            const h = buf.readUInt16BE(heightOffset);
-            // Valid visual video track has non-zero dimensions
-            if (w > 0 && h > 0 && (!detectedWidth || !detectedHeight)) {
-              detectedWidth = w;
-              detectedHeight = h;
-            }
-          }
-        }
-
-        // Movie Header (mvhd) -> duration & timescale
-        if (type === "mvhd" && boxSize >= 28) {
-          const version = buf.readUInt8(boxStart + 8);
-          if (version === 0 && boxStart + 28 <= buf.length) {
-            const timescale = buf.readUInt32BE(boxStart + 20);
-            const duration = buf.readUInt32BE(boxStart + 24);
-            if (timescale > 0) {
-              detectedDurationSec = Math.round((duration / timescale) * 100) / 100;
-            }
-          } else if (version === 1 && boxStart + 40 <= buf.length) {
-            const timescale = buf.readUInt32BE(boxStart + 28);
-            const duration = Number(buf.readBigUInt64BE(boxStart + 32));
-            if (timescale > 0) {
-              detectedDurationSec = Math.round((duration / timescale) * 100) / 100;
-            }
-          }
-        }
-      });
-    };
-
     // If no moov or mdat found, we cannot optimize, return original
     if (!moovBox || !mdatBox) {
-      return {
-        alreadyFastStart: false,
-        optimized: false,
-        buffer: inputBuffer,
-      };
+      return { alreadyFastStart: false, optimized: false, buffer: inputBuffer };
     }
 
-    // Inspect metadata from moov
-    inspectMoovMetadata(inputBuffer, moovBox.offset, moovBox.size, moovBox.headerSize);
+    const moovCopy = Buffer.from(inputBuffer.subarray(moovBox.offset, moovBox.offset + moovBox.size));
+    const metadata = moovMetadata(moovCopy, moovBox.headerSize);
 
     // If moov is already positioned before mdat, the file is ALREADY FastStart!
     if (moovBox.offset < mdatBox.offset) {
-      return {
-        width: detectedWidth,
-        height: detectedHeight,
-        durationSec: detectedDurationSec,
-        alreadyFastStart: true,
-        optimized: false,
-        buffer: inputBuffer,
-      };
+      return { ...metadata, alreadyFastStart: true, optimized: false, buffer: inputBuffer };
     }
 
-    // moov is AFTER mdat. We must shift moov before mdat.
-    // When moov moves ahead of mdat, all offsets inside mdat shift by `delta = moovBox.size`.
-    const delta = moovBox.size;
-    const moovCopy = Buffer.from(inputBuffer.subarray(moovBox.offset, moovBox.offset + moovBox.size));
-
-    // Walk all boxes inside moovCopy and adjust chunk offsets in `stco` and `co64`
-    walkBoxes(moovCopy, 0, moovCopy.length, (type, boxStart, boxSize) => {
-      // 32-bit chunk offset box
-      if (type === "stco" && boxSize >= 16) {
-        const entryCount = moovCopy.readUInt32BE(boxStart + 12);
-        const maxEntries = Math.floor((boxSize - 16) / 4);
-        const count = Math.min(entryCount, maxEntries);
-
-        for (let i = 0; i < count; i++) {
-          const pos = boxStart + 16 + i * 4;
-          const currentVal = moovCopy.readUInt32BE(pos);
-          moovCopy.writeUInt32BE(currentVal + delta, pos);
-        }
-      }
-
-      // 64-bit chunk offset box
-      if (type === "co64" && boxSize >= 16) {
-        const entryCount = moovCopy.readUInt32BE(boxStart + 12);
-        const maxEntries = Math.floor((boxSize - 16) / 8);
-        const count = Math.min(entryCount, maxEntries);
-        const bigDelta = BigInt(delta);
-
-        for (let i = 0; i < count; i++) {
-          const pos = boxStart + 16 + i * 8;
-          const currentVal = moovCopy.readBigUInt64BE(pos);
-          moovCopy.writeBigUInt64BE(currentVal + bigDelta, pos);
-        }
-      }
-    });
+    shiftChunkOffsets(moovCopy, moovBox.size);
 
     // Reassemble:
     // [0 ... mdatBox.offset) (ftyp and any preceding headers)
@@ -216,22 +190,14 @@ export function optimizeMp4FastStart(inputBuffer: Buffer): Mp4Metadata {
     const mdatToMoov = inputBuffer.subarray(mdatBox.offset, moovBox.offset);
     const afterMoov = inputBuffer.subarray(moovBox.offset + moovBox.size);
 
-    const optimizedBuffer = Buffer.concat([beforeMdat, moovCopy, mdatToMoov, afterMoov]);
-
     return {
-      width: detectedWidth,
-      height: detectedHeight,
-      durationSec: detectedDurationSec,
+      ...metadata,
       alreadyFastStart: false,
       optimized: true,
-      buffer: optimizedBuffer,
+      buffer: Buffer.concat([beforeMdat, moovCopy, mdatToMoov, afterMoov]),
     };
   } catch (err) {
     logger.warn({ err }, "MP4 FastStart optimization skipped due to parsing error; keeping original file");
-    return {
-      alreadyFastStart: false,
-      optimized: false,
-      buffer: inputBuffer,
-    };
+    return { alreadyFastStart: false, optimized: false, buffer: inputBuffer };
   }
 }

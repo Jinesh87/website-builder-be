@@ -15,7 +15,7 @@ const DROP_TAGS = ["script", "foreignObject", "iframe", "embed", "object", "audi
 /** Attributes that may hold a link; only in-file references (#id) and embedded images are kept. */
 const LINK_ATTRS = ["href", "xlink:href", "src"];
 const SAFE_LINK = /^(#|data:image\/(?:png|jpe?g|gif|webp|avif);)/i;
-const MAX_SVG_BYTES = 2 * 1024 * 1024;
+export const MAX_SVG_BYTES = 2 * 1024 * 1024;
 
 /** True for text that is an SVG document (optionally after an XML declaration, comments or a doctype). */
 export function looksLikeSvg(buffer: Buffer): boolean {

@@ -96,6 +96,13 @@ export type UploadedFile = {
   size: number;
 };
 
+/** A library upload waiting in a temp file (big uploads are not kept in memory). */
+export type DiskUpload = {
+  path: string;
+  originalName: string;
+  size: number;
+};
+
 export type UpdateMediaInput = {
   fileName?: string;
   altText?: string | null;

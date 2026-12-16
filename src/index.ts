@@ -18,6 +18,7 @@ import { websiteBackupWorker } from "./modules/websites/services/website-backup.
 import { shopRazorpayTokenWorker } from "./modules/shop/services/shop-razorpay-token.worker.js";
 import { appointmentReminderWorker } from "./modules/appointments/appointment-reminder.worker.js";
 import { chatCleanupWorker } from "./modules/chatbot/services/chat-cleanup.worker.js";
+import { sweepUploadTemp } from "./common/middleware/receive-file.js";
 import { newsletterSendWorker } from "./modules/newsletter/newsletter-send.worker.js";
 import { stockAlertWorker } from "./modules/shop-requests/services/stock-alert.worker.js";
 import { freeConnectsWorker } from "./modules/free-connects/services/free-connects.worker.js";
@@ -48,6 +49,8 @@ async function bootstrap() {
   newsletterSendWorker.start();
   stockAlertWorker.start();
   freeConnectsWorker.start();
+  // Temp upload files a crash left behind.
+  void sweepUploadTemp();
   if (env.NODE_ENV === "production" && env.SITE_SERVER_IPS.length === 0 && !env.SITE_CNAME_TARGET) {
     logger.warn("SITE_SERVER_IPS is not set: custom domains are verified by TXT record only and customers get no A record to add");
   }

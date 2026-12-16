@@ -1,5 +1,5 @@
 import { createReadStream, existsSync } from "node:fs";
-import { mkdir, unlink, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, unlink, writeFile } from "node:fs/promises";
 import { dirname, resolve, sep } from "node:path";
 import type { Readable } from "node:stream";
 import { buffer } from "node:stream/consumers";
@@ -75,6 +75,35 @@ export async function putObject(params: {
   const path = localPathForKey(params.key);
   await mkdir(dirname(path), { recursive: true });
   await writeFile(path, params.body);
+  logger.debug({ key: params.key }, "Stored object on local disk (Linode not configured)");
+}
+
+/** Like putObject, but streams a file from disk, so a big upload never sits in memory. */
+export async function putObjectFromFile(params: {
+  key: string;
+  path: string;
+  size: number;
+  contentType: string;
+  cacheControl?: string;
+}): Promise<void> {
+  const cacheControl = params.cacheControl ?? "public, max-age=31536000, immutable";
+  if (isRemoteObjectStorage()) {
+    await getS3().send(
+      new PutObjectCommand({
+        Bucket: env.LINODE_OBJECT_STORAGE_BUCKET,
+        Key: remoteKey(params.key),
+        Body: createReadStream(params.path),
+        ContentLength: params.size,
+        ContentType: params.contentType,
+        CacheControl: cacheControl,
+      }),
+    );
+    return;
+  }
+
+  const path = localPathForKey(params.key);
+  await mkdir(dirname(path), { recursive: true });
+  await copyFile(params.path, path);
   logger.debug({ key: params.key }, "Stored object on local disk (Linode not configured)");
 }
 

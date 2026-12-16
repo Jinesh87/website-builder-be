@@ -5,7 +5,7 @@
 import { randomUUID } from "node:crypto";
 import type { Response } from "express";
 import { AppError } from "../../../common/errors/AppError.js";
-import { deleteObject, openObjectStream, putObject } from "../../../common/storage/object-storage.js";
+import { deleteObject, openObjectStream, putObjectFromFile } from "../../../common/storage/object-storage.js";
 import { logger } from "../../../config/logger.js";
 import type { UploadedFile } from "../types/support.types.js";
 
@@ -74,7 +74,7 @@ export async function storeTicketFiles(websiteId: string, ticketId: string, file
       const fileName = cleanName(file.originalname);
       const mimeType = ALLOWED[extensionOf(fileName)]!;
       const storageKey = `support/${websiteId}/${ticketId}/${randomUUID()}.${extensionOf(fileName)}`;
-      await putObject({ key: storageKey, body: file.buffer, contentType: mimeType, cacheControl: "private, no-store" });
+      await putObjectFromFile({ key: storageKey, path: file.path, size: file.size, contentType: mimeType, cacheControl: "private, no-store" });
       stored.push({ fileName, mimeType, sizeBytes: file.size, storageKey });
     }
     return stored;

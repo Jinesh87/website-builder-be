@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { MediaKind } from "../../common/constants/media.js";
 import { UserRole } from "../../common/constants/roles.js";
 import { authenticate, authorize } from "../../common/middleware/authenticate.js";
 import { rateLimit } from "../../common/middleware/rate-limit.js";
@@ -8,7 +9,7 @@ import { mediaBulkController } from "./controllers/media-bulk.controller.js";
 import { mediaClientsController } from "./controllers/media-clients.controller.js";
 import { mediaCopyController } from "./controllers/media-copy.controller.js";
 import { mediaController } from "./controllers/media.controller.js";
-import { MAX_UPLOAD_BYTES } from "./services/media.service.js";
+import { MAX_BYTES_BY_KIND, MAX_UPLOAD_BYTES } from "./services/media.service.js";
 import {
   bulkDeleteMediaSchema,
   copyMediaToClientSchema,
@@ -24,10 +25,11 @@ import {
   uploadMediaSchema,
 } from "./validators/media.validator.js";
 
-const receiveUpload = receiveFile({
-  maxBytes: MAX_UPLOAD_BYTES,
-  tooLarge: (mb) => ({ message: `This file is too large. The limit is ${mb} MB.`, code: "FILE_TOO_LARGE" }),
-});
+const tooLarge = (mb: number) => ({ message: `This file is too large. The limit is ${mb} MB.`, code: "FILE_TOO_LARGE" });
+// Library uploads go to a temp file: videos can be 50 MB, and several at once would fill the server's memory.
+const receiveUpload = receiveFile({ maxBytes: MAX_UPLOAD_BYTES, tooLarge, toDisk: true });
+// AI variations take one picture, which stays small, so it is kept in memory.
+const receiveImage = receiveFile({ maxBytes: MAX_BYTES_BY_KIND[MediaKind.IMAGE], tooLarge });
 
 const mediaRouter = Router();
 const byId = validate(mediaIdParamsSchema, "params");
@@ -57,7 +59,7 @@ mediaRouter.post(
 mediaRouter.post(
   "/variations",
   rateLimit({ name: "media-variations", max: 30, windowSeconds: 60 * 60 }),
-  receiveUpload,
+  receiveImage,
   validate(generateVariationsSchema),
   mediaController.generateVariations,
 );

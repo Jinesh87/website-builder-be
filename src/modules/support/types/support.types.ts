@@ -63,7 +63,8 @@ export type TicketUpdateInput = {
   assigneeId?: string | null;
 };
 
-export type UploadedFile = { originalname: string; mimetype: string; size: number; buffer: Buffer };
+/** A ticket attachment waiting in a temp file; it is deleted when the request ends. */
+export type UploadedFile = { originalname: string; mimetype: string; size: number; path: string };
 
 /** The person answering tickets in the dashboard. */
 export type SupportActor = {

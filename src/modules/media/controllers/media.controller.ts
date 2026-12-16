@@ -33,8 +33,8 @@ export class MediaController {
   upload = async (req: Request, res: Response, next: NextFunction) => {
     try {
       if (!req.file) throw new AppError(400, "Choose a file to upload", "NO_FILE");
-      const file = { buffer: req.file.buffer, originalName: req.file.originalname, size: req.file.size };
-      res.status(201).json({ file: await mediaService.upload(file, req.body, req.user!) });
+      const file = { path: req.file.path, originalName: req.file.originalname, size: req.file.size };
+      res.status(201).json({ file: await mediaService.uploadFromDisk(file, req.body, req.user!) });
     } catch (error) {
       next(error);
     }
