@@ -4,6 +4,7 @@
  * status comes back on the shop's webhook.
  */
 import { AppError } from "../../../common/errors/AppError.js";
+import { hidesPrice, PRICE_ON_REQUEST_TEXT } from "../../shop/utils/shop-price-request.js";
 import { logger } from "../../../config/logger.js";
 import { prisma } from "../../../config/prisma.js";
 import { UserStatus, WhatsAppMessageStatus } from "../../../generated/prisma/enums.js";
@@ -104,7 +105,16 @@ class ShopWhatsAppOffersService {
     if (new Set(ids).size !== ids.length) throw new AppError(400, "Pick each product only once.", "DUPLICATE_PRODUCT");
     const rows = await prisma.product.findMany({
       where: { id: { in: ids }, websiteId },
-      select: { id: true, name: true, slug: true, listed: true, images: true, variants: { select: { pricePaise: true, images: true } } },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        listed: true,
+        images: true,
+        priceMode: true,
+        website: { select: { shopPriceRequest: true } },
+        variants: { select: { pricePaise: true, images: true } },
+      },
     });
     const site = await shopSite(websiteId);
     const products: (OfferProduct & { productId: string })[] = [];
@@ -118,7 +128,11 @@ class ShopWhatsAppOffersService {
       products.push({
         productId: product.id,
         name: product.name,
-        priceText: (item.priceText?.trim() || priceTextFor(product.variants.map((variant) => variant.pricePaise))).slice(0, 60),
+        // The owner's own price text wins; a product with its price hidden on the site says so instead of the price.
+        priceText: (
+          item.priceText?.trim() ||
+          (hidesPrice(product, product.website) ? PRICE_ON_REQUEST_TEXT : priceTextFor(product.variants.map((variant) => variant.pricePaise)))
+        ).slice(0, 60),
         imageId: await uploadMessageImage(creds, image),
         linkSuffix: productLinkSuffix(site.productPageSlug, product.slug),
       });

@@ -12,6 +12,9 @@ export type PriceMode = (typeof PRICE_MODES)[number];
 export const PRICE_REQUEST_LABELS = ["request", "enquire"] as const;
 export type PriceRequestLabel = (typeof PRICE_REQUEST_LABELS)[number];
 
+/** What shows in place of a hidden price. */
+export const PRICE_ON_REQUEST_TEXT = "Price on request";
+
 export type PriceRequestShop = { shopPriceRequest?: boolean; shopPriceRequestLabel?: string | null };
 
 /** The product's own choice wins; null follows the shop. */

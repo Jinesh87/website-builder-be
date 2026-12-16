@@ -3,6 +3,7 @@
  * description and keywords of each imported product that has none, one at a time in the background.
  * Progress lives in Redis so the import window can show it; a restart leaves the run "stopped".
  */
+import { hidesPrice } from "../utils/shop-price-request.js";
 import { AppError } from "../../../common/errors/AppError.js";
 import type { AuthUser } from "../../../common/middleware/authenticate.js";
 import { logger } from "../../../config/logger.js";
@@ -57,10 +58,15 @@ function blank(product: { seoTitle: string | null; seoDescription: string | null
 async function writeOne(websiteId: string, productId: string, actor: AuthUser): Promise<boolean> {
   const product = await prisma.product.findFirst({
     where: { id: productId, websiteId },
-    include: { category: { select: { name: true } }, variants: { orderBy: { sortOrder: "asc" }, take: 1, select: { pricePaise: true } } },
+    include: {
+      category: { select: { name: true } },
+      variants: { orderBy: { sortOrder: "asc" }, take: 1, select: { pricePaise: true } },
+      website: { select: { shopPriceRequest: true } },
+    },
   });
   if (!product || !blank(product)) return false;
-  const price = product.variants[0]?.pricePaise;
+  // A hidden price must not end up in the public Google description.
+  const price = hidesPrice(product, product.website) ? undefined : product.variants[0]?.pricePaise;
   const suggestion = await shopProductSeoService.suggest(
     websiteId,
     {
