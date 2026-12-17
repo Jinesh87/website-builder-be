@@ -124,6 +124,7 @@ model Website {
   appointmentSlots        AppointmentSlot[]
   appointmentBookings     AppointmentBooking[]
   appointmentSettings     AppointmentSettings?
+  offers                  WebsiteOffer[]
   chatbot                 ChatbotConfig?
   supportDesk             SupportDesk?
   supportCategories       SupportCategory[]

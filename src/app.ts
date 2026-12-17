@@ -45,6 +45,7 @@ import websiteEnquiriesRouter, { websiteEnquiriesSummaryRouter } from "./modules
 import appointmentSlotsRouter from "./modules/appointments/appointment-slot.routes.js";
 import { adminAppointmentsRouter, siteAppointmentsRouter } from "./modules/appointments/appointment-booking.routes.js";
 import appointmentWhatsAppRouter from "./modules/appointments/appointment-whatsapp.routes.js";
+import offersRouter from "./modules/offers/offer.routes.js";
 import chatbotRouter, { chatbotStatusRouter } from "./modules/chatbot/chatbot.routes.js";
 import newsletterRouter from "./modules/newsletter/newsletter.routes.js";
 import qrCodesRouter from "./modules/qr-codes/qr-codes.routes.js";
@@ -169,6 +170,7 @@ app.use("/api/websites/:id/appointments/slots", appointmentSlotsRouter);
 app.use("/api/websites/:id/appointments/whatsapp", appointmentWhatsAppRouter);
 app.use("/api/websites/:id/appointments", adminAppointmentsRouter);
 app.use("/api/shop/:websiteId/appointments", siteAppointmentsRouter);
+app.use("/api/websites/:id/offers", offersRouter);
 app.use("/api/support", supportRouter);
 app.use("/api/shop/:websiteId/support", siteSupportRouter);
 app.use("/api/websites/:id/chatbot", chatbotRouter);

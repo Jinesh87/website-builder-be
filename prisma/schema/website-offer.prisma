@@ -1,0 +1,30 @@
+/// An offer the website owner schedules: it shows on the live site from startsAt until endsAt, then goes away by itself.
+model WebsiteOffer {
+  id          String   @id @default(uuid()) @db.Uuid
+  websiteId   String   @db.Uuid
+  title       String   @db.VarChar(80)
+  message     String?  @db.VarChar(240)
+  /// "bar" = banner at the bottom of the page; "popup" = shown once when a visitor opens the site.
+  display     String   @default("bar") @db.VarChar(10)
+  buttonLabel String?  @db.VarChar(40)
+  /// A site path ("/shop") or a full https:// link.
+  buttonLink  String?  @db.VarChar(500)
+  /// Percent off product prices while the offer is live (1–90); null = the offer is only an announcement.
+  discountPercent Int?
+  /// Which products the discount covers: "all", "categories" or "products".
+  appliesTo   String   @default("all") @db.VarChar(12)
+  categoryIds String[] @default([]) @db.Uuid
+  productIds  String[] @default([]) @db.Uuid
+  imageUrl    String?  @db.VarChar(1000)
+  startsAt    DateTime @db.Timestamptz(6)
+  endsAt      DateTime @db.Timestamptz(6)
+  /// Paused offers stay saved but don't show, even inside their time window.
+  paused      Boolean  @default(false)
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+
+  website Website @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+
+  @@index([websiteId, endsAt])
+  @@map("website_offers")
+}

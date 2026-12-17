@@ -167,6 +167,8 @@ export type ShopCartItemSummary = {
   variantName: string;
   quantity: number;
   pricePaise: number;
+  /** The price before an offer discount; present only while the product is on sale. */
+  listPricePaise?: number;
   imageUrl?: string;
   /** True when the variant has no stock; the line stays in the cart but checkout refuses it. */
   outOfStock: boolean;
@@ -187,6 +189,8 @@ export type ShopWishlistItemSummary = {
   pricePaise: number;
   /** The shop hides this product's price (pricePaise is 0): show "Price on request". */
   priceOnRequest?: true;
+  /** The price before an offer discount; present only while the product is on sale. */
+  listPricePaise?: number;
   imageUrl?: string;
   addedAt: string;
 };

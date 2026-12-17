@@ -17,6 +17,7 @@ import { PAYMENT_CURRENCY, type RazorpayWebhookEvent } from "../../wallet/servic
 import { razorpayErrorMessage, recordPaymentLog, refundReasonLabel } from "../utils/shop-payment-log.js";
 import { verifyCheckoutPayment } from "./shop-payment-verify.js";
 import { purgeShopPages } from "./shop-cache.js";
+import { liveSale, salePricePaise } from "../../offers/offer-sale.js";
 import { nextOrderNumber, priceOrderLine } from "../utils/shop-order-pricing.js";
 import { parseDeliverySlots, resolveDeliverySlot } from "../utils/shop-delivery-slots.js";
 import { checkCartSlotStock, claimSlotStock, slotStockedProducts } from "./shop-slot-stock.service.js";
@@ -499,6 +500,7 @@ export class ShopCheckoutService {
           select: {
             id: true,
             name: true,
+            categoryId: true,
             gstPercent: true,
             priceIncludesGst: true,
             website: { select: { shopGstPercent: true, shopPriceIncludesGst: true } },
@@ -539,8 +541,10 @@ export class ShopCheckoutService {
       }
     }
 
+    // Live offer discounts are applied to the list price before GST, at the moment of checkout.
+    const sale = await liveSale(websiteId);
     const linePricing = (line: (typeof cart)[number]) =>
-      priceOrderLine(line.product, line.product.website, line.variant.pricePaise, line.quantity);
+      priceOrderLine(line.product, line.product.website, salePricePaise(sale, line.product, line.variant.pricePaise), line.quantity);
     const listAmountPaise = cart.reduce((sum, line) => sum + linePricing(line).lineTotal, 0);
     if (listAmountPaise < 100) {
       throw new AppError(400, "Order total must be at least ₹1.", "AMOUNT_TOO_LOW");

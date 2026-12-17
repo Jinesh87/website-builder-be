@@ -206,6 +206,8 @@ export type PublicShopVariant = {
   id: string;
   name: string;
   pricePaise: number;
+  /** The price before an offer discount; present only while the product is on sale. */
+  listPricePaise?: number;
   quantity: number;
   images: PublicShopImage[];
   options: { name: string; value: string; list?: boolean }[];
@@ -220,6 +222,8 @@ export type PublicShopProduct = {
   seoTitle?: string;
   seoDescription?: string;
   categoryName: string;
+  /** A live offer discounting this product; absent when it isn't on sale. */
+  sale?: { label: string; percent: number; endsAt: string };
   /** The category's shelf group, e.g. "Fresh meat"; absent when it has none. */
   categoryGroup?: string;
   /** Details table rows (metal, purity, …); absent when there are none. */

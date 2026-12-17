@@ -9,6 +9,7 @@ import type { AuthUser } from "../../../common/middleware/authenticate.js";
 import { scopeFor } from "../../websites/services/website.service.js";
 import { purgeShopPages } from "./shop-cache.js";
 import { CATEGORY_SITE_ORDER, categoryDisplayData, toCategoryView } from "../utils/shop-category-display.js";
+import { NO_SALE, productSale, salePricePaise, type SalePricing } from "../../offers/offer-sale.js";
 import { effectiveGst, payableUnitPaise } from "../utils/shop-gst.js";
 import { effectiveReturnDays } from "../utils/shop-order-return.js";
 import type {
@@ -162,18 +163,23 @@ export function toPublicProduct(
     shopGstPercent: number;
     shopPriceIncludesGst: boolean;
     shopShowStockCount?: boolean;
+    sale?: SalePricing;
   } & PriceRequestShop & { slotStock?: DeliverySlotsConfig | null },
 ): PublicShopProduct {
   const optionSets = readOptionSets(product.optionSets);
   const gst = effectiveGst(product, shop);
   // A hidden price never reaches the page, not even in its data.
   const onRequest = hidesPrice(product, shop);
+  const sale = shop.sale ?? NO_SALE;
+  // A product whose price is on request never shows a sale.
+  const onSale = onRequest ? null : productSale(sale, product);
   const variants: PublicShopVariant[] = product.variants.map((variant) => {
     const images = variantPhotos(variant, optionSets);
     return {
     id: variant.id,
     name: variant.name,
-    pricePaise: onRequest ? 0 : payableUnitPaise(variant.pricePaise, gst),
+    pricePaise: onRequest ? 0 : payableUnitPaise(salePricePaise(sale, product, variant.pricePaise), gst),
+    ...(onSale ? { listPricePaise: payableUnitPaise(variant.pricePaise, gst) } : {}),
     quantity: variant.quantity,
     images: images.map(({ url, alt }) => ({ url, alt })),
     options: optionValues(optionSets, variant.name),
@@ -195,6 +201,7 @@ export function toPublicProduct(
     returnDays: effectiveReturnDays(shop.shopReturnDays, product),
     images: readImages(product.images).map(({ url, alt }) => ({ url, alt })),
     variants,
+    ...(onSale ? { sale: { label: onSale.label, percent: onSale.percent, endsAt: onSale.endsAt } } : {}),
     ...(shop.shopShowStockCount === false ? { hideStockCount: true as const } : {}),
     ...(onRequest ? { priceRequest: { label: priceRequestButton(shop.shopPriceRequestLabel) } } : {}),
     ...(usesSlotStock(shop.slotStock ?? null, product.slotStock) ? { noStockAlerts: true as const } : {}),
