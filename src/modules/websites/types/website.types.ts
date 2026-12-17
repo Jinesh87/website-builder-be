@@ -44,6 +44,8 @@ export type WebsiteSummary = {
   canSetUpInstitute: boolean;
   /** Jewellery Brand template: Shop shows Collections and Portfolio sections. */
   hasJewellery: boolean;
+  /** Material Depot template: the product form has Technical specifications and Applications. */
+  hasProductSpecs: boolean;
   /** Super Admin has allowed this company to take appointments. */
   appointmentsFeatureEnabled: boolean;
   /** The company may turn the AI chatbot on for its websites. */
@@ -71,8 +73,12 @@ export type WebsiteSummary = {
   shopShowStockCount: boolean;
   /** Hide prices shop-wide and show a request button instead of Add to cart (products can override). */
   shopPriceRequest: boolean;
-  /** "request" = Request a price, "enquire" = Enquire now. */
-  shopPriceRequestLabel: "request" | "enquire";
+  /** "request" = Request a price, "enquire" = Enquire now, "quote" = Request a quote. */
+  shopPriceRequestLabel: "request" | "enquire" | "quote";
+  /** Shoppers can add to cart and pay; off = no cart anywhere on the site, products are asked about instead. */
+  shopCartEnabled: boolean;
+  /** Quote products (every product while the cart is off) go into a quote basket sent as one enquiry. */
+  shopQuoteBasket: boolean;
   /** Areas offered in the site's "Deliver to" picker. */
   shopDeliveryAreas: ShopDeliveryArea[];
   /** Delivery slot setup; null when never set. */
@@ -190,7 +196,9 @@ export type UpdateWebsiteInput = WebsiteInfoInput & {
   shopCodEnabled?: boolean;
   shopShowStockCount?: boolean;
   shopPriceRequest?: boolean;
-  shopPriceRequestLabel?: "request" | "enquire";
+  shopPriceRequestLabel?: "request" | "enquire" | "quote";
+  shopCartEnabled?: boolean;
+  shopQuoteBasket?: boolean;
   shopDeliveryAreas?: ShopDeliveryArea[];
   /** Pass null to clear the slot setup. */
   shopDeliverySlots?: DeliverySlotsConfig | null;

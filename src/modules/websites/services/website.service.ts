@@ -210,6 +210,7 @@ function toSummary(website: WebsiteWithSummary, billingEnabled: boolean, reminde
     hasTempleSchedule: website.templeSchedule != null,
     hasInstitute: website.instituteCourses != null,
     hasJewellery: website.jewelleryCollections != null,
+    hasProductSpecs: "pages" in website ? (website.pages as { templateKey: string | null }[]).some((page) => page.templateKey === "material-depot") : false,
     canSetUpInstitute: "pages" in website ? canSetUpInstitute(website as Parameters<typeof canSetUpInstitute>[0]) : false,
     appointmentsFeatureEnabled: website.client?.appointmentsFeatureEnabled ?? false,
     chatbotFeatureEnabled: website.client?.chatbotFeatureEnabled ?? false,
@@ -235,7 +236,9 @@ function toSummary(website: WebsiteWithSummary, billingEnabled: boolean, reminde
     shopCodEnabled: website.shopCodEnabled ?? false,
     shopShowStockCount: website.shopShowStockCount !== false,
     shopPriceRequest: website.shopPriceRequest === true,
-    shopPriceRequestLabel: website.shopPriceRequestLabel === "enquire" ? "enquire" : "request",
+    shopPriceRequestLabel: website.shopPriceRequestLabel === "enquire" || website.shopPriceRequestLabel === "quote" ? website.shopPriceRequestLabel : "request",
+    shopCartEnabled: website.shopCartEnabled !== false,
+    shopQuoteBasket: website.shopQuoteBasket === true,
     shopDeliveryAreas: readDeliveryAreas(website.shopDeliveryAreas),
     shopDeliverySlots: readDeliverySlotSetup(website.shopDeliverySlots),
     hostingAttention: hosting
@@ -877,7 +880,10 @@ export class WebsiteService {
           ...(templateSeed?.instituteCourses ? { instituteCourses: structuredClone(templateSeed.instituteCourses) as unknown as Prisma.InputJsonValue } : {}),
           ...(templateSeed?.instituteWorkshops ? { instituteWorkshops: structuredClone(templateSeed.instituteWorkshops) as unknown as Prisma.InputJsonValue } : {}),
           ...(shopDefaults?.codEnabled ? { shopCodEnabled: true } : {}),
+          ...(shopDefaults?.priceRequestLabel ? { shopPriceRequestLabel: shopDefaults.priceRequestLabel } : {}),
           ...(shopDefaults?.hideStockCount ? { shopShowStockCount: false } : {}),
+          ...(shopDefaults?.quoteBasket ? { shopQuoteBasket: true } : {}),
+          ...(shopDefaults?.noCart ? { shopCartEnabled: false } : {}),
           ...(shopDefaults?.deliverySlots
             ? { shopDeliverySlots: shopDefaults.deliverySlots as unknown as Prisma.InputJsonValue }
             : {}),
@@ -1026,6 +1032,12 @@ export class WebsiteService {
     }
     if (input.shopPriceRequest !== undefined) {
       data.shopPriceRequest = input.shopPriceRequest;
+    }
+    if (input.shopCartEnabled !== undefined) {
+      data.shopCartEnabled = input.shopCartEnabled;
+    }
+    if (input.shopQuoteBasket !== undefined) {
+      data.shopQuoteBasket = input.shopQuoteBasket;
     }
     if (input.shopPriceRequestLabel !== undefined) {
       data.shopPriceRequestLabel = input.shopPriceRequestLabel;

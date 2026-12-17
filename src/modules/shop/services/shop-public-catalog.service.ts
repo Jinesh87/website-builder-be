@@ -85,7 +85,7 @@ export class ShopPublicCatalogService {
    */
   async forRow(
     websiteId: string,
-    row: { group?: string; categories?: string[] },
+    row: { group?: string; categories?: string[]; ids?: string[] },
     limit: number,
     shop: PublicShopSettings,
     /** "name" (default) A–Z; "added": by category order, then in the order the products were added. */
@@ -95,17 +95,21 @@ export class ShopPublicCatalogService {
     // "*": the whole shop (a design whose shop page lists every product, e.g. Jewellery Brand).
     const all = group === "*";
     const names = (row.categories ?? []).map((name) => name.trim()).filter(Boolean);
+    const ids = row.ids ?? [];
     const grouped =
       !all &&
+      ids.length === 0 &&
       group.length > 0 &&
       (await prisma.shopCategory.count({ where: { websiteId, group: { equals: group, mode: "insensitive" } } })) > 0;
-    if (!all && !grouped && names.length === 0) return [];
+    if (!all && !grouped && names.length === 0 && ids.length === 0) return [];
     const rows = await prisma.product.findMany({
       where: {
         ...listedWhere(websiteId),
         ...(all
           ? {}
-          : {
+          : ids.length > 0
+            ? { id: { in: ids } }
+            : {
               category: grouped
                 ? { group: { equals: group, mode: "insensitive" } }
                 : { OR: names.map((name) => ({ name: { equals: name, mode: "insensitive" as const } })) },

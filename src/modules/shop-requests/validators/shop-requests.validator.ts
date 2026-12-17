@@ -35,6 +35,43 @@ export const productAskSchema = Joi.object({
   )
   .options({ stripUnknown: true });
 
+/** A quote basket from the live site's Request a quote page. Anti-bot fields are read before this runs. */
+export const quoteRequestSchema = Joi.object({
+  name: Joi.string().trim().min(1).max(120).required().messages({ "any.required": "Your name is required.", "string.empty": "Your name is required." }),
+  customerType: optionalText(40),
+  company: optionalText(160),
+  businessType: optionalText(80),
+  mobile: optionalText(40).pattern(/^[+\d][\d\s()-]{5,39}$/).messages({ "string.pattern.base": "Enter a valid mobile number." }),
+  whatsapp: optionalText(40).pattern(/^[+\d][\d\s()-]{5,39}$/).messages({ "string.pattern.base": "Enter a valid WhatsApp number." }),
+  email: Joi.string().trim().email().max(255).allow("").optional().messages({ "string.email": "Enter a valid email address." }),
+  gst: optionalText(20),
+  project: optionalText(160),
+  date: optionalText(20),
+  deliveryLocation: optionalText(300),
+  notes: optionalText(3000),
+  /** The page sends attached files right after (enquiry-files); they count as describing what is needed. */
+  hasFiles: Joi.boolean().optional(),
+  items: Joi.array()
+    .items(
+      Joi.object({
+        productId: Joi.string().guid().required(),
+        variantId: Joi.string().guid().allow("").optional(),
+        quantity: Joi.number().integer().min(1).max(10_000_000).required(),
+        unit: optionalText(40),
+        note: optionalText(300),
+      }).options({ stripUnknown: true }),
+    )
+    .max(50)
+    .default([])
+    .messages({ "array.max": "A quote request can have at most 50 products." }),
+})
+  .custom((value: { mobile?: string; email?: string; items: unknown[]; notes?: string; hasFiles?: boolean }, helpers) => {
+    if (!value.mobile && !value.email) return helpers.message({ custom: "Add your mobile number or email so the shop can reply." });
+    if (value.items.length === 0 && !value.notes && !value.hasFiles) return helpers.message({ custom: "Add products to the quote basket or describe what you need." });
+    return value;
+  })
+  .options({ stripUnknown: true });
+
 export const stockAlertTemplateParamsSchema = Joi.object({ id: Joi.string().guid().required(), templateId: Joi.string().guid().required() });
 
 const templateFields = {

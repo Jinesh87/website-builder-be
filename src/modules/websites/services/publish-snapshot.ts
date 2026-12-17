@@ -55,10 +55,15 @@ export function buildPublishSnapshot(
           seoTitle: page.seoTitle,
           seoDescription: page.seoDescription,
           seoKeywords: page.seoKeywords,
-          // Hidden page-level header/footer still carry page chrome intent ("none" on this page),
-          // so keep those markers in snapshots while dropping other hidden content sections.
+          // Hidden page-level header/footer still carry page chrome intent ("none" on this page), and on a design-built
+          // product page (Material Depot, marked data-wb-pd) the hidden product block keeps /<page>/<product> addresses,
+          // so keep those markers in snapshots while dropping other hidden content sections. Hidden blocks are never drawn.
           sections: page.sections.filter(
-            (section: Section) => !section.hidden || section.type === "header" || section.type === "footer",
+            (section: Section) =>
+              !section.hidden ||
+              section.type === "header" ||
+              section.type === "footer" ||
+              (section.type === "product_detail" && JSON.stringify(page.sections).includes("data-wb-pd")),
           ),
         };
         const before = previousPages.get(page.id);

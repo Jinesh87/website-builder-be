@@ -1,6 +1,7 @@
 import { AppError } from "../../common/errors/AppError.js";
 import { ContactInquiryActivityKind, ContactInquiryStatus, InquiryEmailStatus } from "../../common/constants/contact.js";
 import { logger } from "../../config/logger.js";
+import { removeEnquiryFiles } from "./enquiry-attachments.js";
 import { prisma } from "../../config/prisma.js";
 import { Prisma } from "../../generated/prisma/client.js";
 import { inquiryEmailFailure } from "../contact/enquiry-email.js";
@@ -226,6 +227,8 @@ export class WebsiteEnquiryService {
   }
 
   async remove(websiteId: string, id: string): Promise<void> {
+    // Stored files first: the rows go with the enquiry (cascade).
+    if (await prisma.websiteEnquiry.count({ where: { id, websiteId } })) await removeEnquiryFiles([id]);
     const { count } = await prisma.websiteEnquiry.deleteMany({ where: { id, websiteId } });
     if (count === 0) throw NOT_FOUND();
   }
