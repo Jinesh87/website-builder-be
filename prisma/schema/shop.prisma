@@ -200,6 +200,7 @@ model ShopCustomer {
   orders        ShopOrder[]
   addresses     ShopCustomerAddress[]
   couponRedemptions ShopCouponRedemption[]
+  loyaltyEntries    ShopLoyaltyEntry[]
   whatsappMessages  ShopWhatsAppMessage[]
   appointments      AppointmentBooking[]
   supportTickets    SupportTicket[]
@@ -376,7 +377,12 @@ model ShopOrder {
   number            Int
   status            ShopOrderStatus  @default(PENDING)
   currency          String           @default("INR") @db.VarChar(3)
-  /// Charged total after any shop coupon (what Razorpay collects).
+  /// Loyalty points used on this order and the amount they took off the products (after any coupon).
+  loyaltyPointsUsed    Int          @default(0)
+  loyaltyDiscountPaise Int          @default(0)
+  /// Points this order earns once delivered (worked out at checkout).
+  loyaltyPointsEarned  Int          @default(0)
+  /// Charged total after any shop coupon and loyalty points (what Razorpay collects).
   totalPaise        Int
   couponId          String?          @db.Uuid
   /// Snapshot of the code applied at checkout.
@@ -423,6 +429,7 @@ model ShopOrder {
   items    ShopOrderItem[]
   events   ShopOrderStatusEvent[]
   couponRedemption ShopCouponRedemption?
+  loyaltyEntries   ShopLoyaltyEntry[]
 
   @@unique([websiteId, number])
   @@index([websiteId, createdAt])

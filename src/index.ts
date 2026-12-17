@@ -21,6 +21,7 @@ import { chatCleanupWorker } from "./modules/chatbot/services/chat-cleanup.worke
 import { sweepUploadTemp } from "./common/middleware/receive-file.js";
 import { newsletterSendWorker } from "./modules/newsletter/newsletter-send.worker.js";
 import { stockAlertWorker } from "./modules/shop-requests/services/stock-alert.worker.js";
+import { loyaltyExpiryWorker } from "./modules/shop-loyalty/services/loyalty-expiry.worker.js";
 import { freeConnectsWorker } from "./modules/free-connects/services/free-connects.worker.js";
 
 async function bootstrap() {
@@ -48,6 +49,7 @@ async function bootstrap() {
   chatCleanupWorker.start();
   newsletterSendWorker.start();
   stockAlertWorker.start();
+  loyaltyExpiryWorker.start();
   freeConnectsWorker.start();
   // Temp upload files a crash left behind.
   void sweepUploadTemp();
@@ -67,6 +69,7 @@ async function bootstrap() {
     chatCleanupWorker.stop();
     newsletterSendWorker.stop();
     stockAlertWorker.stop();
+    loyaltyExpiryWorker.stop();
     freeConnectsWorker.stop();
     server.close(() => {
       void Promise.allSettled([prisma.$disconnect(), redis.quit()]).finally(() => process.exit(0));

@@ -1,3 +1,4 @@
+import type { LoyaltyCustomerView } from "../../shop-loyalty/types/shop-loyalty.types.js";
 import type { ShopDeliveryPublicRule } from "../services/shop-delivery.service.js";
 
 export type ShopCustomerView = {
@@ -93,6 +94,10 @@ export type ShopOrderDetailView = ShopOrderSummary & {
   /** Coupon saving and delivery charge inside totalPaise (0 when none). */
   discountPaise: number;
   couponCode: string | null;
+  /** Loyalty points used and what they took off (inside totalPaise), and what the order earns on delivery. */
+  pointsUsed: number;
+  pointsDiscountPaise: number;
+  pointsEarned: number;
   deliveryPaise: number;
   deliveryLabel: string | null;
   paidAt: string | null;
@@ -112,6 +117,8 @@ export type ShopCheckoutStartInput = {
   /** "cod" places the order as Cash on Delivery when the shop allows it. Default "online". */
   paymentMethod?: ShopCheckoutPaymentMethod;
   deliverySlot?: ShopDeliverySlotPick;
+  /** Use the shopper's loyalty points (as many as the shop allows). */
+  usePoints?: boolean;
 };
 
 export type ShopCancelOrderInput = {
@@ -238,6 +245,8 @@ export type ShopCustomerAccountView = {
   cancelUntilStatus: ShopCancelUntilStatusLabel | null;
   /** How delivery is charged, so the cart can show it before checkout. */
   delivery: ShopDeliveryPublicRule;
+  /** The shopper's loyalty points and the shop's rules; null when the shop has no points. */
+  loyalty: LoyaltyCustomerView | null;
 };
 
 export type ShopAuthResult = {

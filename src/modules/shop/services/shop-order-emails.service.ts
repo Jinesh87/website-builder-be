@@ -7,6 +7,7 @@ import { prisma } from "../../../config/prisma.js";
 import { DomainStatus, MediaKind, ShopOrderStatus } from "../../../generated/prisma/client.js";
 import { emailService, type EmailAttachment } from "../../email/services/email.service.js";
 import { orderBuyer, WALK_IN_NAME } from "../utils/shop-order-buyer.js";
+import { earnedOnOrder, earnedPointsLine, syncOrder as syncLoyaltyPoints } from "../../shop-loyalty/services/loyalty-orders.service.js";
 import { scopeFor } from "../../websites/services/website.service.js";
 import { newOrderAccessToken, orderTrackUrl } from "../utils/shop-order-access.js";
 import {
@@ -326,6 +327,8 @@ export class ShopOrderEmailsService {
    * Sends the customer email for this status. Never throws — checkout/admin updates must not fail on mail.
    */
   async notifyStatusChange(orderId: string, status: ShopOrderStatus, pos?: PosEmailOptions): Promise<void> {
+    // Every status change passes here, so loyalty points follow it first (the delivered email shows them).
+    await syncLoyaltyPoints(orderId);
     try {
       await this.sendStatusEmail(orderId, status, pos);
     } catch (error) {
@@ -398,6 +401,9 @@ export class ShopOrderEmailsService {
       (item) => `${item.productName} (${item.variantName}) × ${item.quantity} — ${formatInr(item.lineTotalPaise)}`,
     );
     if (order.discountPaise) itemLines.push(`Coupon${order.couponCode ? ` ${order.couponCode}` : ""} — −${formatInr(order.discountPaise)}`);
+    if (order.loyaltyDiscountPaise > 0) {
+      itemLines.push(`Points (${order.loyaltyPointsUsed.toLocaleString("en-IN")}) — −${formatInr(order.loyaltyDiscountPaise)}`);
+    }
     if (order.deliveryPaise > 0) itemLines.push(`${order.deliveryLabel?.trim() || "Delivery"} — ${formatInr(order.deliveryPaise)}`);
     const itemsText = itemLines.join("\n");
     const itemsHtml = escapeHtml(itemsText).replace(/\n/g, "<br/>");
@@ -416,6 +422,10 @@ export class ShopOrderEmailsService {
       trackUrl = orderTrackUrl(liveBase, trackToken);
     } else if (pos?.attachments?.length) {
       message = `${message}\n\nYour invoice is attached.`;
+    }
+    if (status === ShopOrderStatus.DELIVERED) {
+      const earned = await earnedOnOrder(order.id);
+      if (earned) message = `${message}\n\n${earnedPointsLine(earned)}`;
     }
     if (!isPos && status === ShopOrderStatus.PAID && !message.includes("{{trackUrl}}")) {
       message = `${message}\n\nTrack your order and download your invoice:\n{{trackUrl}}`;

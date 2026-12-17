@@ -56,6 +56,15 @@ export class ClientController {
     }
   };
 
+  setLoyaltyFeature = async (req: Request<IdParams>, res: Response, next: NextFunction) => {
+    try {
+      const { loyaltyFeatureEnabled } = req.body as { loyaltyFeatureEnabled: boolean };
+      res.json({ client: await clientService.setLoyaltyFeature(req.params.id, loyaltyFeatureEnabled, req.user!.id) });
+    } catch (error) {
+      next(error);
+    }
+  };
+
   setNewsletterFeature = async (req: Request<IdParams>, res: Response, next: NextFunction) => {
     try {
       const { newsletterFeatureEnabled } = req.body as { newsletterFeatureEnabled: boolean };

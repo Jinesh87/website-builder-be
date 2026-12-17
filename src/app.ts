@@ -49,6 +49,7 @@ import chatbotRouter, { chatbotStatusRouter } from "./modules/chatbot/chatbot.ro
 import newsletterRouter from "./modules/newsletter/newsletter.routes.js";
 import qrCodesRouter from "./modules/qr-codes/qr-codes.routes.js";
 import stockAlertsRouter from "./modules/shop-requests/stock-alerts.routes.js";
+import { loyaltyAdminRouter, loyaltyPublicRouter } from "./modules/shop-loyalty/shop-loyalty.routes.js";
 import newsletterPublicRouter from "./modules/newsletter/newsletter-public.routes.js";
 import teamRouter from "./modules/team/team.routes.js";
 import supportRouter from "./modules/support/support.routes.js";
@@ -174,6 +175,8 @@ app.use("/api/chatbot", chatbotStatusRouter);
 app.use("/api/websites/:id/newsletter", newsletterRouter);
 app.use("/api/websites/:id/qr-codes", qrCodesRouter);
 app.use("/api/websites/:id/stock-alerts", stockAlertsRouter);
+app.use("/api/websites/:id/loyalty", loyaltyAdminRouter);
+app.use("/api/shop/:websiteId/loyalty", loyaltyPublicRouter);
 app.use("/api/public/newsletter", newsletterPublicRouter);
 app.use("/api/websites/:id/languages", siteLanguagesRouter);
 app.use("/api/websites/:id/temple-schedule", templeScheduleRouter);

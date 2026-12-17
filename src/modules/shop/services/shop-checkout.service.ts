@@ -1,4 +1,5 @@
 import { AppError } from "../../../common/errors/AppError.js";
+import { quoteCheckout } from "../../shop-loyalty/services/loyalty-orders.service.js";
 import { mediaUrl } from "../../media/services/media.service.js";
 import { UserStatus } from "../../../common/constants/roles.js";
 import { prisma } from "../../../config/prisma.js";
@@ -68,6 +69,9 @@ export type ShopCheckoutSession = {
   /** Delivery charge inside amountPaise (0 = free). */
   deliveryPaise: number;
   deliveryLabel: string | null;
+  /** Loyalty points used and what they took off (inside amountPaise). */
+  pointsUsed?: number;
+  pointsDiscountPaise?: number;
   trackToken?: string;
   trackUrl?: string;
 };
@@ -561,7 +565,9 @@ export class ShopCheckoutService {
       throw new AppError(400, deliveryRefusal(delivery, deliveryRule, shippingAddress?.postalCode), "DELIVERY_NOT_AVAILABLE");
     }
     const deliveryLabel = delivery.feePaise > 0 || delivery.freeApplied ? delivery.label : null;
-    const totalPaise = goodsPaise + delivery.feePaise;
+    // Loyalty points come off the products after any coupon; delivery is worked out before them.
+    const points = await quoteCheckout(websiteId, customer.id, goodsPaise, input?.usePoints === true);
+    const totalPaise = goodsPaise - points.discountPaise + delivery.feePaise;
 
     const previousPending = await prisma.shopOrder.findMany({
       where: { websiteId, customerId: customer.id, status: ShopOrderStatus.PENDING },
@@ -597,6 +603,9 @@ export class ShopCheckoutService {
               }
             : {}),
           publicAccessToken: newOrderAccessToken(),
+          loyaltyPointsUsed: points.pointsUsed,
+          loyaltyDiscountPaise: points.discountPaise,
+          loyaltyPointsEarned: points.pointsEarned,
           shippingAddress: shippingAddress ? (shippingAddress as Prisma.InputJsonValue) : Prisma.DbNull,
           cashOnDelivery: paymentMethod === "cod",
           deliverySlotStart: slot ? new Date(slot.start) : null,
@@ -702,6 +711,7 @@ export class ShopCheckoutService {
             couponCode: applied.code,
           }
         : {}),
+      ...(points.pointsUsed > 0 ? { pointsUsed: points.pointsUsed, pointsDiscountPaise: points.discountPaise } : {}),
       ...(trackToken ? { trackToken, trackUrl } : {}),
     };
 
@@ -1114,6 +1124,9 @@ export class ShopCheckoutService {
       shippingAddress: parseShippingAddress(order.shippingAddress),
       discountPaise: order.discountPaise ?? 0,
       couponCode: order.couponCode,
+      pointsUsed: order.loyaltyPointsUsed,
+      pointsDiscountPaise: order.loyaltyDiscountPaise,
+      pointsEarned: order.loyaltyPointsEarned,
       deliveryPaise: order.deliveryPaise,
       deliveryLabel: order.deliveryLabel,
       paidAt: order.paidAt?.toISOString() ?? null,

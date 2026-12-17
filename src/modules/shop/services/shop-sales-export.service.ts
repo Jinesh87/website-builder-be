@@ -91,6 +91,7 @@ export class ShopSalesExportService {
           posCustomer: true,
           couponCode: true,
           discountPaise: true,
+          loyaltyDiscountPaise: true,
           deliveryPaise: true,
           totalPaise: true,
           refundStatus: true,
@@ -128,7 +129,8 @@ export class ShopSalesExportService {
           phone: buyer.phone,
           items: order.items.reduce((sum, item) => sum + item.quantity, 0),
           coupon: order.couponCode,
-          discountPaise: order.discountPaise ?? 0,
+          // Coupon and loyalty points together.
+          discountPaise: (order.discountPaise ?? 0) + order.loyaltyDiscountPaise,
           deliveryPaise: order.deliveryPaise,
           totalPaise: order.totalPaise,
           refund:

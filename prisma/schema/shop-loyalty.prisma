@@ -1,0 +1,70 @@
+/// Loyalty points rules for one shop website (Shop → Loyalty points). The client needs the Super Admin switch too.
+model ShopLoyaltySettings {
+  websiteId        String   @id @db.Uuid
+  clientId         String   @db.Uuid
+  enabled          Boolean  @default(false)
+  /// Points earned for every ₹100 paid for products (after any coupon and points; delivery earns nothing).
+  earnPointsPer100 Int      @default(5)
+  /// What one point takes off at checkout, in paise.
+  pointValuePaise  Int      @default(100)
+  /// A shopper needs at least this many points before they can use them.
+  minRedeemPoints  Int      @default(100)
+  /// Points pay for at most this share of an order's products, in percent.
+  maxRedeemPercent Int      @default(50)
+  /// Points expire this many months after they are earned; null = never.
+  expiryMonths     Int?     @default(12)
+  createdAt        DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime @updatedAt @db.Timestamptz(6)
+
+  website Website @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
+
+  @@unique([websiteId, clientId])
+  @@map("shop_loyalty_settings")
+}
+
+enum ShopLoyaltyEntryKind {
+  /// Earned on a delivered order.
+  EARN
+  /// Used at checkout.
+  REDEEM
+  /// Points used on an order given back after it was cancelled or returned.
+  REFUND
+  /// Points earned on an order taken back after it was returned.
+  REVOKE
+  /// Points that passed their expiry date.
+  EXPIRE
+  /// Added or removed by the shop owner by hand.
+  ADJUST
+}
+
+/// One change to a shopper's points. Entries that add points are "lots": `remaining` is what is left of them,
+/// and points are always taken from the lot that expires first, so a balance is the sum of unexpired `remaining`.
+model ShopLoyaltyEntry {
+  id         String               @id @default(uuid()) @db.Uuid
+  websiteId  String               @db.Uuid
+  clientId   String               @db.Uuid
+  customerId String               @db.Uuid
+  orderId    String?              @db.Uuid
+  kind       ShopLoyaltyEntryKind
+  /// Points added (positive) or taken (negative).
+  points     Int
+  /// Lots only: points of this entry not yet used or expired.
+  remaining  Int                  @default(0)
+  /// Lots only: when what is left of this entry expires; null = never.
+  expiresAt  DateTime?            @db.Timestamptz(6)
+  note       String?              @db.VarChar(200)
+  /// Platform user who made an ADJUST entry.
+  userId     String?              @db.Uuid
+  createdAt  DateTime             @default(now()) @db.Timestamptz(6)
+
+  website  Website      @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
+  customer ShopCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  order    ShopOrder?   @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  /// An order earns, uses, gets back or loses its points once each.
+  @@unique([orderId, kind])
+  @@index([customerId, createdAt])
+  @@index([websiteId, createdAt])
+  @@index([remaining, expiresAt])
+  @@map("shop_loyalty_entries")
+}

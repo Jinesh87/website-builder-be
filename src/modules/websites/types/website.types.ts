@@ -51,6 +51,8 @@ export type WebsiteSummary = {
   languagesFeatureEnabled: boolean;
   /** The company may collect newsletter subscribers and send newsletters. */
   newsletterFeatureEnabled: boolean;
+  /** The company may run loyalty points on its shops (Super Admin switch). */
+  loyaltyFeatureEnabled: boolean;
   /** Client has turned appointments on for this website (never together with the shop). */
   appointmentsEnabled: boolean;
   shopAllowGuestCheckout: boolean;

@@ -82,6 +82,7 @@ export class ShopSalesReportsService {
         status: true,
         totalPaise: true,
         discountPaise: true,
+        loyaltyDiscountPaise: true,
         deliveryPaise: true,
         paidAt: true,
         posPaymentMethod: true,
@@ -128,7 +129,8 @@ export class ShopSalesReportsService {
 
       totals.ordersCount += 1;
       totals.revenuePaise += order.totalPaise;
-      totals.discountPaise += order.discountPaise ?? 0;
+      // Coupons, till discounts and loyalty points.
+      totals.discountPaise += (order.discountPaise ?? 0) + order.loyaltyDiscountPaise;
       totals.deliveryPaise += order.deliveryPaise;
       totals.itemsSold += order.items.reduce((sum, item) => sum + item.quantity, 0);
       addProfit(totals, order);

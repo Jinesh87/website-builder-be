@@ -133,6 +133,8 @@ model Website {
   shopStockAlerts         ShopStockAlert[]
   shopStockAlertTemplates ShopStockAlertTemplate[]
   shopStockAlertEmail     ShopStockAlertEmail?
+  shopLoyaltySettings     ShopLoyaltySettings?
+  shopLoyaltyEntries      ShopLoyaltyEntry[]
 
   /// Target for (websiteId, clientId) foreign keys, which guarantee child rows
   /// can never point at a website owned by a different client.

@@ -16,6 +16,7 @@ import {
   setChatbotFeatureSchema,
   setLanguagesFeatureSchema,
   setNewsletterFeatureSchema,
+  setLoyaltyFeatureSchema,
   setSupportTicketsFeatureSchema,
   updateClientSchema,
 } from "./validators/client.validator.js";
@@ -59,6 +60,7 @@ clientsRouter.patch(
 clientsRouter.patch("/:id/chatbot", byId, validate(setChatbotFeatureSchema), clientController.setChatbotFeature);
 clientsRouter.patch("/:id/languages", byId, validate(setLanguagesFeatureSchema), clientController.setLanguagesFeature);
 clientsRouter.patch("/:id/newsletter", byId, validate(setNewsletterFeatureSchema), clientController.setNewsletterFeature);
+clientsRouter.patch("/:id/loyalty", byId, validate(setLoyaltyFeatureSchema), clientController.setLoyaltyFeature);
 clientsRouter.patch(
   "/:id/support-tickets",
   byId,

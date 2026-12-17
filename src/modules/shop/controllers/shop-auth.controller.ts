@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { shopDeliveryService } from "../services/shop-delivery.service.js";
+import { loyaltySettingsService } from "../../shop-loyalty/services/loyalty-settings.service.js";
 import { clearShopAuthCookies, getShopRefreshToken, setShopAuthCookies } from "../../../common/utils/cookies.js";
 import { shopAuthService } from "../services/shop-auth.service.js";
 import { shopCheckoutService } from "../services/shop-checkout.service.js";
@@ -378,11 +379,13 @@ export class ShopAuthController {
 
   listGuestCart = async (req: Request<WebsiteParams>, res: Response, next: NextFunction) => {
     try {
-      const [cartItems, delivery] = await Promise.all([
+      const [cartItems, delivery, loyalty] = await Promise.all([
         shopGuestService.listCart(req.params.websiteId, req.shopGuestSessionId!),
         shopDeliveryService.publicRule(req.params.websiteId),
+        loyaltySettingsService.publicRule(req.params.websiteId),
       ]);
-      res.status(200).json({ cartItems, delivery });
+      // Guests earn nothing; the cart invites them to sign in instead.
+      res.status(200).json({ cartItems, delivery, loyalty });
     } catch (error) {
       next(error);
     }

@@ -64,7 +64,7 @@ const templeSchedule = (schedule: TempleSchedule) => structuredClone(schedule) a
 
 
 const summaryInclude = {
-  client: { select: { businessName: true, isInternal: true, shopFeatureEnabled: true, appointmentsFeatureEnabled: true, chatbotFeatureEnabled: true, languagesFeatureEnabled: true, newsletterFeatureEnabled: true } },
+  client: { select: { businessName: true, isInternal: true, shopFeatureEnabled: true, appointmentsFeatureEnabled: true, chatbotFeatureEnabled: true, languagesFeatureEnabled: true, newsletterFeatureEnabled: true, loyaltyFeatureEnabled: true } },
   _count: { select: { pages: true } },
   generation: true,
   hosting: {
@@ -215,6 +215,7 @@ function toSummary(website: WebsiteWithSummary, billingEnabled: boolean, reminde
     chatbotFeatureEnabled: website.client?.chatbotFeatureEnabled ?? false,
     languagesFeatureEnabled: website.client?.languagesFeatureEnabled ?? false,
     newsletterFeatureEnabled: website.client?.newsletterFeatureEnabled ?? false,
+    loyaltyFeatureEnabled: website.client?.loyaltyFeatureEnabled ?? false,
     appointmentsEnabled: website.appointmentsEnabled ?? false,
     shopAllowGuestCheckout: website.shopAllowGuestCheckout ?? false,
     shopPosEnabled: website.shopPosEnabled ?? false,

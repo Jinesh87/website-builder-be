@@ -30,6 +30,8 @@ export type ClientView = {
   chatbotFeatureEnabled: boolean;
   newsletterFeatureEnabled: boolean;
   supportTicketsFeatureEnabled: boolean;
+  /** When true, the client may run loyalty points on their shops. */
+  loyaltyFeatureEnabled: boolean;
   /** When true, the client may show each website in extra languages. */
   languagesFeatureEnabled: boolean;
   createdAt: string;

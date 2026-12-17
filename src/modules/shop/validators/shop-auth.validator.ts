@@ -141,6 +141,8 @@ export const shopCheckoutStartSchema = Joi.object({
     "string.guid": "Choose a delivery address before paying.",
   }),
   couponCode: Joi.string().trim().max(40).allow("").optional(),
+  /** Use the shopper's loyalty points (as many as the shop allows). */
+  usePoints: Joi.boolean().optional(),
   ...checkoutChoices,
 });
 
