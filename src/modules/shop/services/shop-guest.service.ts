@@ -28,6 +28,7 @@ import { shopCheckoutService, type ShopCheckoutConfirmation } from "./shop-check
 import { shopInvoiceService } from "./shop-invoice.service.js";
 import type { ShopCustomerAddress } from "../../../generated/prisma/client.js";
 import { assertPricesShown, hidesPrice } from "../utils/shop-price-request.js";
+import { liveSale, saleUnit, type SalePricing } from "../../offers/offer-sale.js";
 
 type GuestCheckoutInput = {
   email: string;
@@ -68,6 +69,7 @@ type CartRow = {
   note?: string | null;
   product: {
     name: string;
+    categoryId: string | null;
     images: Prisma.JsonValue;
     gstPercent: number | null;
     priceIncludesGst: boolean | null;
@@ -77,8 +79,9 @@ type CartRow = {
   variant: { id: string; name: string; pricePaise: number; quantity: number; images: Prisma.JsonValue };
 };
 
-function toCartItemSummary(row: CartRow): ShopCartItemSummary {
-  const unit = payableUnitPaise(row.variant.pricePaise, effectiveGst(row.product, row.product.website));
+function toCartItemSummary(row: CartRow, sale: SalePricing): ShopCartItemSummary {
+  const gst = effectiveGst(row.product, row.product.website);
+  const price = saleUnit(sale, { id: row.productId, categoryId: row.product.categoryId }, row.variant.pricePaise, (paise) => payableUnitPaise(paise, gst));
   return {
     id: row.id,
     productId: row.productId,
@@ -86,7 +89,7 @@ function toCartItemSummary(row: CartRow): ShopCartItemSummary {
     productName: row.product.name,
     variantName: row.variant.name,
     quantity: row.quantity,
-    pricePaise: unit,
+    ...price,
     imageUrl: firstImageUrl(row.variant.images) ?? firstImageUrl(row.product.images),
     outOfStock: row.variant.quantity <= 0,
     needsDelivery: row.product.needsDelivery !== false,
@@ -99,6 +102,7 @@ const cartInclude = {
     select: {
       id: true,
       name: true,
+      categoryId: true,
       images: true,
       gstPercent: true,
       priceIncludesGst: true,
@@ -115,6 +119,7 @@ const wishlistInclude = {
       id: true,
       name: true,
       slug: true,
+      categoryId: true,
       images: true,
       gstPercent: true,
       priceIncludesGst: true,
@@ -154,6 +159,7 @@ function toWishlistSummary(row: {
   product: {
     name: string;
     slug: string;
+    categoryId: string | null;
     images: Prisma.JsonValue;
     gstPercent: number | null;
     priceIncludesGst: boolean | null;
@@ -162,9 +168,13 @@ function toWishlistSummary(row: {
     website: { shopGstPercent: number; shopPriceIncludesGst: boolean; shopPriceRequest: boolean };
   };
   variant: { name: string; pricePaise: number; images: Prisma.JsonValue };
-}): ShopWishlistItemSummary {
+}, sale: SalePricing): ShopWishlistItemSummary {
   const hidden = hidesPrice(row.product, row.product.website);
-  const unit = hidden ? 0 : payableUnitPaise(row.variant.pricePaise, effectiveGst(row.product, row.product.website));
+  const gst = effectiveGst(row.product, row.product.website);
+  // A hidden price stays hidden (0) and never shows a sale.
+  const price = hidden
+    ? { pricePaise: 0 }
+    : saleUnit(sale, { id: row.productId, categoryId: row.product.categoryId }, row.variant.pricePaise, (paise) => payableUnitPaise(paise, gst));
   return {
     id: row.id,
     productId: row.productId,
@@ -173,7 +183,7 @@ function toWishlistSummary(row: {
     variantName: row.variant.name,
     productSlug: row.product.slug,
     categoryName: row.product.category?.name ?? "",
-    pricePaise: unit,
+    ...price,
     imageUrl: firstImageUrl(row.product.images) ?? firstImageUrl(row.variant.images),
     ...(hidden ? { priceOnRequest: true as const } : {}),
     addedAt: row.updatedAt.toISOString(),
@@ -222,7 +232,8 @@ export class ShopGuestService {
       orderBy: { updatedAt: "desc" },
       include: cartInclude,
     });
-    return markSlotStockLines(websiteId, rows.map((row) => toCartItemSummary(row)));
+    const sale = await liveSale(websiteId);
+    return markSlotStockLines(websiteId, rows.map((row) => toCartItemSummary(row, sale)));
   }
 
   async addToCart(websiteId: string, guestSessionId: string, input: ShopAddToCartInput): Promise<ShopCartItemSummary[]> {
@@ -370,7 +381,8 @@ export class ShopGuestService {
       orderBy: { updatedAt: "desc" },
       include: wishlistInclude,
     });
-    return rows.map(toWishlistSummary);
+    const sale = await liveSale(websiteId);
+    return rows.map((row) => toWishlistSummary(row, sale));
   }
 
   async addToWishlist(websiteId: string, guestSessionId: string, variantId: string): Promise<ShopWishlistItemSummary[]> {

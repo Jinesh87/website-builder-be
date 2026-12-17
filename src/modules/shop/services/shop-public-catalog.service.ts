@@ -2,6 +2,7 @@ import { prisma } from "../../../config/prisma.js";
 import type { Prisma } from "../../../generated/prisma/client.js";
 import type { PublicShopList, PublicShopListQuery, PublicShopProduct } from "../types/shop.types.js";
 import { parseDeliverySlots, type DeliverySlotsConfig } from "../utils/shop-delivery-slots.js";
+import { liveSale, type SalePricing } from "../../offers/offer-sale.js";
 import { pagePublicCatalog, productInclude, toPublicProduct, type ProductRow } from "./shop.service.js";
 
 /** Shop-wide settings every public product needs (GST defaults, return window). */
@@ -15,6 +16,8 @@ export type PublicShopSettings = {
   shopPriceRequestLabel: string;
   /** Delivery slots with daily stock; those products refill every day and get no back-in-stock alerts. */
   slotStock: DeliverySlotsConfig | null;
+  /** Live offer discounts; products they cover show their sale price. */
+  sale?: SalePricing;
 };
 
 /** Listed products of one shop; the live site never shows unlisted ones, or ones in a hidden category. */
@@ -52,6 +55,7 @@ export class ShopPublicCatalogService {
       shopPriceRequest: website.shopPriceRequest === true,
       shopPriceRequestLabel: website.shopPriceRequestLabel,
       slotStock: parseDeliverySlots(website.shopDeliverySlots),
+      sale: await liveSale(websiteId),
     };
   }
 

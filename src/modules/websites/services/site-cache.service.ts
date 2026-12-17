@@ -9,6 +9,8 @@ export type CachedPagePayload = {
   cachedAt: number;
   /** A stand-in page (e.g. while the site renderer is down); never cached anywhere. */
   transient?: boolean;
+  /** Epoch ms after which the page is out of date (e.g. a sale price starts or ends); caps the cache time. */
+  expiresAt?: number;
 };
 
 /** Other app instances only learn about a purge through Redis, so their memory copies must expire quickly. */
@@ -186,7 +188,8 @@ export class SiteCacheService {
         // Only cache successful or legitimate redirects/not-founds
         if (payload.statusCode < 500 && !payload.transient && !purgedMeanwhile) {
           // If status is 404, cache for shorter TTL (e.g. 60 seconds) to prevent stampedes on dead links
-          const effectiveTtl = payload.statusCode === 404 ? Math.min(ttlSeconds, 60) : ttlSeconds;
+          let effectiveTtl = payload.statusCode === 404 ? Math.min(ttlSeconds, 60) : ttlSeconds;
+          if (payload.expiresAt) effectiveTtl = Math.max(1, Math.min(effectiveTtl, Math.ceil((payload.expiresAt - Date.now()) / 1000)));
           await this.setPage(identifier, path, payload, effectiveTtl);
         }
         return payload;

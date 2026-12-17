@@ -23,6 +23,8 @@ import type { PublishSnapshot } from "../types/website.types.js";
 import { faviconHeadTags } from "./live-site-favicon.js";
 import { appFiles, appHeadTags } from "./live-site-app.js";
 import { chatbotBodyTags } from "./live-site-chatbot.js";
+import { offerBodyTags } from "../../offers/live-site-offers.js";
+import { nextSaleChange } from "../../offers/offer-sale.js";
 import { liveLanguagePrefixes, resolveLiveLanguage } from "./live-site-languages.js";
 import type { Section } from "../types/site-content.types.js";
 import { shopPage } from "../ai/shop-pages.js";
@@ -1046,6 +1048,7 @@ Sitemap: ${domain}/sitemap.xml
       const appTags = await appHeadTags(snapshot.theme, website, basePath);
       // The widget script comes from the renderer too, so the legacy fallback page goes without it.
       const chatTags = await chatbotBodyTags(website.id, targetPage.slug, basePath, siteKitPage.assetsVersion);
+      const offerTags = prefixLocalHrefs(await offerBodyTags(website.id, { primary: primaryColor }), `${basePath}${language.prefix}`);
       const html = `<!DOCTYPE html>
 <html lang="${htmlLang}">
   <head>
@@ -1058,15 +1061,18 @@ Sitemap: ${domain}/sitemap.xml
   <body data-wb-contact="${escapeHtml(`${basePath}/contact`)}">
     ${body}
     ${language.switcher(basePath, publicPath)}
+    ${offerTags}
     <script src="/_wb/site.js${assetQuery}" defer></script>
     ${chatTags}
   </body>
 </html>`;
+      const saleChange = await nextSaleChange(website.id);
       return {
         html,
         statusCode: 200,
         contentType: "text/html; charset=utf-8",
         cachedAt: Date.now(),
+        ...(saleChange ? { expiresAt: saleChange } : {}),
       };
     }
 

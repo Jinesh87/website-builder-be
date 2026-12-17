@@ -451,6 +451,7 @@ export class ShopCouponService {
         product: {
           select: {
             id: true,
+            categoryId: true,
             gstPercent: true,
             priceIncludesGst: true,
             website: { select: { shopGstPercent: true, shopPriceIncludesGst: true } },
@@ -462,12 +463,15 @@ export class ShopCouponService {
     if (cart.length === 0) throw new AppError(400, "Your cart is empty.", "CART_EMPTY");
 
     const { effectiveGst, payableUnitPaise } = await import("../utils/shop-gst.js");
+    // Same line totals as checkout: live offer discounts first, then the coupon.
+    const { liveSale, salePricePaise } = await import("../../offers/offer-sale.js");
+    const sale = await liveSale(websiteId);
     const lines = cart.map((line) => {
       const gst = effectiveGst(line.product, line.product.website);
       return {
         productId: line.productId,
         variantId: line.variantId,
-        lineTotalPaise: payableUnitPaise(line.variant.pricePaise, gst) * line.quantity,
+        lineTotalPaise: payableUnitPaise(salePricePaise(sale, line.product, line.variant.pricePaise), gst) * line.quantity,
       };
     });
 
