@@ -53,6 +53,7 @@ function toView(client: ClientWithOwner): ClientView {
     newsletterFeatureEnabled: client.newsletterFeatureEnabled,
     supportTicketsFeatureEnabled: client.supportTicketsFeatureEnabled,
     loyaltyFeatureEnabled: client.loyaltyFeatureEnabled,
+    giftCardFeatureEnabled: client.giftCardFeatureEnabled,
     createdAt: client.createdAt.toISOString(),
     updatedAt: client.updatedAt.toISOString(),
     owner: owner
@@ -207,6 +208,14 @@ export class ClientService {
     await this.findOrThrow(id);
     await prisma.client.update({ where: { id }, data: { loyaltyFeatureEnabled } });
     logger.info({ clientId: id, actorId, loyaltyFeatureEnabled }, "Client loyalty points feature updated");
+    return this.get(id);
+  }
+
+  /** Gift cards (Shop → Gift cards). Off stops selling and accepting cards; balances are kept. */
+  async setGiftCardFeature(id: string, giftCardFeatureEnabled: boolean, actorId: string): Promise<ClientView> {
+    await this.findOrThrow(id);
+    await prisma.client.update({ where: { id }, data: { giftCardFeatureEnabled } });
+    logger.info({ clientId: id, actorId, giftCardFeatureEnabled }, "Client gift cards feature updated");
     return this.get(id);
   }
 

@@ -83,6 +83,7 @@ export class ShopSalesReportsService {
         totalPaise: true,
         discountPaise: true,
         loyaltyDiscountPaise: true,
+        giftCardPaise: true,
         deliveryPaise: true,
         paidAt: true,
         posPaymentMethod: true,
@@ -128,7 +129,8 @@ export class ShopSalesReportsService {
       if (NOT_A_SALE.has(order.status)) continue;
 
       totals.ordersCount += 1;
-      totals.revenuePaise += order.totalPaise;
+      // A gift card is money taken earlier: the sale counts when the card is spent on this order.
+      totals.revenuePaise += order.totalPaise + order.giftCardPaise;
       // Coupons, till discounts and loyalty points.
       totals.discountPaise += (order.discountPaise ?? 0) + order.loyaltyDiscountPaise;
       totals.deliveryPaise += order.deliveryPaise;

@@ -35,6 +35,7 @@ type GuestCheckoutInput = {
   phone?: string;
   address: ShopCustomerAddressInput;
   couponCode?: string;
+  giftCardCode?: string;
   paymentMethod?: ShopCheckoutStartInput["paymentMethod"];
   deliverySlot?: ShopCheckoutStartInput["deliverySlot"];
 };
@@ -543,6 +544,7 @@ export class ShopGuestService {
     const checkout = await shopCheckoutService.startCheckout(websiteId, customer.id, {
       addressId: orderAddress.id,
       couponCode: input.couponCode,
+      giftCardCode: input.giftCardCode,
       paymentMethod: input.paymentMethod,
       deliverySlot: input.deliverySlot,
     });
@@ -551,8 +553,8 @@ export class ShopGuestService {
       where: { id: checkout.orderId },
       data: { publicAccessToken: trackToken, guestSessionId },
     });
-    // A Cash on Delivery order is placed now (no payment step), so the browser's cart is done too.
-    if (checkout.paymentMethod === "cod") {
+    // A Cash on Delivery order (or one a gift card paid in full) is placed now, so the browser's cart is done too.
+    if (checkout.paymentMethod === "cod" || checkout.paidByGiftCard) {
       await prisma.shopCartItem.deleteMany({ where: { websiteId, guestSessionId } });
     }
     const trackUrl = orderTrackUrl(siteUrl(shop.subdomain, shop.customDomain), trackToken);

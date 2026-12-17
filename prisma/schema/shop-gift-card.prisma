@@ -1,0 +1,133 @@
+/// Gift card rules for one shop website (Shop → Gift cards). The client needs the Super Admin switch too.
+model ShopGiftCardSettings {
+  websiteId      String   @id @db.Uuid
+  clientId       String   @db.Uuid
+  enabled        Boolean  @default(false)
+  /// Amounts shoppers can pick, in paise.
+  amountsPaise   Int[]    @default([50000, 100000, 200000])
+  /// When true, shoppers may also type any amount between the two limits below.
+  customAmount   Boolean  @default(false)
+  minCustomPaise Int      @default(50000)
+  maxCustomPaise Int      @default(1000000)
+  /// A card can be used for this many months after it is sent; null = never expires.
+  validityMonths Int?     @default(12)
+  /// Colour of the card in emails and on the account page.
+  cardColor      String   @default("#1f2937") @db.VarChar(9)
+  /// Optional picture on the card.
+  imageMediaId   String?  @db.Uuid
+  terms          String?  @db.VarChar(300)
+  createdAt      DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @db.Timestamptz(6)
+
+  website Website @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
+
+  @@unique([websiteId, clientId])
+  @@map("shop_gift_card_settings")
+}
+
+enum ShopGiftCardState {
+  /// Bought but not paid yet (Razorpay still open, or abandoned). Never shown to anyone.
+  PENDING
+  /// Paid; the email goes out on sendAt. Cannot be used yet.
+  SCHEDULED
+  /// Emailed to the recipient (or issued by the owner without an email). Usable.
+  SENT
+  /// Sending the email failed. The code still works; the buyer can fix the address and resend.
+  UNDELIVERED
+  /// Payment failed or was never made.
+  CANCELLED
+  /// Turned off by the shop owner.
+  DISABLED
+}
+
+enum ShopGiftCardSource {
+  PURCHASE
+  /// Issued by the owner by hand (sold in the shop, a goodwill gesture …).
+  MANUAL
+}
+
+/// One gift card. `balancePaise` is what is left; every change is an entry below.
+model ShopGiftCard {
+  id                String             @id @default(uuid()) @db.Uuid
+  websiteId         String             @db.Uuid
+  clientId          String             @db.Uuid
+  /// GIFT-XXXX-XXXX-XXXX, unique per shop.
+  code              String             @db.VarChar(24)
+  source            ShopGiftCardSource @default(PURCHASE)
+  state             ShopGiftCardState  @default(PENDING)
+  initialPaise      Int
+  balancePaise      Int                @default(0)
+  buyerCustomerId   String?            @db.Uuid
+  buyerName         String?            @db.VarChar(120)
+  buyerEmail        String?            @db.VarChar(254)
+  recipientName     String             @db.VarChar(120)
+  recipientEmail    String?            @db.VarChar(254)
+  message           String?            @db.VarChar(500)
+  /// When the email is (or was) due to go out.
+  sendAt            DateTime           @db.Timestamptz(6)
+  /// Set when the card was first sent or issued: from then on it can be used and its validity runs.
+  activatedAt       DateTime?          @db.Timestamptz(6)
+  sentAt            DateTime?          @db.Timestamptz(6)
+  deliveryError     String?            @db.VarChar(300)
+  /// Months of validity chosen when it was bought (the shop's setting then); null = never expires.
+  validityMonths    Int?
+  expiresAt         DateTime?          @db.Timestamptz(6)
+  razorpayOrderId   String?            @db.VarChar(64)
+  razorpayPaymentId String?            @db.VarChar(64)
+  paidAt            DateTime?          @db.Timestamptz(6)
+  /// Platform user who issued a MANUAL card.
+  issuedByUserId    String?            @db.Uuid
+  createdAt         DateTime           @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime           @updatedAt @db.Timestamptz(6)
+
+  website Website             @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
+  buyer   ShopCustomer?       @relation(fields: [buyerCustomerId], references: [id], onDelete: SetNull)
+  entries ShopGiftCardEntry[]
+  orders  ShopOrder[]
+
+  @@unique([websiteId, code])
+  @@index([websiteId, createdAt])
+  @@index([buyerCustomerId])
+  @@index([websiteId, recipientEmail])
+  @@index([razorpayOrderId])
+  @@index([state, sendAt])
+  @@index([expiresAt])
+  @@map("shop_gift_cards")
+}
+
+enum ShopGiftCardEntryKind {
+  /// The card's starting value (paid for or issued).
+  ISSUE
+  /// Spent on an order.
+  REDEEM
+  /// Given back after that order was cancelled, failed or was returned.
+  REFUND
+  /// What was left when the card expired.
+  EXPIRE
+  /// Changed by the shop owner (disabling a card clears its balance).
+  ADJUST
+}
+
+model ShopGiftCardEntry {
+  id           String                @id @default(uuid()) @db.Uuid
+  giftCardId   String                @db.Uuid
+  websiteId    String                @db.Uuid
+  orderId      String?               @db.Uuid
+  kind         ShopGiftCardEntryKind
+  /// Added (positive) or taken (negative), in paise.
+  amountPaise  Int
+  /// Balance right after this entry.
+  balancePaise Int
+  note         String?               @db.VarChar(200)
+  userId       String?               @db.Uuid
+  createdAt    DateTime              @default(now()) @db.Timestamptz(6)
+
+  giftCard ShopGiftCard @relation(fields: [giftCardId], references: [id], onDelete: Cascade)
+  order    ShopOrder?   @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  /// An order spends, and gets back, its gift card amount once each.
+  @@unique([orderId, kind])
+  @@index([giftCardId, createdAt])
+  @@index([websiteId, createdAt])
+  @@map("shop_gift_card_entries")
+}

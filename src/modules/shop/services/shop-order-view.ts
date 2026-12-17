@@ -56,6 +56,9 @@ export type ShopOrderView = {
   pointsUsed: number;
   pointsDiscountPaise: number;
   pointsEarned: number;
+  /** Gift card that paid part of the order (already taken off totalPaise). */
+  giftCardCode: string | null;
+  giftCardPaise: number;
   /** Delivery charge inside totalPaise (0 = free or none). */
   deliveryPaise: number;
   deliveryLabel: string | null;
@@ -164,6 +167,8 @@ export function toView(order: {
   loyaltyPointsUsed?: number;
   loyaltyDiscountPaise?: number;
   loyaltyPointsEarned?: number;
+  giftCardCode?: string | null;
+  giftCardPaise?: number;
   deliveryPaise?: number;
   deliveryLabel?: string | null;
   razorpayOrderId: string | null;
@@ -218,6 +223,8 @@ export function toView(order: {
     pointsUsed: order.loyaltyPointsUsed ?? 0,
     pointsDiscountPaise: order.loyaltyDiscountPaise ?? 0,
     pointsEarned: order.loyaltyPointsEarned ?? 0,
+    giftCardCode: order.giftCardCode ?? null,
+    giftCardPaise: order.giftCardPaise ?? 0,
     deliveryPaise: order.deliveryPaise ?? 0,
     deliveryLabel: order.deliveryLabel ?? null,
     customer: orderBuyer(order),

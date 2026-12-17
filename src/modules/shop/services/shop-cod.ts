@@ -7,6 +7,7 @@ import { recordOrderStatusEvent } from "../utils/shop-order-timeline.js";
 import { purgeShopPages } from "./shop-cache.js";
 import { deductStockOnce } from "./shop-checkout.service.js";
 import { shopOrderEmailsService } from "./shop-order-emails.service.js";
+import { syncOrder as syncGiftCard } from "../../shop-gift-cards/services/gift-card-ledger.js";
 
 function isStockFailure(error: unknown): error is AppError {
   return error instanceof AppError && (error.code === "INSUFFICIENT_STOCK" || error.code === "VARIANT_NOT_FOUND");
@@ -18,23 +19,34 @@ function isStockFailure(error: unknown): error is AppError {
  * stays empty until the shop marks the order delivered.
  */
 export async function placeCashOnDeliveryOrder(orderId: string): Promise<void> {
+  await placeWithoutGateway(orderId, "cod");
+}
+
+/** Confirms a just-created PENDING order that a gift card paid in full: as above, but it is PAID straight away. */
+export async function placeGiftCardPaidOrder(orderId: string): Promise<void> {
+  await placeWithoutGateway(orderId, "giftcard");
+}
+
+async function placeWithoutGateway(orderId: string, mode: "cod" | "giftcard"): Promise<void> {
+  const nextStatus = mode === "cod" ? ShopOrderStatus.PROCESSING : ShopOrderStatus.PAID;
   let order;
   try {
     order = await prisma.$transaction(async (tx) => {
       const pending = await tx.shopOrder.findUnique({ where: { id: orderId }, include: { items: true } });
       if (!pending) throw new AppError(404, "Order not found.", "ORDER_NOT_FOUND");
-      if (pending.status !== ShopOrderStatus.PENDING || !pending.cashOnDelivery) return pending;
+      const fits = mode === "cod" ? pending.cashOnDelivery : pending.totalPaise === 0 && pending.giftCardPaise > 0;
+      if (pending.status !== ShopOrderStatus.PENDING || !fits) return pending;
 
       await deductStockOnce(tx, pending.id);
       await tx.shopOrder.update({
         where: { id: pending.id },
-        data: { status: ShopOrderStatus.PROCESSING, failureReason: null },
+        data: { status: nextStatus, failureReason: null, ...(mode === "giftcard" ? { paidAt: new Date() } : {}) },
       });
       await recordOrderStatusEvent(tx, {
         orderId: pending.id,
-        status: ShopOrderStatus.PROCESSING,
+        status: nextStatus,
         actorType: "SYSTEM",
-        note: "Cash on Delivery order confirmed — collect payment on delivery",
+        note: mode === "cod" ? "Cash on Delivery order confirmed — collect payment on delivery" : "Paid in full with a gift card",
       });
 
       if (pending.couponId && pending.customerId && pending.listAmountPaise != null && pending.discountPaise != null) {
@@ -68,6 +80,7 @@ export async function placeCashOnDeliveryOrder(orderId: string): Promise<void> {
         data: { status: ShopOrderStatus.FAILED, failureReason: reason },
       });
       await releaseStockForOrder(failed.websiteId, failed.id, failed.items);
+      await syncGiftCard(failed.id);
     }
     if (isStockFailure(error)) {
       throw new AppError(409, `${error.message} Please update your cart and try again.`, "STOCK_UNAVAILABLE");
@@ -77,6 +90,6 @@ export async function placeCashOnDeliveryOrder(orderId: string): Promise<void> {
 
   await releaseStockForOrder(order.websiteId, order.id, order.items);
   purgeShopPages(order.websiteId);
-  logger.info({ websiteId: order.websiteId, orderId: order.id, number: order.number }, "Shop COD order placed");
-  void shopOrderEmailsService.notifyStatusChange(order.id, ShopOrderStatus.PROCESSING);
+  logger.info({ websiteId: order.websiteId, orderId: order.id, number: order.number, mode }, "Shop order placed without online payment");
+  void shopOrderEmailsService.notifyStatusChange(order.id, nextStatus);
 }

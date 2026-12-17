@@ -143,6 +143,7 @@ export const shopCheckoutStartSchema = Joi.object({
   couponCode: Joi.string().trim().max(40).allow("").optional(),
   /** Use the shopper's loyalty points (as many as the shop allows). */
   usePoints: Joi.boolean().optional(),
+  giftCardCode: Joi.string().trim().max(40).allow("").optional(),
   ...checkoutChoices,
 });
 
@@ -152,6 +153,7 @@ export const shopGuestCheckoutStartSchema = Joi.object({
   phone: addressPhone,
   address: shopAddressSchema.required(),
   couponCode: Joi.string().trim().max(40).allow("").optional(),
+  giftCardCode: Joi.string().trim().max(40).allow("").optional(),
   ...checkoutChoices,
 });
 

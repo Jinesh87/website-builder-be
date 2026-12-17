@@ -98,6 +98,9 @@ export type ShopOrderDetailView = ShopOrderSummary & {
   pointsUsed: number;
   pointsDiscountPaise: number;
   pointsEarned: number;
+  /** Gift card that paid part of the order (already taken off totalPaise). */
+  giftCardCode: string | null;
+  giftCardPaise: number;
   deliveryPaise: number;
   deliveryLabel: string | null;
   paidAt: string | null;
@@ -119,6 +122,8 @@ export type ShopCheckoutStartInput = {
   deliverySlot?: ShopDeliverySlotPick;
   /** Use the shopper's loyalty points (as many as the shop allows). */
   usePoints?: boolean;
+  /** Pay with this gift card (as much as its balance covers). */
+  giftCardCode?: string;
 };
 
 export type ShopCancelOrderInput = {

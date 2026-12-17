@@ -1,6 +1,7 @@
 import { AppError } from "../../../common/errors/AppError.js";
 import { prisma } from "../../../config/prisma.js";
 import { listDeliverySlots, parseDeliverySlots, type DeliverySlotOption } from "../utils/shop-delivery-slots.js";
+import { giftCardSettingsService } from "../../shop-gift-cards/services/gift-card-settings.service.js";
 import { readDeliveryAreas, type ShopDeliveryArea } from "../utils/shop-delivery-areas.js";
 
 export type ShopCheckoutOptions = {
@@ -12,6 +13,8 @@ export type ShopCheckoutOptions = {
   nextSlot: DeliverySlotOption | null;
   /** Areas for the "Deliver to" picker; empty = picker off. */
   areas: ShopDeliveryArea[];
+  /** The shop accepts gift cards at checkout. */
+  giftCards: boolean;
 };
 
 /** Public: what the checkout should offer right now (COD, delivery slots). */
@@ -36,5 +39,6 @@ export async function getShopCheckoutOptions(websiteId: string, now = new Date()
     deliverySlots,
     nextSlot: deliverySlots?.find((slot) => slot.available) ?? null,
     areas: readDeliveryAreas(website.shopDeliveryAreas),
+    giftCards: Boolean(await giftCardSettingsService.active(websiteId)),
   };
 }

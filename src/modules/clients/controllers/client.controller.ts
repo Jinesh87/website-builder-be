@@ -65,6 +65,15 @@ export class ClientController {
     }
   };
 
+  setGiftCardFeature = async (req: Request<IdParams>, res: Response, next: NextFunction) => {
+    try {
+      const { giftCardFeatureEnabled } = req.body as { giftCardFeatureEnabled: boolean };
+      res.json({ client: await clientService.setGiftCardFeature(req.params.id, giftCardFeatureEnabled, req.user!.id) });
+    } catch (error) {
+      next(error);
+    }
+  };
+
   setNewsletterFeature = async (req: Request<IdParams>, res: Response, next: NextFunction) => {
     try {
       const { newsletterFeatureEnabled } = req.body as { newsletterFeatureEnabled: boolean };

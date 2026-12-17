@@ -24,6 +24,8 @@ model Client {
   ownAiKeyFeatureEnabled Boolean @default(false)
   /// When true, the client may run loyalty points on their shops (Super Admin switch).
   loyaltyFeatureEnabled Boolean @default(false)
+  /// When true, the client may sell gift cards on their shops (Super Admin switch).
+  giftCardFeatureEnabled Boolean @default(false)
   /// The client's own OpenAI key, encrypted (secret-box). Used instead of the platform key while the switch is on; no connects charged.
   openaiApiKeyCipher String?
   /// When the client's own key was last saved.

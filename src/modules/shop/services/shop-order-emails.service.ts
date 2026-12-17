@@ -8,6 +8,7 @@ import { DomainStatus, MediaKind, ShopOrderStatus } from "../../../generated/pri
 import { emailService, type EmailAttachment } from "../../email/services/email.service.js";
 import { orderBuyer, WALK_IN_NAME } from "../utils/shop-order-buyer.js";
 import { earnedOnOrder, earnedPointsLine, syncOrder as syncLoyaltyPoints } from "../../shop-loyalty/services/loyalty-orders.service.js";
+import { syncOrder as syncGiftCard } from "../../shop-gift-cards/services/gift-card-ledger.js";
 import { scopeFor } from "../../websites/services/website.service.js";
 import { newOrderAccessToken, orderTrackUrl } from "../utils/shop-order-access.js";
 import {
@@ -306,7 +307,7 @@ export class ShopOrderEmailsService {
     };
   }
 
-  private async resolveDesign(websiteId: string): Promise<{
+  async resolveDesign(websiteId: string): Promise<{
     layout: ShopOrderEmailLayout;
     accentColor: string;
     logoUrl: string | null;
@@ -329,6 +330,7 @@ export class ShopOrderEmailsService {
   async notifyStatusChange(orderId: string, status: ShopOrderStatus, pos?: PosEmailOptions): Promise<void> {
     // Every status change passes here, so loyalty points follow it first (the delivered email shows them).
     await syncLoyaltyPoints(orderId);
+    await syncGiftCard(orderId);
     try {
       await this.sendStatusEmail(orderId, status, pos);
     } catch (error) {
@@ -404,6 +406,7 @@ export class ShopOrderEmailsService {
     if (order.loyaltyDiscountPaise > 0) {
       itemLines.push(`Points (${order.loyaltyPointsUsed.toLocaleString("en-IN")}) — −${formatInr(order.loyaltyDiscountPaise)}`);
     }
+    if (order.giftCardPaise > 0) itemLines.push(`Gift card${order.giftCardCode ? ` (…${order.giftCardCode.slice(-4)})` : ""} — −${formatInr(order.giftCardPaise)}`);
     if (order.deliveryPaise > 0) itemLines.push(`${order.deliveryLabel?.trim() || "Delivery"} — ${formatInr(order.deliveryPaise)}`);
     const itemsText = itemLines.join("\n");
     const itemsHtml = escapeHtml(itemsText).replace(/\n/g, "<br/>");

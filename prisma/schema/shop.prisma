@@ -201,6 +201,7 @@ model ShopCustomer {
   addresses     ShopCustomerAddress[]
   couponRedemptions ShopCouponRedemption[]
   loyaltyEntries    ShopLoyaltyEntry[]
+  giftCardsBought   ShopGiftCard[]
   whatsappMessages  ShopWhatsAppMessage[]
   appointments      AppointmentBooking[]
   supportTickets    SupportTicket[]
@@ -382,7 +383,11 @@ model ShopOrder {
   loyaltyDiscountPaise Int          @default(0)
   /// Points this order earns once delivered (worked out at checkout).
   loyaltyPointsEarned  Int          @default(0)
-  /// Charged total after any shop coupon and loyalty points (what Razorpay collects).
+  /// Gift card used on this order and the amount it paid (products, after coupon and points, plus delivery).
+  giftCardId           String?      @db.Uuid
+  giftCardCode         String?      @db.VarChar(24)
+  giftCardPaise        Int          @default(0)
+  /// Charged total after any shop coupon, loyalty points and gift card (what Razorpay collects).
   totalPaise        Int
   couponId          String?          @db.Uuid
   /// Snapshot of the code applied at checkout.
@@ -430,6 +435,8 @@ model ShopOrder {
   events   ShopOrderStatusEvent[]
   couponRedemption ShopCouponRedemption?
   loyaltyEntries   ShopLoyaltyEntry[]
+  giftCard         ShopGiftCard?          @relation(fields: [giftCardId], references: [id], onDelete: SetNull)
+  giftCardEntries  ShopGiftCardEntry[]
 
   @@unique([websiteId, number])
   @@index([websiteId, createdAt])

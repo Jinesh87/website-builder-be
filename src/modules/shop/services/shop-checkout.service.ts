@@ -1,5 +1,6 @@
 import { AppError } from "../../../common/errors/AppError.js";
 import { quoteCheckout } from "../../shop-loyalty/services/loyalty-orders.service.js";
+import { holdForOrder, quoteGiftCard, releaseUnpaidHolds, syncOrder as syncGiftCard } from "../../shop-gift-cards/services/gift-card-ledger.js";
 import { mediaUrl } from "../../media/services/media.service.js";
 import { UserStatus } from "../../../common/constants/roles.js";
 import { prisma } from "../../../config/prisma.js";
@@ -19,7 +20,7 @@ import { purgeShopPages } from "./shop-cache.js";
 import { nextOrderNumber, priceOrderLine } from "../utils/shop-order-pricing.js";
 import { parseDeliverySlots, resolveDeliverySlot } from "../utils/shop-delivery-slots.js";
 import { checkCartSlotStock, claimSlotStock, slotStockedProducts } from "./shop-slot-stock.service.js";
-import { placeCashOnDeliveryOrder } from "./shop-cod.js";
+import { placeCashOnDeliveryOrder, placeGiftCardPaidOrder } from "./shop-cod.js";
 import { FREE_DELIVERY_RULE, quoteDelivery } from "../utils/shop-delivery-pricing.js";
 import { shopDeliveryService } from "./shop-delivery.service.js";
 import { withDeliveryLocation } from "./shop-pincode-location.js";
@@ -72,6 +73,11 @@ export type ShopCheckoutSession = {
   /** Loyalty points used and what they took off (inside amountPaise). */
   pointsUsed?: number;
   pointsDiscountPaise?: number;
+  /** Gift card used and what it paid (inside amountPaise's reduction). */
+  giftCardCode?: string;
+  giftCardPaise?: number;
+  /** The gift card paid everything: the order is placed and there is no Razorpay step. */
+  paidByGiftCard?: boolean;
   trackToken?: string;
   trackUrl?: string;
 };
@@ -481,7 +487,8 @@ export class ShopCheckoutService {
 
     // Cash on Delivery needs no payment gateway; online payment needs the shop's Razorpay keys.
     const keys = paymentMethod === "online" ? await shopRazorpayAuth(websiteId) : null;
-    if (paymentMethod === "online" && !keys) {
+    // Checked again once the total is known: an order a gift card pays in full needs no gateway.
+    if (paymentMethod === "online" && !keys && !input?.giftCardCode?.trim()) {
       throw new AppError(400, "This shop isn't set up to take payments yet.", "PAYMENTS_NOT_CONFIGURED");
     }
 
@@ -567,7 +574,15 @@ export class ShopCheckoutService {
     const deliveryLabel = delivery.feePaise > 0 || delivery.freeApplied ? delivery.label : null;
     // Loyalty points come off the products after any coupon; delivery is worked out before them.
     const points = await quoteCheckout(websiteId, customer.id, goodsPaise, input?.usePoints === true);
-    const totalPaise = goodsPaise - points.discountPaise + delivery.feePaise;
+    const payablePaise = goodsPaise - points.discountPaise + delivery.feePaise;
+    // A gift card pays last, delivery included. Money an unpaid earlier checkout held on it comes back first.
+    await releaseUnpaidHolds(websiteId, customer.id);
+    const gift = await quoteGiftCard(websiteId, input?.giftCardCode, payablePaise, paymentMethod === "cod");
+    const totalPaise = payablePaise - gift.amountPaise;
+    const paidByGiftCard = paymentMethod === "online" && totalPaise === 0;
+    if (paymentMethod === "online" && !paidByGiftCard && !keys) {
+      throw new AppError(400, "This shop isn't set up to take payments yet.", "PAYMENTS_NOT_CONFIGURED");
+    }
 
     const previousPending = await prisma.shopOrder.findMany({
       where: { websiteId, customerId: customer.id, status: ShopOrderStatus.PENDING },
@@ -585,7 +600,7 @@ export class ShopCheckoutService {
 
       const number = await nextOrderNumber(tx, websiteId);
 
-      return tx.shopOrder.create({
+      const created = await tx.shopOrder.create({
         data: {
           websiteId,
           clientId: customer.clientId,
@@ -606,6 +621,9 @@ export class ShopCheckoutService {
           loyaltyPointsUsed: points.pointsUsed,
           loyaltyDiscountPaise: points.discountPaise,
           loyaltyPointsEarned: points.pointsEarned,
+          giftCardId: gift.giftCardId,
+          giftCardCode: gift.amountPaise > 0 ? gift.code : null,
+          giftCardPaise: gift.amountPaise,
           shippingAddress: shippingAddress ? (shippingAddress as Prisma.InputJsonValue) : Prisma.DbNull,
           cashOnDelivery: paymentMethod === "cod",
           deliverySlotStart: slot ? new Date(slot.start) : null,
@@ -644,6 +662,9 @@ export class ShopCheckoutService {
         },
         include: { items: { select: { variantId: true, productId: true, quantity: true, productName: true } } },
       });
+      // Taken off the card with the order, so two checkouts can't spend the same balance.
+      await holdForOrder(tx, gift, created);
+      return created;
     });
 
     let hold;
@@ -666,6 +687,7 @@ export class ShopCheckoutService {
         where: { id: order.id },
         data: { status: ShopOrderStatus.FAILED, failureReason: "Could not reserve stock" },
       });
+      await syncGiftCard(order.id);
       throw new AppError(503, "Checkout is temporarily unavailable. Please try again.", "STOCK_HOLD_UNAVAILABLE");
     }
     if (!hold.ok) {
@@ -673,6 +695,7 @@ export class ShopCheckoutService {
         where: { id: order.id },
         data: { status: ShopOrderStatus.CANCELLED, failureReason: "Stock held by another checkout" },
       });
+      await syncGiftCard(order.id);
       throw new AppError(
         400,
         `${hold.productName} is being purchased by someone else. Try again shortly.`,
@@ -712,8 +735,14 @@ export class ShopCheckoutService {
           }
         : {}),
       ...(points.pointsUsed > 0 ? { pointsUsed: points.pointsUsed, pointsDiscountPaise: points.discountPaise } : {}),
+      ...(gift.amountPaise > 0 && gift.code ? { giftCardCode: gift.code, giftCardPaise: gift.amountPaise } : {}),
       ...(trackToken ? { trackToken, trackUrl } : {}),
     };
+
+    if (paidByGiftCard) {
+      await placeGiftCardPaidOrder(order.id);
+      return { ...session, paidByGiftCard: true, keyId: "", razorpayOrderId: "" };
+    }
 
     if (paymentMethod === "cod" || !keys) {
       await placeCashOnDeliveryOrder(order.id);
@@ -740,6 +769,7 @@ export class ShopCheckoutService {
         where: { id: order.id },
         data: { status: ShopOrderStatus.FAILED, failureReason: "Could not create Razorpay order" },
       });
+      await syncGiftCard(order.id);
       throw error;
     }
     void recordPaymentLog({ websiteId, orderId: order.id, kind: "order_created", success: true, amountPaise: totalPaise, razorpayRef: razorpay.id, message: "Checkout started." });
@@ -1127,6 +1157,8 @@ export class ShopCheckoutService {
       pointsUsed: order.loyaltyPointsUsed,
       pointsDiscountPaise: order.loyaltyDiscountPaise,
       pointsEarned: order.loyaltyPointsEarned,
+      giftCardCode: order.giftCardCode,
+      giftCardPaise: order.giftCardPaise,
       deliveryPaise: order.deliveryPaise,
       deliveryLabel: order.deliveryLabel,
       paidAt: order.paidAt?.toISOString() ?? null,
@@ -1388,7 +1420,10 @@ export class ShopCheckoutService {
       where: { websiteId, razorpayOrderId: payment.order_id },
       select: { id: true },
     });
-    if (!order) return false;
+    if (!order) {
+      const { giftCardPurchaseService } = await import("../../shop-gift-cards/services/gift-card-purchase.service.js");
+      return giftCardPurchaseService.applyWebhook(websiteId, event);
+    }
 
     if (event.event === "payment.captured" || event.event === "order.paid") {
       try {
