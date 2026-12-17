@@ -7,6 +7,10 @@ import { validate } from "../../common/middleware/validate.js";
 import { addEnquiryNoteSchema, enquiryReplySchema, listEnquiriesQuerySchema, updateEnquirySchema } from "../contact/contact.validator.js";
 import { scopeFor, websiteService } from "../websites/services/website.service.js";
 import { websiteEnquiryService } from "./website-enquiry.service.js";
+import { prisma } from "../../config/prisma.js";
+import { AppError } from "../../common/errors/AppError.js";
+import { sendTicketFile } from "../support/services/support-attachments.js";
+import { enquiryFiles } from "./enquiry-attachments.js";
 import type { EnquiryListQuery, EnquiryReplyInput, UpdateEnquiryInput } from "./website-enquiry.types.js";
 
 type Handler = (req: Request, res: Response) => Promise<void>;
@@ -45,7 +49,21 @@ websiteEnquiriesRouter.get(
   "/:enquiryId",
   enquiryParams,
   handle(async (req, res) => {
-    res.json(await websiteEnquiryService.detail(await siteFor(req), String(req.params.enquiryId)));
+    const detail = await websiteEnquiryService.detail(await siteFor(req), String(req.params.enquiryId));
+    res.json({ ...detail, attachments: await enquiryFiles(String(req.params.enquiryId)) });
+  }),
+);
+/** A file the visitor sent with the enquiry (bulk order list, BOQ, photos). */
+websiteEnquiriesRouter.get(
+  "/:enquiryId/files/:fileId",
+  validate(Joi.object({ id: Joi.string().guid().required(), enquiryId: Joi.string().guid().required(), fileId: Joi.string().guid().required() }), "params"),
+  handle(async (req, res) => {
+    const websiteId = await siteFor(req);
+    const file = await prisma.websiteEnquiryAttachment.findFirst({
+      where: { id: String(req.params.fileId), enquiryId: String(req.params.enquiryId), enquiry: { websiteId } },
+    });
+    if (!file) throw new AppError(404, "File not found.", "FILE_NOT_FOUND");
+    await sendTicketFile(res, file);
   }),
 );
 websiteEnquiriesRouter.patch(

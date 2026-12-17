@@ -14,6 +14,7 @@ import { liveSiteEngineService } from "../services/live-site-engine.service.js";
 import type { PublicShopListQuery } from "../../shop/types/shop.types.js";
 import { siteRendererClient } from "../services/site-renderer.client.js";
 import type { PublishSnapshot } from "../types/website.types.js";
+import { uploadPass } from "../../website-enquiries/enquiry-attachments.js";
 
 const THANK_YOU = "Thank you! Your message has been received.";
 /** Hidden input on contact forms; people never fill it, form-filling bots usually do. */
@@ -276,7 +277,8 @@ export class PublicSiteController {
         "Contact lead submitted",
       );
 
-      return res.status(200).json({ ok: true, message: THANK_YOU });
+      // The page sends any attached files next, with this pass (website-enquiries/enquiry-files.controller.ts).
+      return res.status(200).json({ ok: true, message: THANK_YOU, uploadPass: uploadPass(enquiry.id) });
     } catch (error) {
       next(error);
     }

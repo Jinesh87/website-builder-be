@@ -1,5 +1,5 @@
 import { APPOINTMENT_BOOKINGS_ENABLED } from "../../appointments/appointment-site.js";
-import { PRICE_ON_REQUEST_TEXT } from "../../shop/utils/shop-price-request.js";
+import { PRICE_ON_REQUEST_TEXT, priceRequestButton } from "../../shop/utils/shop-price-request.js";
 import { productPageSeo } from "./live-product-seo.js";
 import { supportTicketsOpen, withSupportPortalPage } from "../../support/utils/support-live-site.js";
 import { applyTempleContent } from "../../temple-schedule/temple-schedule-render.js";
@@ -61,6 +61,10 @@ type ShopRender = {
   supportTickets?: true;
   /** Visitor accounts without a shop (appointments or tickets only): no orders, cart or wishlist. */
   noShop?: true;
+  /** The cart is off (Shop → Settings): every product gets this ask button (e.g. Request a quote) instead of Cart / Buy. */
+  cartOff?: { label: string };
+  /** Quote basket on: quote products (and every product while the cart is off) are collected and sent as one enquiry. */
+  quoteBasket?: true;
   live: true;
 };
 
@@ -255,6 +259,9 @@ const renderStateSelect = {
   logo: { select: { id: true, mimeType: true } },
   shopEnabled: true,
   shopAllowGuestCheckout: true,
+  shopCartEnabled: true,
+  shopQuoteBasket: true,
+  shopPriceRequestLabel: true,
   shopCancelUntilStatus: true,
   shopReturnDays: true,
   shopReturnGuidelines: true,
@@ -814,6 +821,8 @@ Sitemap: ${domain}/sitemap.xml
           authHref: authPage ? (authPage.slug === "/" ? "/" : authPage.slug) : "/login",
           accountHref: accountPage ? (accountPage.slug === "/" ? "/" : accountPage.slug) : "/account",
           allowGuestCheckout: Boolean(website.shopAllowGuestCheckout),
+          ...(website.shopCartEnabled === false ? { cartOff: { label: priceRequestButton(website.shopPriceRequestLabel) } } : {}),
+          ...(website.shopQuoteBasket ? { quoteBasket: true as const } : {}),
           cancelUntilStatus,
           returnGuidelines,
           ...(delivery ? { delivery } : {}),

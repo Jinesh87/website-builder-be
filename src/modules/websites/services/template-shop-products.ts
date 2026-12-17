@@ -110,6 +110,7 @@ export async function createTemplateProducts(
         clientId,
         categoryId: category ?? null,
         needsDelivery: product.needsDelivery !== false,
+        ...(product.priceMode ? { priceMode: product.priceMode } : {}),
         ...(product.details?.length ? { details: product.details as Prisma.InputJsonValue } : {}),
         variants: {
           create: variants.map((variant, order) => ({

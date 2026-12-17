@@ -14,6 +14,34 @@ export type ProductAskInput = {
   message?: string;
 };
 
+/** One line of a quote basket: the product, its option (empty = left for the shop to advise), how much and how. */
+export type QuoteRequestItem = {
+  productId: string;
+  variantId?: string;
+  quantity: number;
+  unit?: string;
+  note?: string;
+};
+
+/** A quote basket sent from a website's "Request a quote" page (one enquiry for every product in it). */
+export type QuoteRequestInput = {
+  name: string;
+  customerType?: string;
+  company?: string;
+  businessType?: string;
+  mobile?: string;
+  whatsapp?: string;
+  email?: string;
+  gst?: string;
+  project?: string;
+  date?: string;
+  deliveryLocation?: string;
+  notes?: string;
+  /** Files follow the request (enquiry-files). */
+  hasFiles?: boolean;
+  items: QuoteRequestItem[];
+};
+
 /** Shop → Stock alerts: one product option people are waiting for. */
 export type StockAlertGroupView = {
   productId: string;

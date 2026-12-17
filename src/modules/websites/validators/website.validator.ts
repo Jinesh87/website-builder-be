@@ -171,7 +171,9 @@ export const updateWebsiteSchema = Joi.object({
   shopCodEnabled: Joi.boolean().optional(),
   shopShowStockCount: Joi.boolean().optional(),
   shopPriceRequest: Joi.boolean().optional(),
-  shopPriceRequestLabel: Joi.string().valid("request", "enquire").optional(),
+  shopPriceRequestLabel: Joi.string().valid("request", "enquire", "quote").optional(),
+  shopCartEnabled: Joi.boolean().optional(),
+  shopQuoteBasket: Joi.boolean().optional(),
   shopDeliveryAreas: Joi.array()
     .items(
       Joi.object({

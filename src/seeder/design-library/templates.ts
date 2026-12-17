@@ -16,6 +16,8 @@ import type { DeliverySlotsConfig } from "../../modules/shop/utils/shop-delivery
 /** Shop settings a website made from this template starts with (the owner can change them later). */
 export type TemplateShopDefaults = {
   codEnabled?: boolean;
+  /** Words on the button of products whose price is on request (Shop → Settings); default "request". */
+  priceRequestLabel?: "request" | "enquire" | "quote";
   deliverySlots?: DeliverySlotsConfig;
   /** Areas for the "Deliver to" picker. */
   deliveryAreas?: { name: string; pincode?: string }[];
@@ -23,6 +25,10 @@ export type TemplateShopDefaults = {
   categories?: { name: string; group?: string; note?: string; sortOrder?: number }[];
   /** Hide "Only N left" on the live site (services such as poojas or donations have no real stock). */
   hideStockCount?: boolean;
+  /** Quote basket on: quote products are collected and sent as one enquiry (Material Depot). */
+  quoteBasket?: boolean;
+  /** Cart off from the start: products are asked about, never bought online. */
+  noCart?: boolean;
   /** Sample products created with the website so it looks complete; the owner edits or deletes them. */
   products?: TemplateSampleProduct[];
 };
@@ -48,6 +54,8 @@ export type TemplateSampleProduct = {
   image?: { fileName: string; svg: string } | { fileName: string; url: string };
   /** False for course fees, workshop seats and the like: checkout skips the delivery address. Default true. */
   needsDelivery?: boolean;
+  /** "request": the price stays hidden and the product asks for a price / quote; "show": always priced. Default follows the shop. */
+  priceMode?: "show" | "request";
 };
 
 /**
