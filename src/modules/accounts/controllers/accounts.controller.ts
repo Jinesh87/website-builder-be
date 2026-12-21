@@ -7,8 +7,7 @@ import { invoiceDeliveryService } from "../services/invoice-delivery.service.js"
 import type {
   AccountsSettingsInput,
   InvoiceCreateInput,
-  InvoicePaymentInput,
-  InvoiceStatus,
+  InvoiceFilter,
   ItemCreateInput,
   ItemType,
   ItemUpdateInput,
@@ -50,7 +49,7 @@ export class AccountsController {
   };
 
   invoices = async (req: Request<SiteParams>, res: Response) => {
-    res.json(await accountsInvoicesService.list(req.params.id, req.query as PageQuery & { status?: InvoiceStatus }, req.user!));
+    res.json(await accountsInvoicesService.list(req.params.id, req.query as PageQuery & { status?: InvoiceFilter }, req.user!));
   };
 
   invoice = async (req: Request<RecordParams>, res: Response) => {
@@ -59,11 +58,6 @@ export class AccountsController {
 
   createInvoice = async (req: Request<SiteParams>, res: Response) => {
     res.status(201).json({ invoice: await accountsInvoicesService.create(req.params.id, req.body as InvoiceCreateInput, req.user!) });
-  };
-
-  setInvoicePayment = async (req: Request<RecordParams>, res: Response) => {
-    const { payment } = req.body as { payment: InvoicePaymentInput | null };
-    res.json({ invoice: await accountsInvoicesService.setPayment(req.params.id, req.params.recordId, payment, req.user!) });
   };
 
   cancelInvoice = async (req: Request<RecordParams>, res: Response) => {

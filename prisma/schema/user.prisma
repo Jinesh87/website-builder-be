@@ -45,6 +45,9 @@ model User {
   walletAutoTopups         WalletAutoTopup[]         @relation("WalletAutoTopupUser")
   inventoryMovements   InventoryMovement[]
   purchases Purchase[]
+  accountsPayments   AccountsPayment[]
+  accountsQuotations AccountsQuotation[]
+  accountsExpenses   AccountsExpense[]
   shopOrderStatusEvents ShopOrderStatusEvent[]
   enquiryActivity      ContactInquiryActivity[] @relation("ContactInquiryActivityActor")
   websiteEnquiryActivity WebsiteEnquiryActivity[] @relation("WebsiteEnquiryActivityActor")

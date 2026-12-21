@@ -3,6 +3,7 @@ import { UserRole } from "../../common/constants/roles.js";
 import { authenticate, authorize } from "../../common/middleware/authenticate.js";
 import { rateLimit } from "../../common/middleware/rate-limit.js";
 import { validate } from "../../common/middleware/validate.js";
+import { accountsBooksRouter } from "./accounts-books.routes.js";
 import { accountsController as accounts } from "./controllers/accounts.controller.js";
 import {
   accountsRecordParamsSchema,
@@ -11,7 +12,6 @@ import {
   invoiceCancelSchema,
   invoiceCreateSchema,
   invoiceEmailSchema,
-  invoicePaymentSchema,
   invoicesQuerySchema,
   itemCreateSchema,
   itemsQuerySchema,
@@ -41,7 +41,6 @@ accountsRouter.delete("/items/:recordId", byRecord, accounts.removeItem);
 accountsRouter.get("/invoices", bySite, validate(invoicesQuerySchema, "query"), accounts.invoices);
 accountsRouter.post("/invoices", bySite, validate(invoiceCreateSchema), accounts.createInvoice);
 accountsRouter.get("/invoices/:recordId", byRecord, accounts.invoice);
-accountsRouter.put("/invoices/:recordId/payment", byRecord, validate(invoicePaymentSchema), accounts.setInvoicePayment);
 accountsRouter.post("/invoices/:recordId/cancel", byRecord, validate(invoiceCancelSchema), accounts.cancelInvoice);
 accountsRouter.get("/invoices/:recordId/print", byRecord, accounts.invoicePage);
 accountsRouter.get("/invoices/:recordId/pdf", byRecord, pdfLimit, accounts.invoicePdf);
@@ -51,3 +50,5 @@ accountsRouter.get("/purchases", bySite, validate(purchasesQuerySchema, "query")
 accountsRouter.post("/purchases", bySite, validate(purchaseCreateSchema), accounts.createPurchase);
 accountsRouter.get("/purchases/:recordId", byRecord, accounts.purchase);
 accountsRouter.post("/purchases/:recordId/returns", byRecord, validate(purchaseReturnSchema), accounts.returnPurchase);
+
+accountsRouter.use(accountsBooksRouter);

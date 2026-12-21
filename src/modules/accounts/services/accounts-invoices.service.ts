@@ -1,7 +1,7 @@
 import { AppError } from "../../../common/errors/AppError.js";
 import type { AuthUser } from "../../../common/middleware/authenticate.js";
 import { prisma } from "../../../config/prisma.js";
-import { Prisma, ShopOrderChannel, ShopOrderStatus, ShopPosPaymentMethod } from "../../../generated/prisma/client.js";
+import { AccountsQuotationStatus, Prisma, ShopOrderChannel, ShopOrderStatus } from "../../../generated/prisma/client.js";
 import { purgeShopPages } from "../../shop/services/shop-cache.js";
 import { deductStockOnce, restoreStockOnce } from "../../shop/services/shop-checkout.service.js";
 import { priceSaleLines, saleDiscount, saleOrderItems } from "../../shop/services/shop-sale-lines.js";
@@ -11,30 +11,23 @@ import { PAYMENT_CURRENCY } from "../../wallet/services/wallet.service.js";
 import type {
   InvoiceCreateInput,
   InvoiceDetail,
+  InvoiceFilter,
   InvoicePage,
-  InvoicePaymentInput,
-  InvoicePaymentMethod,
   InvoiceRow,
-  InvoiceStatus,
 } from "../types/accounts.types.js";
-import { MAX_TOTAL_PAISE, spreadDiscount } from "../utils/accounts-math.js";
+import { invoiceDue, invoiceStatus } from "../utils/accounts-dues.js";
+import { MAX_TOTAL_PAISE, quotationLabel, spreadDiscount } from "../utils/accounts-math.js";
 import { invoiceBuyerJson, readInvoiceBuyer } from "../utils/invoice-buyer.js";
 import { openAccounts } from "./accounts-access.js";
+import { partyForBill } from "./accounts-parties.service.js";
+import { addPayment, firstPayment, paymentInclude, toPaymentView } from "./accounts-payments.service.js";
 import { ensureAccountsSettings, takeInvoiceNumber } from "./accounts-settings.service.js";
 import { currentVariant } from "./stock-movements.js";
 
 const PAGE_SIZE = 20;
 
-const METHOD: Record<InvoicePaymentMethod, ShopPosPaymentMethod> = {
-  cash: ShopPosPaymentMethod.CASH,
-  upi: ShopPosPaymentMethod.UPI,
-  card: ShopPosPaymentMethod.CARD,
-  bank: ShopPosPaymentMethod.BANK,
-};
-const METHOD_NAME: Record<InvoicePaymentMethod, string> = { cash: "cash", upi: "UPI", card: "card", bank: "bank transfer" };
-
-/** An invoice in force is DELIVERED (the goods left when it was made); paid or not is `paidAt`. */
-const STATUS_WHERE: Record<InvoiceStatus, Prisma.ShopOrderWhereInput> = {
+/** An invoice in force is DELIVERED (the goods left when it was made); `paidAt` is set once nothing is due. */
+const STATUS_WHERE: Record<InvoiceFilter, Prisma.ShopOrderWhereInput> = {
   paid: { status: ShopOrderStatus.DELIVERED, paidAt: { not: null } },
   unpaid: { status: ShopOrderStatus.DELIVERED, paidAt: null },
   cancelled: { status: ShopOrderStatus.CANCELLED },
@@ -48,26 +41,26 @@ function toRow(order: InvoiceOrder): InvoiceRow {
   return {
     id: order.id,
     number: order.invoiceNumber ?? String(order.number),
-    status: order.status === ShopOrderStatus.CANCELLED ? "cancelled" : order.paidAt ? "paid" : "unpaid",
+    status: invoiceStatus(order),
     customer: readInvoiceBuyer(order.posCustomer),
     totalPaise: order.totalPaise,
+    duePaise: invoiceDue(order),
     createdAt: order.createdAt.toISOString(),
-    paidAt: order.paidAt?.toISOString() ?? null,
-    paymentMethod: order.posPaymentMethod ? (order.posPaymentMethod.toLowerCase() as InvoicePaymentMethod) : null,
   };
 }
 
-const paymentData = (payment: InvoicePaymentInput) => ({
-  paidAt: new Date(),
-  posPaymentMethod: METHOD[payment.method],
-  posPaymentReference: payment.reference?.trim() || null,
-});
+type CreateOptions = {
+  /** Refuses to save when the total would differ, because an item's GST changed since the quotation. */
+  expectTotalPaise?: number;
+  /** Runs in the same transaction, so both happen or neither. */
+  onSaved?: (tx: Prisma.TransactionClient, invoiceId: string) => Promise<void>;
+};
 
 /** Accounts → Invoices. Each is a shop order with channel ACCOUNTS, so stock and sales reports are shared with the shop. */
 export class AccountsInvoicesService {
   async list(
     websiteId: string,
-    query: { search?: string; status?: InvoiceStatus; page?: number },
+    query: { search?: string; status?: InvoiceFilter; page?: number },
     actor: AuthUser,
   ): Promise<InvoicePage> {
     await openAccounts(websiteId, actor);
@@ -85,7 +78,7 @@ export class AccountsInvoicesService {
     };
     const [total, unpaid] = await Promise.all([
       prisma.shopOrder.count({ where }),
-      prisma.shopOrder.aggregate({ where: { ...base, ...STATUS_WHERE.unpaid }, _count: true, _sum: { totalPaise: true } }),
+      prisma.shopOrder.aggregate({ where: { ...base, ...STATUS_WHERE.unpaid }, _count: true, _sum: { totalPaise: true, accountsPaidPaise: true } }),
     ]);
     const page = Math.min(Math.max(1, query.page ?? 1), Math.max(1, Math.ceil(total / PAGE_SIZE)));
     const rows = await prisma.shopOrder.findMany({
@@ -99,7 +92,7 @@ export class AccountsInvoicesService {
       page,
       pageSize: PAGE_SIZE,
       total,
-      unpaid: { count: unpaid._count, totalPaise: unpaid._sum.totalPaise ?? 0 },
+      unpaid: { count: unpaid._count, duePaise: (unpaid._sum.totalPaise ?? 0) - (unpaid._sum.accountsPaidPaise ?? 0) },
     };
   }
 
@@ -109,7 +102,7 @@ export class AccountsInvoicesService {
   }
 
   /** Makes the invoice and takes its goods out of stock, together or not at all. */
-  async create(websiteId: string, input: InvoiceCreateInput, actor: AuthUser): Promise<InvoiceDetail> {
+  async create(websiteId: string, input: InvoiceCreateInput, actor: AuthUser, options: CreateOptions = {}): Promise<InvoiceDetail> {
     const website = await openAccounts(websiteId, actor);
     await ensureAccountsSettings(website);
     const lines = await priceSaleLines(websiteId, input.items, { allowServices: true });
@@ -118,6 +111,11 @@ export class AccountsInvoicesService {
       throw new AppError(400, "One invoice can be up to ₹2 crore. Split it into smaller ones.", "TOTAL_TOO_HIGH");
     }
     const discountPaise = saleDiscount(input.discount, listAmountPaise);
+    const totalPaise = listAmountPaise - discountPaise;
+    if (options.expectTotalPaise !== undefined && options.expectTotalPaise !== totalPaise) {
+      throw new AppError(409, "GST on an item has changed since this quotation. Edit the quotation, check the total and save it again.", "QUOTATION_OUTDATED");
+    }
+    const payment = firstPayment(input.payment, totalPaise);
     const data = {
       websiteId,
       clientId: website.clientId,
@@ -127,15 +125,21 @@ export class AccountsInvoicesService {
       posCustomer: invoiceBuyerJson(input.customer),
       posCashierId: actor.id,
       invoiceNote: input.note?.trim() || null,
-      totalPaise: listAmountPaise - discountPaise,
+      totalPaise,
+      // Nothing to pay after a 100% discount.
+      ...(totalPaise === 0 ? { paidAt: new Date() } : {}),
       ...(discountPaise > 0 ? { listAmountPaise, discountPaise } : {}),
-      ...(input.payment ? paymentData(input.payment) : {}),
       items: { create: spreadDiscount(saleOrderItems(lines), discountPaise) },
     } satisfies Omit<Prisma.ShopOrderUncheckedCreateInput, "number">;
 
     const invoiceId = await this.saveNumbered(async (tx) => {
+      const accountsPartyId = await partyForBill(tx, website, "customer", {
+        partyId: input.customerId,
+        save: input.saveCustomer,
+        details: input.customer,
+      });
       const order = await tx.shopOrder.create({
-        data: { ...data, invoiceNumber: await takeInvoiceNumber(tx, websiteId), number: await nextOrderNumber(tx, websiteId) },
+        data: { ...data, accountsPartyId, invoiceNumber: await takeInvoiceNumber(tx, websiteId), number: await nextOrderNumber(tx, websiteId) },
         select: { id: true },
       });
       await deductStockOnce(tx, order.id, actor.id);
@@ -143,39 +147,14 @@ export class AccountsInvoicesService {
         orderId: order.id,
         status: ShopOrderStatus.DELIVERED,
         actorType: "CLIENT",
-        note: input.payment ? `Invoice made, paid by ${METHOD_NAME[input.payment.method]}` : "Invoice made, not paid yet",
+        note: "Invoice made",
         userId: actor.id,
       });
+      if (payment) await addPayment(tx, websiteId, { kind: "invoice", id: order.id }, payment, actor.id);
+      await options.onSaved?.(tx, order.id);
       return order.id;
     });
     purgeShopPages(websiteId);
-    return this.load(websiteId, invoiceId);
-  }
-
-  /** Marks it paid, or unpaid again when `payment` is null (a bounced cheque, a wrong click). */
-  async setPayment(
-    websiteId: string,
-    invoiceId: string,
-    payment: InvoicePaymentInput | null,
-    actor: AuthUser,
-  ): Promise<InvoiceDetail> {
-    await openAccounts(websiteId, actor);
-    await prisma.$transaction(async (tx) => {
-      const changed = await tx.shopOrder.updateMany({
-        where: { id: invoiceId, websiteId, channel: ShopOrderChannel.ACCOUNTS, ...STATUS_WHERE[payment ? "unpaid" : "paid"] },
-        data: payment ? paymentData(payment) : { paidAt: null, posPaymentMethod: null, posPaymentReference: null },
-      });
-      if (changed.count === 0) {
-        throw new AppError(409, "This invoice has changed meanwhile. Open it again.", "INVOICE_CHANGED");
-      }
-      await recordOrderStatusEvent(tx, {
-        orderId: invoiceId,
-        status: ShopOrderStatus.DELIVERED,
-        actorType: "CLIENT",
-        note: payment ? `Paid by ${METHOD_NAME[payment.method]}` : "Marked unpaid",
-        userId: actor.id,
-      });
-    });
     return this.load(websiteId, invoiceId);
   }
 
@@ -194,6 +173,8 @@ export class AccountsInvoicesService {
         if (variant) await tx.shopOrderItem.update({ where: { id: item.id }, data: { variantId: variant.id } });
       }
       await restoreStockOnce(tx, invoiceId, actor.id);
+      // A quotation it was made from can be used again.
+      await tx.accountsQuotation.updateMany({ where: { invoiceId }, data: { status: AccountsQuotationStatus.OPEN, invoiceId: null } });
       await recordOrderStatusEvent(tx, {
         orderId: invoiceId,
         status: ShopOrderStatus.CANCELLED,
@@ -209,7 +190,11 @@ export class AccountsInvoicesService {
   private async load(websiteId: string, invoiceId: string): Promise<InvoiceDetail> {
     const order = await prisma.shopOrder.findFirst({
       where: { id: invoiceId, websiteId, channel: ShopOrderChannel.ACCOUNTS },
-      include: { items: { orderBy: { productName: "asc" } } },
+      include: {
+        items: { orderBy: { productName: "asc" } },
+        accountsPayments: paymentInclude,
+        accountsQuotation: { select: { id: true, number: true } },
+      },
     });
     if (!order) throw NOT_FOUND();
     const maker = order.posCashierId
@@ -230,7 +215,9 @@ export class AccountsInvoicesService {
       discountPaise: order.discountPaise ?? 0,
       taxablePaise: order.items.reduce((sum, item) => sum + item.taxablePaise, 0),
       gstPaise: order.items.reduce((sum, item) => sum + item.gstPaise, 0),
-      paymentReference: order.posPaymentReference,
+      customerId: order.accountsPartyId,
+      payments: order.accountsPayments.map(toPaymentView),
+      quotation: order.accountsQuotation && { id: order.accountsQuotation.id, number: quotationLabel(order.accountsQuotation.number) },
       note: order.invoiceNote,
       cancelReason: order.cancelReason,
       createdBy: maker?.fullName ?? null,

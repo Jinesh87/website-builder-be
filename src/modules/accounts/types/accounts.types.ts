@@ -1,3 +1,5 @@
+import type { PaymentView } from "./accounts-books.types.js";
+
 export type AccountsBusiness = {
   businessName: string | null;
   gstin: string | null;
@@ -69,7 +71,9 @@ export type ItemCreateInput = ItemBase & ItemVariantInput & { type: ItemType; op
 export type ItemUpdateInput = ItemBase & { variants: (ItemVariantInput & { id: string })[] };
 
 export type InvoicePaymentMethod = "cash" | "upi" | "card" | "bank";
-export type InvoiceStatus = "paid" | "unpaid" | "cancelled";
+export type InvoiceStatus = "paid" | "partial" | "unpaid" | "cancelled";
+/** What the list can be narrowed to; "unpaid" also finds partly paid ones. */
+export type InvoiceFilter = "paid" | "unpaid" | "cancelled";
 
 export type InvoiceBuyer = {
   name: string;
@@ -79,9 +83,14 @@ export type InvoiceBuyer = {
   address: string | null;
 };
 
-export type InvoicePaymentInput = { method: InvoicePaymentMethod; reference?: string | null };
+/** Money handed over with a new bill. Left without an amount, it is the whole total. */
+export type InvoicePaymentInput = { method: InvoicePaymentMethod; reference?: string | null; amountPaise?: number | null };
 
 export type InvoiceCreateInput = {
+  /** The saved customer it is for. */
+  customerId?: string | null;
+  /** Without `customerId`: also keeps these details in the customer list. */
+  saveCustomer?: boolean;
   customer: { name: string; phone?: string | null; email?: string | null; gstin?: string | null; address?: string | null };
   items: { variantId: string; quantity: number; pricePaise?: number | null }[];
   discount?: { type: "amount" | "percent"; value: number } | null;
@@ -96,9 +105,9 @@ export type InvoiceRow = {
   status: InvoiceStatus;
   customer: InvoiceBuyer;
   totalPaise: number;
+  /** Still to be paid. Negative on a cancelled invoice whose money hasn't been given back. */
+  duePaise: number;
   createdAt: string;
-  paidAt: string | null;
-  paymentMethod: InvoicePaymentMethod | null;
 };
 
 export type InvoiceDetail = InvoiceRow & {
@@ -115,7 +124,10 @@ export type InvoiceDetail = InvoiceRow & {
   discountPaise: number;
   taxablePaise: number;
   gstPaise: number;
-  paymentReference: string | null;
+  customerId: string | null;
+  payments: PaymentView[];
+  /** The quotation it was made from. */
+  quotation: { id: string; number: string } | null;
   note: string | null;
   cancelReason: string | null;
   createdBy: string | null;
@@ -127,10 +139,14 @@ export type InvoicePage = {
   pageSize: number;
   total: number;
   /** All unpaid invoices of the website, whatever the filter. */
-  unpaid: { count: number; totalPaise: number };
+  unpaid: { count: number; duePaise: number };
 };
 
 export type PurchaseCreateInput = {
+  supplierId?: string | null;
+  /** Without `supplierId`: also keeps these details in the supplier list. */
+  saveSupplier?: boolean;
+  payment?: InvoicePaymentInput | null;
   supplierName: string;
   supplierPhone?: string | null;
   supplierGstin?: string | null;
@@ -143,6 +159,9 @@ export type PurchaseCreateInput = {
   updateCosts: boolean;
 };
 
+/** "unknown": saved before payments were recorded. "refund": more was paid than kept. */
+export type PurchaseStatus = "unknown" | "paid" | "partial" | "unpaid" | "refund";
+
 export type PurchaseRow = {
   id: string;
   number: string;
@@ -152,9 +171,14 @@ export type PurchaseRow = {
   units: number;
   totalPaise: number;
   returnedPaise: number;
+  status: PurchaseStatus;
+  /** Still to be paid. Negative when the supplier owes money back. */
+  duePaise: number;
 };
 
 export type PurchaseDetail = PurchaseRow & {
+  supplierId: string | null;
+  payments: PaymentView[];
   supplierPhone: string | null;
   supplierGstin: string | null;
   note: string | null;

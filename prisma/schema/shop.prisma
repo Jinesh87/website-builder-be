@@ -82,6 +82,7 @@ model Product {
   shopCoupons ShopCoupon[]
   stockAlerts ShopStockAlert[]
   purchaseItems PurchaseItem[]
+  quotationItems AccountsQuotationItem[]
 
   @@unique([websiteId, slug])
   @@index([websiteId, categoryId])
@@ -113,6 +114,7 @@ model ProductVariant {
   orderItems ShopOrderItem[]
   shopCoupons ShopCoupon[]
   purchaseItems PurchaseItem[]
+  quotationItems AccountsQuotationItem[]
 
   @@index([productId, sortOrder])
   @@index([barcode])
@@ -205,6 +207,7 @@ model ShopCustomer {
   addresses     ShopCustomerAddress[]
   couponRedemptions ShopCouponRedemption[]
   loyaltyEntries    ShopLoyaltyEntry[]
+  accountsParty     AccountsParty?
   giftCardsBought   ShopGiftCard[]
   whatsappMessages  ShopWhatsAppMessage[]
   appointments      AppointmentBooking[]
@@ -383,6 +386,9 @@ model ShopOrder {
   /// Accounts invoices only: the printed number, e.g. INV-A0001, and a note printed on the invoice.
   invoiceNumber     String?          @db.VarChar(24)
   invoiceNote       String?          @db.VarChar(500)
+  /// Accounts invoices only: the saved customer, and what has been paid so far. paidAt is set once nothing is due.
+  accountsPartyId   String?          @db.Uuid
+  accountsPaidPaise Int              @default(0)
   /// Browser session that placed a guest checkout order, so the guest's account page can list it.
   guestSessionId    String?          @db.Uuid
   /// Per-website sequence shown as Order #1001.
@@ -448,7 +454,11 @@ model ShopOrder {
   loyaltyEntries   ShopLoyaltyEntry[]
   giftCard         ShopGiftCard?          @relation(fields: [giftCardId], references: [id], onDelete: SetNull)
   giftCardEntries  ShopGiftCardEntry[]
+  accountsParty    AccountsParty?         @relation(fields: [accountsPartyId], references: [id], onDelete: SetNull)
+  accountsPayments AccountsPayment[]
+  accountsQuotation AccountsQuotation?
 
+  @@index([accountsPartyId])
   @@unique([websiteId, number])
   @@unique([websiteId, invoiceNumber])
   @@index([websiteId, createdAt])

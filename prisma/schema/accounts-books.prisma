@@ -1,0 +1,162 @@
+/// Accounts module, second part: customers and suppliers, payments, quotations and expenses.
+
+enum AccountsPartyKind {
+  CUSTOMER
+  SUPPLIER
+}
+
+/// A customer or supplier saved in Accounts. Website shoppers join the customer list through `shopCustomer`;
+/// saving someone here never makes a website login.
+model AccountsParty {
+  id             String            @id @default(uuid()) @db.Uuid
+  websiteId      String            @db.Uuid
+  clientId       String            @db.Uuid
+  kind           AccountsPartyKind
+  name           String            @db.VarChar(160)
+  phone          String?           @db.VarChar(32)
+  email          String?           @db.VarChar(255)
+  gstin          String?           @db.VarChar(20)
+  address        String?           @db.VarChar(500)
+  note           String?           @db.VarChar(500)
+  /// Customers only: the website shopper who is the same person, once the owner confirmed it.
+  shopCustomerId String?           @unique @db.Uuid
+  createdAt      DateTime          @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime          @updatedAt @db.Timestamptz(6)
+
+  website      Website             @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
+  shopCustomer ShopCustomer?       @relation(fields: [shopCustomerId], references: [id], onDelete: SetNull)
+  invoices     ShopOrder[]
+  purchases    Purchase[]
+  quotations   AccountsQuotation[]
+
+  @@index([websiteId, kind, name])
+  @@index([clientId])
+  @@map("accounts_parties")
+}
+
+/// Money received for an invoice or paid for a purchase. Money given back is a negative amount, so the
+/// amounts of one bill add up to what has really been paid for it.
+model AccountsPayment {
+  id          String               @id @default(uuid()) @db.Uuid
+  websiteId   String               @db.Uuid
+  clientId    String               @db.Uuid
+  /// Exactly one of these is set.
+  orderId     String?              @db.Uuid
+  purchaseId  String?              @db.Uuid
+  amountPaise Int
+  method      ShopPosPaymentMethod
+  reference   String?              @db.VarChar(100)
+  paidOn      DateTime             @db.Date
+  createdById String?              @db.Uuid
+  createdAt   DateTime             @default(now()) @db.Timestamptz(6)
+
+  website   Website    @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
+  order     ShopOrder? @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  purchase  Purchase?  @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  createdBy User?      @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([websiteId, paidOn])
+  @@index([orderId])
+  @@index([purchaseId])
+  @@index([clientId])
+  @@map("accounts_payments")
+}
+
+enum AccountsQuotationStatus {
+  OPEN
+  /// The customer said no.
+  DECLINED
+  /// An invoice was made from it (see `invoice`).
+  INVOICED
+}
+
+/// A price offer. Stock only changes once an invoice is made from it.
+model AccountsQuotation {
+  id            String                  @id @default(uuid()) @db.Uuid
+  websiteId     String                  @db.Uuid
+  clientId      String                  @db.Uuid
+  /// Per-website sequence shown as QUO-0001.
+  number        Int
+  status        AccountsQuotationStatus @default(OPEN)
+  partyId       String?                 @db.Uuid
+  /// Snapshot of the customer: `{ name, phone, email, gstin, address }`.
+  customer      Json
+  validUntil    DateTime?               @db.Date
+  note          String?                 @db.VarChar(500)
+  /// The discount as typed ("amount" in paise, or "percent"), so the quotation can be edited again.
+  discountType  String?                 @db.VarChar(10)
+  discountValue Float?
+  /// Taken off the lines already.
+  discountPaise Int                     @default(0)
+  totalPaise    Int
+  invoiceId     String?                 @unique @db.Uuid
+  createdById   String?                 @db.Uuid
+  createdAt     DateTime                @default(now()) @db.Timestamptz(6)
+  updatedAt     DateTime                @updatedAt @db.Timestamptz(6)
+
+  website   Website                 @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
+  party     AccountsParty?          @relation(fields: [partyId], references: [id], onDelete: SetNull)
+  invoice   ShopOrder?              @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  createdBy User?                   @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  items     AccountsQuotationItem[]
+
+  @@unique([websiteId, number])
+  @@index([websiteId, createdAt])
+  @@index([partyId])
+  @@index([clientId])
+  @@map("accounts_quotations")
+}
+
+model AccountsQuotationItem {
+  id             String  @id @default(uuid()) @db.Uuid
+  quotationId    String  @db.Uuid
+  productId      String? @db.Uuid
+  variantId      String? @db.Uuid
+  productName    String  @db.VarChar(160)
+  variantName    String  @db.VarChar(160)
+  quantity       Int
+  /// The price offered per unit, on the item's own GST basis at the time.
+  pricePaise     Int
+  /// GST included, before and after the quotation's discount.
+  unitPricePaise Int
+  lineTotalPaise Int
+  gstPercent     Int     @default(0)
+  taxablePaise   Int
+  gstPaise       Int
+  sortOrder      Int     @default(0)
+
+  quotation AccountsQuotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  product   Product?          @relation(fields: [productId], references: [id], onDelete: SetNull)
+  variant   ProductVariant?   @relation(fields: [variantId], references: [id], onDelete: SetNull)
+
+  @@index([quotationId])
+  @@index([productId])
+  @@index([variantId])
+  @@map("accounts_quotation_items")
+}
+
+/// Money spent on running the business: rent, salaries, electricity. Goods for sale are purchases instead.
+model AccountsExpense {
+  id          String               @id @default(uuid()) @db.Uuid
+  websiteId   String               @db.Uuid
+  clientId    String               @db.Uuid
+  category    String               @db.VarChar(30)
+  /// What was paid, GST included, and the GST in it when the bill shows one.
+  amountPaise Int
+  gstPaise    Int                  @default(0)
+  spentOn     DateTime             @db.Date
+  method      ShopPosPaymentMethod
+  paidTo      String?              @db.VarChar(160)
+  reference   String?              @db.VarChar(100)
+  note        String?              @db.VarChar(500)
+  createdById String?              @db.Uuid
+  createdAt   DateTime             @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime             @updatedAt @db.Timestamptz(6)
+
+  website   Website @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
+  createdBy User?   @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([websiteId, spentOn])
+  @@index([clientId])
+  @@map("accounts_expenses")
+}

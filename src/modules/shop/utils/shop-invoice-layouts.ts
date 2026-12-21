@@ -24,6 +24,8 @@ export type ShopInvoiceRenderInput = {
   /** Optional GSTIN shown under the seller details. */
   companyGstin: string | null;
   invoiceNumber: string;
+  /** What the document is called; "Invoice" when left out. */
+  documentName?: string;
   orderDate: string;
   paidAt: string | null;
   /** Display status such as Paid, Returned, Cancelled. */
@@ -265,7 +267,8 @@ export function renderShopInvoiceHtml(input: ShopInvoiceRenderInput): string {
     ...(gstin ? [`GSTIN ${gstin}`] : []),
   ];
   const billLines = [input.customerName, input.customerEmail, ...input.shippingLines].filter(Boolean);
-  const title = `Invoice ${input.invoiceNumber}`;
+  const documentName = input.documentName ?? "Invoice";
+  const title = `${documentName} ${input.invoiceNumber}`;
   const statusBits = [
     `Status: ${input.statusLabel}`,
     input.paidAt ? `Paid ${input.paidAt}` : null,
@@ -304,7 +307,7 @@ export function renderShopInvoiceHtml(input: ShopInvoiceRenderInput): string {
       `<div class="sheet" style="max-width:860px;margin:0 auto;background:#fff;border:1px solid #1a1d23;border-radius:16px;overflow:hidden;">
         <div style="display:flex;justify-content:space-between;gap:16px;align-items:center;background:#1a1d23;color:#fff;padding:22px 28px;">
           <div>
-            <div style="font-size:12px;letter-spacing:0.08em;text-transform:uppercase;opacity:0.75;">Invoice</div>
+            <div style="font-size:12px;letter-spacing:0.08em;text-transform:uppercase;opacity:0.75;">${escapeHtml(documentName)}</div>
             <div style="font-size:22px;font-weight:700;margin-top:4px;">${escapeHtml(input.invoiceNumber)}</div>
             <div style="font-size:12px;opacity:0.8;margin-top:4px;">${escapeHtml(input.orderDate)}</div>
           </div>
@@ -334,7 +337,7 @@ export function renderShopInvoiceHtml(input: ShopInvoiceRenderInput): string {
         <div style="padding:24px;">
           <div style="display:flex;justify-content:space-between;gap:16px;align-items:flex-start;">
             <div>
-              <div style="font-size:12px;font-weight:700;color:#2563eb;text-transform:uppercase;letter-spacing:0.06em;">Tax invoice</div>
+              <div style="font-size:12px;font-weight:700;color:#2563eb;text-transform:uppercase;letter-spacing:0.06em;">${escapeHtml(input.documentName ?? "Tax invoice")}</div>
               <div style="font-size:22px;font-weight:700;margin-top:4px;">${escapeHtml(input.invoiceNumber)}</div>
               <div style="font-size:12px;color:#7a8090;margin-top:4px;">Issued ${escapeHtml(input.orderDate)}</div>
             </div>
@@ -363,7 +366,7 @@ export function renderShopInvoiceHtml(input: ShopInvoiceRenderInput): string {
     `<div class="sheet" style="max-width:860px;margin:0 auto;background:#fff;border:1px solid #d7dbe3;border-radius:16px;padding:28px;">
       <div style="display:flex;justify-content:space-between;gap:16px;align-items:flex-start;margin-bottom:22px;">
         <div>
-          <div style="font-size:22px;font-weight:700;letter-spacing:0.04em;">INVOICE</div>
+          <div style="font-size:22px;font-weight:700;letter-spacing:0.04em;">${escapeHtml(documentName.toUpperCase())}</div>
           <div style="font-size:12px;color:#7a8090;margin-top:4px;">${escapeHtml(input.invoiceNumber)} · ${escapeHtml(input.orderDate)}</div>
         </div>
         ${logoHtml(input.logoUrl, input.companyName)}

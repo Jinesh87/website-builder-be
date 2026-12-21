@@ -12,8 +12,11 @@ import type {
   PurchaseReturnInput,
   PurchaseRow,
 } from "../types/accounts.types.js";
+import { purchaseDue, purchaseStatus } from "../utils/accounts-dues.js";
 import { MAX_TOTAL_PAISE, purchaseLabel, purchaseLine, returnValue } from "../utils/accounts-math.js";
 import { openAccounts } from "./accounts-access.js";
+import { partyForBill } from "./accounts-parties.service.js";
+import { addPayment, firstPayment, paymentInclude, toPaymentView } from "./accounts-payments.service.js";
 import { ensureAccountsSettings, takePurchaseNumber } from "./accounts-settings.service.js";
 import { currentVariant, logStockChange } from "./stock-movements.js";
 
@@ -23,6 +26,7 @@ const MAX_ON_HAND = 1_000_000;
 const purchaseInclude = {
   items: { orderBy: { sortOrder: "asc" } },
   createdBy: { select: { fullName: true } },
+  payments: paymentInclude,
 } as const satisfies Prisma.PurchaseInclude;
 type PurchaseWithItems = Prisma.PurchaseGetPayload<{ include: typeof purchaseInclude }>;
 
@@ -42,12 +46,16 @@ function toRow(purchase: PurchaseWithItems): PurchaseRow {
     units: purchase.items.reduce((sum, item) => sum + item.quantity - item.returnedQuantity, 0),
     totalPaise: purchase.totalPaise,
     returnedPaise: purchase.returnedPaise,
+    status: purchaseStatus(purchase),
+    duePaise: purchaseDue(purchase),
   };
 }
 
 function toDetail(purchase: PurchaseWithItems): PurchaseDetail {
   return {
     ...toRow(purchase),
+    supplierId: purchase.supplierId,
+    payments: purchase.payments.map(toPaymentView),
     supplierPhone: purchase.supplierPhone,
     supplierGstin: purchase.supplierGstin,
     note: purchase.note,
@@ -119,8 +127,15 @@ export class AccountsPurchasesService {
     const purchaseId = await prisma.$transaction(async (tx) => {
       const { number, label } = await takePurchaseNumber(tx, websiteId);
       const supplierName = input.supplierName.trim();
+      const supplierId = await partyForBill(tx, website, "supplier", {
+        partyId: input.supplierId,
+        save: input.saveSupplier,
+        details: { name: supplierName, phone: input.supplierPhone, gstin: input.supplierGstin },
+      });
       const purchase = await tx.purchase.create({
         data: {
+          supplierId,
+          paymentsKnown: true,
           websiteId,
           clientId: website.clientId,
           number,
@@ -178,6 +193,8 @@ export class AccountsPurchasesService {
           },
         });
       }
+      const payment = firstPayment(input.payment, sum("totalPaise"));
+      if (payment) await addPayment(tx, websiteId, { kind: "purchase", id: purchase.id }, payment, actor.id);
       return purchase.id;
     });
     purgeShopPages(websiteId);

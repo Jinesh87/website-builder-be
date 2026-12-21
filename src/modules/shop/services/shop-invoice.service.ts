@@ -1,25 +1,14 @@
 import { AppError } from "../../../common/errors/AppError.js";
-import { env } from "../../../config/env.js";
 import type { AuthUser } from "../../../common/middleware/authenticate.js";
 import { prisma } from "../../../config/prisma.js";
 import { ShopOrderChannel, type Prisma } from "../../../generated/prisma/client.js";
+import { invoiceStatus } from "../../accounts/utils/accounts-dues.js";
 import { invoiceBuyerLines } from "../../accounts/utils/invoice-buyer.js";
+import { accountsInvoiceNotes } from "../../accounts/utils/invoice-notes.js";
 import { orderBuyer } from "../utils/shop-order-buyer.js";
 import { openShopForAdmin } from "./shop-admin-access.js";
-import {
-  isShopInvoiceLayout,
-  renderShopInvoiceHtml,
-  type ShopInvoiceItem,
-} from "../utils/shop-invoice-layouts.js";
-
-function mediaUrl(id: string | null | undefined): string | null {
-  return id ? `${env.API_PUBLIC_URL}/api/media/files/${id}` : null;
-}
-
-function formatDate(iso: Date | null | undefined): string | null {
-  if (!iso) return null;
-  return iso.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
-}
+import { renderShopInvoiceHtml, type ShopInvoiceItem } from "../utils/shop-invoice-layouts.js";
+import { invoiceDate, invoiceSeller } from "./shop-invoice-seller.js";
 
 function addressLines(address: unknown): string[] {
   if (!address || typeof address !== "object" || Array.isArray(address)) return [];
@@ -63,59 +52,30 @@ export class ShopInvoiceService {
   }
 
   private async render(websiteId: string, where: Prisma.ShopOrderWhereInput): Promise<RenderedInvoice> {
-    const [order, website, design] = await Promise.all([
+    const [order, from] = await Promise.all([
       prisma.shopOrder.findFirst({
         where,
         include: {
           items: { orderBy: { productName: "asc" } },
           customer: { select: { fullName: true, email: true } },
+          accountsPayments: { orderBy: [{ paidOn: "asc" }, { createdAt: "asc" }] },
         },
       }),
-      prisma.website.findUnique({
-        where: { id: websiteId },
-        select: {
-          name: true,
-          businessName: true,
-          address: true,
-          contactEmail: true,
-          contactPhone: true,
-          gstin: true,
-          logoMediaId: true,
-          shopEnabled: true,
-          client: { select: { businessName: true, shopFeatureEnabled: true } },
-        },
-      }),
-      prisma.shopInvoiceDesign.findUnique({ where: { websiteId } }),
+      invoiceSeller(websiteId),
     ]);
 
-    if (!website) throw new AppError(404, "Website not found", "WEBSITE_NOT_FOUND");
+    if (!from) throw new AppError(404, "Website not found", "WEBSITE_NOT_FOUND");
     const isAccounts = order?.channel === ShopOrderChannel.ACCOUNTS;
-    if (!isAccounts && (!website.client.shopFeatureEnabled || !website.shopEnabled)) {
-      throw new AppError(403, "Shop isn't available.", "SHOP_OFF");
-    }
+    if (!isAccounts && !from.shopOn) throw new AppError(403, "Shop isn't available.", "SHOP_OFF");
     if (!order) throw new AppError(404, "Order not found.", "ORDER_NOT_FOUND");
     if (!order.paidAt && !isAccounts) {
       throw new AppError(400, "Invoice is available after payment.", "INVOICE_UNAVAILABLE");
     }
 
-    const companyName =
-      website.businessName?.trim() ||
-      website.client.businessName?.trim() ||
-      website.name.trim() ||
-      "Shop";
-    const companyAddress = website.address?.trim() || "";
-    const layout = design && isShopInvoiceLayout(design.layout) ? design.layout : "classic";
-    const showLogo = design?.showLogo ?? true;
-    const logoUrl = showLogo ? mediaUrl(design?.logoMediaId ?? website.logoMediaId) : null;
     const invoiceNumber = order.invoiceNumber ?? `INV-${order.number}`;
     const statusLabel = isAccounts
-      ? order.status === "CANCELLED"
-        ? "Cancelled"
-        : order.paidAt
-          ? "Paid"
-          : "Unpaid"
-      :
-      order.status === "RETURNED"
+      ? { cancelled: "Cancelled", paid: "Paid", partial: "Partly paid", unpaid: "Unpaid" }[invoiceStatus(order)]
+      : order.status === "RETURNED"
         ? "Returned"
         : order.status === "CANCELLED"
           ? "Cancelled"
@@ -137,16 +97,10 @@ export class ShopInvoiceService {
 
     const buyer = orderBuyer(order);
     const html = renderShopInvoiceHtml({
-      layout,
-      logoUrl,
-      companyName,
-      companyAddress: companyAddress || "—",
-      companyEmail: website.contactEmail,
-      companyPhone: website.contactPhone,
-      companyGstin: website.gstin?.trim() || null,
+      ...from.seller,
       invoiceNumber,
-      orderDate: formatDate(order.createdAt) || "",
-      paidAt: formatDate(order.paidAt),
+      orderDate: invoiceDate(order.createdAt) || "",
+      paidAt: invoiceDate(order.paidAt),
       statusLabel,
       refundLabel,
       customerName: buyer.fullName || "Customer",
@@ -172,7 +126,7 @@ export class ShopInvoiceService {
       ],
       totalPaise: order.totalPaise,
       currency: order.currency,
-      notes: isAccounts ? invoiceNotes(order) : undefined,
+      notes: isAccounts ? accountsInvoiceNotes(order) : undefined,
     });
 
     // Prefixes may hold a slash (26-27/0001), which a file name can't.
@@ -196,22 +150,6 @@ function deliveryInvoiceLine(order: { deliveryPaise: number; deliveryGstPaise: n
       gstPaise: order.deliveryGstPaise,
     },
   ];
-}
-
-/** What an Accounts invoice says under the totals: payment, a discount already inside the lines, and the note. */
-function invoiceNotes(order: {
-  paidAt: Date | null;
-  posPaymentMethod: string | null;
-  posPaymentReference: string | null;
-  discountPaise: number | null;
-  invoiceNote: string | null;
-}): string[] {
-  const method = order.paidAt && order.posPaymentMethod ? POS_PAYMENT_LABEL[order.posPaymentMethod] : null;
-  return [
-    order.discountPaise ? `Includes a discount of ₹${(order.discountPaise / 100).toLocaleString("en-IN", { minimumFractionDigits: 2 })}, already taken off the amounts above.` : "",
-    method ? `Paid by ${method}${order.posPaymentReference ? ` (ref ${order.posPaymentReference})` : ""}` : "",
-    order.invoiceNote ?? "",
-  ].filter(Boolean);
 }
 
 /** POS invoices have no delivery address: show the walk-in phone and how the sale was paid instead. */

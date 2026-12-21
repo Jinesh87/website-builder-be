@@ -15,12 +15,12 @@ import { logStockChange } from "./stock-movements.js";
 
 const PAGE_SIZE = 20;
 
-const itemInclude = { variants: { orderBy: { sortOrder: "asc" } } } as const satisfies Prisma.ProductInclude;
+export const itemInclude = { variants: { orderBy: { sortOrder: "asc" } } } as const satisfies Prisma.ProductInclude;
 type ItemRow = Prisma.ProductGetPayload<{ include: typeof itemInclude }>;
 
 const clean = (value: string | null | undefined) => value?.trim() || null;
 
-function toItem(product: ItemRow, shop: ShopGstDefaults): AccountsItem {
+export function toItem(product: ItemRow, shop: ShopGstDefaults): AccountsItem {
   const gst = effectiveGst(product, shop);
   return {
     id: product.id,

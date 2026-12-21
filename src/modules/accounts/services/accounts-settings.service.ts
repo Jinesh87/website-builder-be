@@ -45,6 +45,15 @@ export async function takePurchaseNumber(tx: Prisma.TransactionClient, websiteId
   return { number, label: purchaseLabel(number) };
 }
 
+export async function takeQuotationNumber(tx: Prisma.TransactionClient, websiteId: string): Promise<number> {
+  const row = await tx.accountsSettings.update({
+    where: { websiteId },
+    data: { nextQuotationNumber: { increment: 1 } },
+    select: { nextQuotationNumber: true },
+  });
+  return row.nextQuotationNumber - 1;
+}
+
 function toView(website: AccountsWebsite, row: AccountsSettings): AccountsSettingsView {
   return {
     invoicePrefix: row.invoicePrefix,

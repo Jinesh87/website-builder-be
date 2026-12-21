@@ -27,11 +27,12 @@ export type SaleLine = {
 /**
  * Prices the lines of a sale rung up by the owner (POS till, Accounts invoice) and checks stock, less
  * units held by online checkouts. Repeated variants are merged. Services need `allowServices` and have no stock.
+ * A quotation sells nothing yet, so it turns `checkStock` off.
  */
 export async function priceSaleLines(
   websiteId: string,
   items: SaleLineInput[],
-  { allowServices = false }: { allowServices?: boolean } = {},
+  { allowServices = false, checkStock = true }: { allowServices?: boolean; checkStock?: boolean } = {},
 ): Promise<SaleLine[]> {
   const wanted = new Map<string, { quantity: number; pricePaise: number | null }>();
   for (const item of items) {
@@ -62,7 +63,7 @@ export async function priceSaleLines(
   const lines: SaleLine[] = [];
   for (const variant of variants) {
     const { quantity, pricePaise } = wanted.get(variant.id)!;
-    if (!variant.product.isService) {
+    if (checkStock && !variant.product.isService) {
       const available = variant.quantity - (await getReservedQty(websiteId, variant.id));
       if (quantity > available) {
         const label = `${variant.product.name} (${variant.name})`;
