@@ -1,9 +1,11 @@
 import { AppError } from "../../common/errors/AppError.js";
 import type { AuthUser } from "../../common/middleware/authenticate.js";
 import { prisma } from "../../config/prisma.js";
-import type { Prisma } from "../../generated/prisma/client.js";
+import { Prisma } from "../../generated/prisma/client.js";
 import { purgeWebsitePages } from "../websites/services/purge-website-pages.js";
 import { scopeFor } from "../websites/services/website.service.js";
+import { offerPreviewPage } from "./live-site-offers.js";
+import { readOfferDesign, type OfferDesign } from "./offer-design.js";
 import { checkDiscount } from "./offer-discount-check.js";
 
 export type OfferDisplay = "bar" | "popup";
@@ -22,12 +24,15 @@ export type OfferInput = {
   categoryIds: string[];
   productIds: string[];
   imageUrl: string | null;
+  /** Null = the standard look. */
+  design: OfferDesign | null;
   startsAt: Date;
   endsAt: Date;
   paused: boolean;
 };
 
-export type OfferView = Omit<OfferInput, "startsAt" | "endsAt"> & {
+export type OfferView = Omit<OfferInput, "startsAt" | "endsAt" | "design"> & {
+  design: OfferDesign;
   id: string;
   startsAt: string;
   endsAt: string;
@@ -52,6 +57,7 @@ const offerSelect = {
   categoryIds: true,
   productIds: true,
   imageUrl: true,
+  design: true,
   startsAt: true,
   endsAt: true,
   paused: true,
@@ -70,6 +76,7 @@ function toView(row: OfferRow, now: Date): OfferView {
   return {
     ...row,
     display: row.display === "popup" ? "popup" : "bar",
+    design: readOfferDesign(row.design, row.display),
     appliesTo: row.appliesTo === "categories" || row.appliesTo === "products" ? row.appliesTo : "all",
     startsAt: row.startsAt.toISOString(),
     endsAt: row.endsAt.toISOString(),
@@ -85,6 +92,11 @@ function checkTimes(input: OfferInput): void {
   }
   if (input.buttonLink && !input.buttonLabel) throw new AppError(400, "Add the button text for the link.", "OFFER_BUTTON");
 }
+
+/** Prisma stores an empty JSON column as DbNull. */
+const stored = (input: OfferInput) => ({ ...input, design: input.design ?? Prisma.DbNull });
+
+export type OfferPreviewInput = Pick<OfferInput, "title" | "message" | "display" | "buttonLabel" | "discountPercent" | "imageUrl" | "design">;
 
 export class OfferService {
   private async website(websiteId: string, actor: AuthUser): Promise<void> {
@@ -108,6 +120,16 @@ export class OfferService {
     return [...current, ...ended];
   }
 
+  /** The page the form shows while the owner picks a design, in the website's own colour. */
+  async preview(websiteId: string, actor: AuthUser, input: OfferPreviewInput): Promise<{ html: string; siteColor: string }> {
+    const website = await prisma.website.findFirst({ where: { id: websiteId, ...scopeFor(actor) }, select: { theme: true } });
+    if (!website) throw new AppError(404, "Website not found", "WEBSITE_NOT_FOUND");
+    const primary = (website.theme as { colors?: { primary?: string } } | null)?.colors?.primary || "#0f7b6c";
+    const now = new Date();
+    const html = offerPreviewPage({ ...input, id: "preview", title: input.title || "Your offer title", buttonLink: "#", startsAt: now, endsAt: now }, { primary });
+    return { html, siteColor: /^#[0-9a-f]{6}$/i.test(primary) ? primary : "#0f7b6c" };
+  }
+
   async create(websiteId: string, actor: AuthUser, input: OfferInput): Promise<OfferView> {
     await this.website(websiteId, actor);
     checkTimes(input);
@@ -115,7 +137,7 @@ export class OfferService {
     if ((await prisma.websiteOffer.count({ where: { websiteId } })) >= MAX_OFFERS) {
       throw new AppError(400, `A website can keep up to ${MAX_OFFERS} offers. Delete old ones first.`, "OFFER_LIMIT");
     }
-    const row = await prisma.websiteOffer.create({ data: { websiteId, ...input }, select: offerSelect });
+    const row = await prisma.websiteOffer.create({ data: { websiteId, ...stored(input) }, select: offerSelect });
     purgeWebsitePages(websiteId, "offers");
     return toView(row, new Date());
   }
@@ -125,7 +147,7 @@ export class OfferService {
     await this.owned(websiteId, offerId);
     checkTimes(input);
     await checkDiscount(websiteId, input);
-    const row = await prisma.websiteOffer.update({ where: { id: offerId }, data: input, select: offerSelect });
+    const row = await prisma.websiteOffer.update({ where: { id: offerId }, data: stored(input), select: offerSelect });
     purgeWebsitePages(websiteId, "offers");
     return toView(row, new Date());
   }

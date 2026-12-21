@@ -3,6 +3,7 @@ import { PRICE_ON_REQUEST_TEXT, priceRequestButton } from "../../shop/utils/shop
 import { productPageSeo } from "./live-product-seo.js";
 import { supportTicketsOpen, withSupportPortalPage } from "../../support/utils/support-live-site.js";
 import { applyTempleContent } from "../../temple-schedule/temple-schedule-render.js";
+import { applySchoolContent } from "../../school/school-live.js";
 import { applyInstituteContent } from "../../institute/institute-live.js";
 import { applyJewelleryContent } from "../../jewellery/jewellery-live.js";
 import { readTempleFestivals, readTempleProgrammes } from "../../temple-schedule/temple-content.types.js";
@@ -23,6 +24,7 @@ import type { PublishSnapshot } from "../types/website.types.js";
 import { faviconHeadTags } from "./live-site-favicon.js";
 import { appFiles, appHeadTags } from "./live-site-app.js";
 import { chatbotBodyTags } from "./live-site-chatbot.js";
+import { festivalBodyTags } from "../../festivals/live-site-festival.js";
 import { offerBodyTags } from "../../offers/live-site-offers.js";
 import { nextSaleChange } from "../../offers/offer-sale.js";
 import { liveLanguagePrefixes, resolveLiveLanguage } from "./live-site-languages.js";
@@ -273,6 +275,7 @@ const renderStateSelect = {
   templeFestivals: true,
   instituteCourses: true,
   instituteWorkshops: true,
+  schoolContent: true,
   jewelleryCollections: true,
   jewelleryPortfolio: true,
   templeProgrammes: true,
@@ -722,7 +725,8 @@ Sitemap: ${domain}/sitemap.xml
       collections: website.jewelleryCollections,
       portfolio: website.jewelleryPortfolio,
     }, shopOpen);
-    const snapshot = jewellery.snapshot;
+    // School sites: seats, downloads and news from admin.
+    const snapshot = await applySchoolContent(website.id, jewellery.snapshot, jewellery.slug, website.schoolContent);
     const pageSlug = jewellery.slug;
     const appointmentsOpen = APPOINTMENT_BOOKINGS_ENABLED && !shopOpen && Boolean(website.appointmentsEnabled && website.client.appointmentsFeatureEnabled);
     const ticketsOpen = supportTicketsOpen(website);
@@ -1048,6 +1052,7 @@ Sitemap: ${domain}/sitemap.xml
       const appTags = await appHeadTags(snapshot.theme, website, basePath);
       // The widget script comes from the renderer too, so the legacy fallback page goes without it.
       const chatTags = await chatbotBodyTags(website.id, targetPage.slug, basePath, siteKitPage.assetsVersion);
+      const festivalTags = await festivalBodyTags(website.id);
       const offerTags = prefixLocalHrefs(await offerBodyTags(website.id, { primary: primaryColor }), `${basePath}${language.prefix}`);
       const html = `<!DOCTYPE html>
 <html lang="${htmlLang}">
@@ -1062,6 +1067,7 @@ Sitemap: ${domain}/sitemap.xml
     ${body}
     ${language.switcher(basePath, publicPath)}
     ${offerTags}
+    ${festivalTags}
     <script src="/_wb/site.js${assetQuery}" defer></script>
     ${chatTags}
   </body>

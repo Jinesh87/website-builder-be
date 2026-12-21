@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { OFFERS_SCRIPT } from "../live-site-offers-assets.js";
-import { offerTagsFor } from "../live-site-offers.js";
+import { OFFERS_SCRIPT } from "../live-site-offers-script.js";
+import { offerPreviewPage, offerTagsFor } from "../live-site-offers.js";
 import { productSale, salePricePaise, saleUnit, type SalePricing } from "../offer-sale.js";
 import { offerStatus } from "../offer.service.js";
 import { createOfferSchema } from "../offer.validator.js";
@@ -56,6 +56,20 @@ describe("offerTagsFor", () => {
     assert.match(html, /--wbo-primary:#2563eb/);
   });
 
+  it("uses the offer's own design and ignores broken ones", () => {
+    const design = { look: "gradient", position: "corner", shape: "round", size: "large", imagePlace: "top", color: "#ffd54a", textColor: null, buttonColor: null, countdown: true };
+    const html = offerTagsFor([{ ...offer, design }], { primary: "#123456" });
+    assert.match(html, /class="wbo-item wbo-bar wbo-corner wbo-gradient wbo-round wbo-s-large" style="--wbo-c:#ffd54a;--wbo-on:#111827;--wbo-b:#111827;--wbo-bt:#ffffff"/);
+    assert.match(html, /data-wbo-left/);
+    assert.match(offerTagsFor([{ ...offer, design: { ...design, color: "red;}" } }], { primary: "#123456" }), /class="wbo-item wbo-bar wbo-solid wbo-rounded wbo-s-medium" style=""/);
+  });
+
+  it("previews without a script and already open", () => {
+    const html = offerPreviewPage({ ...offer, display: "popup" }, { primary: "#123456" });
+    assert.ok(!html.includes("<script"));
+    assert.match(html, /wbo-pop wbo-light[^>]*data-end="\d+" role="dialog"/);
+  });
+
   it("ships a script the browser can parse", () => {
     assert.doesNotThrow(() => new Function(OFFERS_SCRIPT));
   });
@@ -68,6 +82,7 @@ describe("createOfferSchema", () => {
     const { value, error } = createOfferSchema.validate({ ...valid, message: "", buttonLink: "" });
     assert.equal(error, undefined);
     assert.equal(value.display, "bar");
+    assert.equal(value.design, null);
     assert.equal(value.paused, false);
     assert.equal(value.message, null);
     assert.equal(value.buttonLink, null);

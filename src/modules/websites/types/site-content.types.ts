@@ -250,6 +250,8 @@ export type AccountData = {
   logoutRedirectHref?: string;
   /** Page that lists the products, linked from empty states. */
   shopHref?: string;
+  /** Text of that link; "Browse the shop" when empty. */
+  shopLinkLabel?: string;
   /** Sends logged-out visitors straight to the login page instead of showing the prompt. */
   redirectWhenLoggedOut?: boolean;
   guestHeading?: string;
@@ -354,6 +356,9 @@ export const CONTACT_LIMITS = {
   maxTextValue: 500,
   maxLongValue: 5000,
 } as const;
+
+/** Forms in imported designs: longer than the contact form builder allows (e.g. a school admission application). */
+export const IMPORTED_FORM_LIMITS = { maxFields: 60, maxOptions: 60 } as const;
 
 export type ContactFieldType = (typeof CONTACT_FIELD_TYPES)[number];
 export type ContactInfoKind = (typeof CONTACT_INFO_KINDS)[number];

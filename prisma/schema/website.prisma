@@ -23,6 +23,8 @@ model Website {
   /// Each one has its own page on the live site and a linked shop product for its fees. Null for every other website.
   instituteCourses   Json?
   instituteWorkshops Json?
+  /// School template only: classes and seats, downloads, news and the admission letter (Shop → school sections).
+  schoolContent      Json?
   /// Jewellery Brand template: collections and design portfolio managed in admin (Shop → Collections / Portfolio).
   /// Each one has its own page on the live site. Null for every other website.
   jewelleryCollections Json?
@@ -125,6 +127,8 @@ model Website {
   appointmentBookings     AppointmentBooking[]
   appointmentSettings     AppointmentSettings?
   offers                  WebsiteOffer[]
+  festivals               WebsiteFestival[]
+  schoolRecords           SchoolRecord[]
   chatbot                 ChatbotConfig?
   supportDesk             SupportDesk?
   supportCategories       SupportCategory[]

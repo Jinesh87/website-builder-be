@@ -1,4 +1,5 @@
 import Joi from "joi";
+import { offerDesignSchema } from "./offer-design.js";
 
 /** A path on the site ("/shop", "/#contact") or a full http(s) link. */
 const link = Joi.string()
@@ -28,6 +29,7 @@ const fields = {
   categoryIds: Joi.array().items(Joi.string().guid()).max(200).unique().default([]),
   productIds: Joi.array().items(Joi.string().guid()).max(500).unique().default([]),
   imageUrl: Joi.string().trim().max(1000).uri({ scheme: ["http", "https"] }).allow("", null).empty(["", null]).default(null),
+  design: offerDesignSchema.allow(null).default(null),
   startsAt: Joi.date().iso().messages({ "date.base": "Pick when the offer starts", "date.format": "Pick when the offer starts" }),
   endsAt: Joi.date().iso().messages({ "date.base": "Pick when the offer ends", "date.format": "Pick when the offer ends" }),
   paused: Joi.boolean(),
@@ -49,5 +51,16 @@ export const createOfferSchema = Joi.object({
 
 /** Every field is sent again on edit (the form holds the whole offer). */
 export const updateOfferSchema = createOfferSchema;
+
+/** What the form holds so far: the title may still be empty. */
+export const previewOfferSchema = Joi.object({
+  title: Joi.string().trim().max(80).allow("").default(""),
+  message: fields.message,
+  display: fields.display.default("bar"),
+  buttonLabel: fields.buttonLabel,
+  discountPercent: Joi.number().min(0).max(100).allow(null).default(null),
+  imageUrl: fields.imageUrl,
+  design: fields.design,
+});
 
 export const pauseOfferSchema = Joi.object({ paused: Joi.boolean().required() });

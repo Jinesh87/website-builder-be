@@ -18,7 +18,7 @@ function check(schema: ObjectSchema | ArraySchema, value: unknown, label: string
 }
 
 /** Seed content is code, but it goes through the same validation as user drafts. */
-function templateProblems(template: WebsiteTemplateSeed): string[] {
+export function templateProblems(template: WebsiteTemplateSeed): string[] {
   return [
     ...check(headerSchema, { ...template.header, siteName: "Preview", menu: [] }, "header"),
     ...check(footerSchema, { ...template.footer, siteName: "Preview", copyright: "" }, "footer"),

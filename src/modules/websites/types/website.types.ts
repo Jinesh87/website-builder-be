@@ -40,6 +40,8 @@ export type WebsiteSummary = {
   hasTempleSchedule: boolean;
   /** Institute templates: Shop shows Courses and Workshops sections. */
   hasInstitute: boolean;
+  /** School template: Shop shows Admissions, Campus visits and the other school sections. */
+  hasSchool: boolean;
   /** Made from the Fashion Institute template before Courses / Workshops existed: Shop offers to set them up. */
   canSetUpInstitute: boolean;
   /** Jewellery Brand template: Shop shows Collections and Portfolio sections. */

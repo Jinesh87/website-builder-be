@@ -1,0 +1,30 @@
+/// A festival look the website owner schedules (Onam, Vishu, Christmas…): a greeting ribbon, a decoration along the
+/// top of the page and a falling effect. It shows from startsAt until endsAt, then goes away by itself.
+model WebsiteFestival {
+  id          String   @id @default(uuid()) @db.Uuid
+  websiteId   String   @db.Uuid
+  /// Preset key ("onam", "vishu", "christmas"…) or "custom".
+  occasion    String   @db.VarChar(20)
+  greeting    String   @db.VarChar(80)
+  message     String?  @db.VarChar(200)
+  /// Show the greeting ribbon at the top of the page.
+  showGreeting Boolean @default(true)
+  /// Falling effect: "none", "petals", "konna", "snow", "confetti", "stars", "diyas", "lanterns".
+  effect      String   @default("none") @db.VarChar(12)
+  /// Decoration along the top edge: "none", "lights", "marigold", "bunting".
+  decoration  String   @default("none") @db.VarChar(12)
+  /// Main and second colour of the festival look (#rrggbb).
+  color       String   @db.VarChar(7)
+  accent      String   @db.VarChar(7)
+  startsAt    DateTime @db.Timestamptz(6)
+  endsAt      DateTime @db.Timestamptz(6)
+  /// Paused festivals stay saved but don't show, even inside their dates.
+  paused      Boolean  @default(false)
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+
+  website Website @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+
+  @@index([websiteId, endsAt])
+  @@map("website_festivals")
+}

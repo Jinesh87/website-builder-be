@@ -6,6 +6,7 @@ import { handleNewsletterSignup, isNewsletterSignup } from "../newsletter/newsle
 import { handleProductAsk, isProductAsk } from "../shop-requests/controllers/product-ask.controller.js";
 import { handleQuoteRequest, isQuoteRequest } from "../shop-requests/controllers/quote-request.controller.js";
 import { handleEnquiryFiles, isEnquiryFiles } from "../website-enquiries/enquiry-files.controller.js";
+import { handleEnquiryStatus, isEnquiryStatus } from "../website-enquiries/enquiry-status.controller.js";
 import { extractIdentifier, publicSiteController } from "./controllers/public-site.controller.js";
 
 export const publicSiteRouter = Router();
@@ -33,6 +34,10 @@ const filesLimit = rateLimit({ name: "site-enquiry-files", max: 10, windowSecond
 const enquiryFiles = (req: Request, res: Response, next: NextFunction) =>
   filesLimit(req, res, (error?: unknown) => (error ? next(error) : handleEnquiryFiles(extractIdentifier(req), req, res, next)));
 
+const statusLimit = rateLimit({ name: "site-enquiry-status", max: 15, windowSeconds: 10 * 60 });
+const enquiryStatus = (req: Request, res: Response, next: NextFunction) =>
+  statusLimit(req, res, (error?: unknown) => (error ? next(error) : handleEnquiryStatus(extractIdentifier(req), req, res, next)));
+
 const isChallenge = (req: Request) => req.method === "GET" && (req.path === "/contact/challenge" || req.path === "/api/contact/challenge");
 
 // Public contact form endpoint for client websites, and its anti-bot challenge
@@ -42,6 +47,7 @@ publicSiteRouter.post("/api/public/site/:subdomain/newsletter", newsletterSignup
 publicSiteRouter.post("/api/public/site/:subdomain/product-ask", productAsk);
 publicSiteRouter.post("/api/public/site/:subdomain/quote-request", quoteRequest);
 publicSiteRouter.post("/api/public/site/:subdomain/enquiry-files", enquiryFiles);
+publicSiteRouter.post("/api/public/site/:subdomain/enquiry-status", enquiryStatus);
 
 // Shared stylesheet and runtime of the live renderer, identical for every site.
 publicSiteRouter.get("/_wb/site.css", publicSiteController.serveAsset("css"));
@@ -58,6 +64,7 @@ publicSiteRouter.use("/live/:subdomain", (req, res, next) => {
   if (isProductAsk(req)) return productAsk(req, res, next);
   if (isQuoteRequest(req)) return quoteRequest(req, res, next);
   if (isEnquiryFiles(req)) return enquiryFiles(req, res, next);
+  if (isEnquiryStatus(req)) return enquiryStatus(req, res, next);
   if (isChatRequest(req)) return handleChatRequest(extractIdentifier(req), req, res, next);
   if (req.path === "/sitemap.xml") {
     return publicSiteController.serveSitemap(req, res, next);
@@ -97,6 +104,7 @@ publicSiteRouter.use((req, res, next) => {
   if (isProductAsk(req)) return productAsk(req, res, next);
   if (isQuoteRequest(req)) return quoteRequest(req, res, next);
   if (isEnquiryFiles(req)) return enquiryFiles(req, res, next);
+  if (isEnquiryStatus(req)) return enquiryStatus(req, res, next);
   // Website chatbot
   if (isChatRequest(req)) return handleChatRequest(extractIdentifier(req), req, res, next);
 

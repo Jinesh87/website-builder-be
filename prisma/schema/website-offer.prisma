@@ -16,6 +16,8 @@ model WebsiteOffer {
   categoryIds String[] @default([]) @db.Uuid
   productIds  String[] @default([]) @db.Uuid
   imageUrl    String?  @db.VarChar(1000)
+  /// How the offer looks (offer-design.ts); null = the standard look.
+  design      Json?
   startsAt    DateTime @db.Timestamptz(6)
   endsAt      DateTime @db.Timestamptz(6)
   /// Paused offers stay saved but don't show, even inside their time window.

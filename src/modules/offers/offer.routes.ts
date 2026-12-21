@@ -3,8 +3,8 @@ import Joi from "joi";
 import { UserRole } from "../../common/constants/roles.js";
 import { authenticate, authorize } from "../../common/middleware/authenticate.js";
 import { validate } from "../../common/middleware/validate.js";
-import { offerService, type OfferInput } from "./offer.service.js";
-import { createOfferSchema, offerParamsSchema, pauseOfferSchema, updateOfferSchema } from "./offer.validator.js";
+import { offerService, type OfferInput, type OfferPreviewInput } from "./offer.service.js";
+import { createOfferSchema, offerParamsSchema, pauseOfferSchema, previewOfferSchema, updateOfferSchema } from "./offer.validator.js";
 
 type Handler = (req: Request, res: Response) => Promise<void>;
 const handle = (fn: Handler) => (req: Request, res: Response, next: NextFunction) => fn(req, res).catch(next);
@@ -30,6 +30,15 @@ offersRouter.post(
   validate(createOfferSchema),
   handle(async (req, res) => {
     res.status(201).json({ offer: await offerService.create(String(req.params.id), req.user!, req.body as OfferInput) });
+  }),
+);
+
+offersRouter.post(
+  "/preview",
+  websiteParams,
+  validate(previewOfferSchema),
+  handle(async (req, res) => {
+    res.json(await offerService.preview(String(req.params.id), req.user!, req.body as OfferPreviewInput));
   }),
 );
 
