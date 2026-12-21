@@ -209,6 +209,7 @@ function toSummary(website: WebsiteWithSummary, billingEnabled: boolean, reminde
     shopEnabled: website.shopEnabled ?? false,
     hasTempleSchedule: website.templeSchedule != null,
     hasInstitute: website.instituteCourses != null,
+    hasSchool: website.schoolContent != null,
     hasJewellery: website.jewelleryCollections != null,
     hasProductSpecs: "pages" in website ? (website.pages as { templateKey: string | null }[]).some((page) => page.templateKey === "material-depot") : false,
     canSetUpInstitute: "pages" in website ? canSetUpInstitute(website as Parameters<typeof canSetUpInstitute>[0]) : false,
@@ -856,6 +857,10 @@ export class WebsiteService {
     const subdomain = await pickSubdomain(input.subdomain, name);
     const templateSeed = template ? WEBSITE_TEMPLATE_SEEDS.find((seed) => seed.key === template.key) : undefined;
     const shopDefaults = templateSeed?.shopDefaults;
+    // A Template Studio copy of the school template has another key: recognised by the mark on its header.
+    const schoolStart =
+      templateSeed?.schoolContent ??
+      (JSON.stringify(header).includes("data-wb-school-site") ? WEBSITE_TEMPLATE_SEEDS.find((seed) => seed.schoolContent)?.schoolContent : undefined);
     let website: WebsiteWithPages;
     try {
       website = await prisma.website.create({
@@ -879,6 +884,7 @@ export class WebsiteService {
           ...(templateSeed?.templeProgrammes ? { templeProgrammes: structuredClone(templateSeed.templeProgrammes) as unknown as Prisma.InputJsonValue } : {}),
           ...(templateSeed?.instituteCourses ? { instituteCourses: structuredClone(templateSeed.instituteCourses) as unknown as Prisma.InputJsonValue } : {}),
           ...(templateSeed?.instituteWorkshops ? { instituteWorkshops: structuredClone(templateSeed.instituteWorkshops) as unknown as Prisma.InputJsonValue } : {}),
+          ...(schoolStart ? { schoolContent: structuredClone(schoolStart) as unknown as Prisma.InputJsonValue } : {}),
           ...(shopDefaults?.codEnabled ? { shopCodEnabled: true } : {}),
           ...(shopDefaults?.priceRequestLabel ? { shopPriceRequestLabel: shopDefaults.priceRequestLabel } : {}),
           ...(shopDefaults?.hideStockCount ? { shopShowStockCount: false } : {}),

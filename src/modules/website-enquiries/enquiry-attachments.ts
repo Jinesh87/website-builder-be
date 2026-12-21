@@ -60,13 +60,18 @@ export function readUploadPass(pass: unknown): string | null {
 export async function attachEnquiryFiles(websiteId: string, pass: unknown, files: UploadedFile[], labels: string[]): Promise<number> {
   const enquiryId = readUploadPass(pass);
   if (!enquiryId) throw new AppError(403, "This form has expired. Send your files on WhatsApp or by email instead.", "UPLOAD_PASS_INVALID");
+  return storeEnquiryFiles(websiteId, enquiryId, files, labels, MAX_ENQUIRY_FILES);
+}
+
+/** Checks and stores files on an enquiry that holds at most `max` of them. */
+export async function storeEnquiryFiles(websiteId: string, enquiryId: string, files: UploadedFile[], labels: string[], max: number): Promise<number> {
   const enquiry = await prisma.websiteEnquiry.findFirst({
     where: { id: enquiryId, websiteId },
     select: { id: true, _count: { select: { attachments: true } } },
   });
   if (!enquiry) throw new AppError(404, "Enquiry not found.", "ENQUIRY_NOT_FOUND");
-  if (enquiry._count.attachments + files.length > MAX_ENQUIRY_FILES) {
-    throw new AppError(400, `You can send at most ${MAX_ENQUIRY_FILES} files.`, "TOO_MANY_FILES");
+  if (enquiry._count.attachments + files.length > max) {
+    throw new AppError(400, `You can send at most ${max} files.`, "TOO_MANY_FILES");
   }
   for (const file of files) {
     if (!ALLOWED[extensionOf(file.originalname)]) {

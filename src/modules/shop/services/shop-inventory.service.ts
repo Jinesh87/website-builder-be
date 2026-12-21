@@ -6,7 +6,7 @@ import type { AuthUser } from "../../../common/middleware/authenticate.js";
 import { scopeFor } from "../../websites/services/website.service.js";
 import { purgeShopPages } from "./shop-cache.js";
 import { refundStatusLabel } from "./shop-checkout.service.js";
-import { readOptionSets } from "./shop.service.js";
+import { readOptionSets, schoolFees } from "./shop.service.js";
 import type { ShopRefundStatusLabel } from "../types/shop-auth.types.js";
 
 const PAGE_SIZE = 40;
@@ -106,8 +106,10 @@ export class ShopInventoryService {
     const needle = query.search?.trim();
     const pageSize = query.pageSize ?? DEFAULT_LIST_PAGE_SIZE;
     const contains = (value: string) => ({ contains: value, mode: "insensitive" as const });
+    // School fees have no stock to count. Institute seats do, so those stay in this list.
+    const fees = await schoolFees(websiteId);
     const where: Prisma.ProductVariantWhereInput = {
-      product: { websiteId },
+      product: { websiteId, ...(fees ? { OR: [{ categoryId: null }, { category: fees }] } : {}) },
       ...(needle
         ? {
             OR: [

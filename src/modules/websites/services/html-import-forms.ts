@@ -6,7 +6,7 @@
  *    endpoint validates submissions against the real form (unknown fields are never accepted).
  */
 import * as cheerio from "cheerio";
-import { CONTACT_ID_PATTERN, CONTACT_LIMITS, type ContactFormField } from "../types/site-content.types.js";
+import { CONTACT_ID_PATTERN, IMPORTED_FORM_LIMITS, type ContactFormField } from "../types/site-content.types.js";
 
 /** Same spam-trap field the platform form uses (`_wb_hp`). */
 const HONEYPOT = "_wb_hp";
@@ -30,6 +30,9 @@ function slug(value: string): string {
 }
 
 function controlLabel($: $, form: cheerio.Cheerio<Node>, control: cheerio.Cheerio<Node>): string {
+  // data-wb-label names the answer in the enquiry when the visible wording is long (consents) or shared (radios).
+  const own = clean(control.attr("data-wb-label"));
+  if (own) return own;
   const id = control.attr("id");
   const byFor = id ? form.find(`label[for="${id.replace(/"/g, '\\"')}"]`).first() : null;
   const wrap = control.closest("label");
@@ -57,9 +60,9 @@ export function prepareImportedForms(html: string): string {
   let index = 0;
   $("form").each((_, raw) => {
     const form = $(raw);
-    // Search boxes (shop search), shop booking forms and quote basket forms are not enquiry forms: no contact marker and no spam trap. The trap
+    // Search boxes (shop search), shop booking forms, quote basket forms and "track my enquiry" forms are not enquiry forms: no contact marker and no spam trap. The trap
     // field would also stop Enter / the phone keyboard from submitting a one-box form.
-    if (form.attr("data-wb-shop-search") !== undefined || form.attr("data-wb-booking") !== undefined || form.attr("data-wb-quote-form") !== undefined || form.attr("role") === "search") {
+    if (form.attr("data-wb-shop-search") !== undefined || form.attr("data-wb-booking") !== undefined || form.attr("data-wb-quote-form") !== undefined || form.attr("data-wb-track-form") !== undefined || form.attr("role") === "search") {
       form.removeAttr("data-wb-imported-form").removeAttr("data-wb-form-index");
       form.find(`input[name="${HONEYPOT}"]`).remove();
       return;
@@ -97,6 +100,13 @@ export function prepareImportedForms(html: string): string {
   return $.html();
 }
 
+/** What the owner sees as the enquiry's subject (data-wb-form-name), e.g. "Admission application"; null when not set. */
+export function importedFormName(html: string, formIndex: number): string | null {
+  if (!html.includes("data-wb-form-name")) return null;
+  const form = cheerio.load(html, null, false)("form[data-wb-imported-form]").eq(Math.max(0, Math.floor(formIndex)));
+  return clean(form.attr("data-wb-form-name")).slice(0, 120) || null;
+}
+
 /** Field definitions of form `formIndex` in published imported HTML; null when there is none. */
 export function importedFormFields(html: string, formIndex: number): ContactFormField[] | null {
   if (!html.includes("data-wb-imported-form")) return null;
@@ -107,7 +117,7 @@ export function importedFormFields(html: string, formIndex: number): ContactForm
   const fields: ContactFormField[] = [];
   const seen = new Set<string>();
   form.find("input, select, textarea").each((_, el) => {
-    if (fields.length >= CONTACT_LIMITS.maxFields) return;
+    if (fields.length >= IMPORTED_FORM_LIMITS.maxFields) return;
     const control = $(el);
     const tag = (el as { name?: string }).name;
     const inputType = (control.attr("type") || "text").toLowerCase();
@@ -126,19 +136,19 @@ export function importedFormFields(html: string, formIndex: number): ContactForm
         .toArray()
         .map((option) => clean($(option).attr("value") ?? $(option).text()))
         .filter(Boolean)
-        .slice(0, CONTACT_LIMITS.maxOptions);
+        .slice(0, IMPORTED_FORM_LIMITS.maxOptions);
     } else if (inputType === "radio" || inputType === "checkbox") {
       type = inputType === "radio" ? "radio" : "checkboxes";
       options = form
         .find(`input[name="${name}"]`)
         .toArray()
         .map((input) => clean($(input).attr("value") ?? "on"))
-        .slice(0, CONTACT_LIMITS.maxOptions);
+        .slice(0, IMPORTED_FORM_LIMITS.maxOptions);
     } else if (["email", "tel", "number", "date"].includes(inputType)) type = inputType as ContactFormField["type"];
 
     const label =
       type === "radio" || type === "checkboxes"
-        ? clean(control.closest("fieldset").find("legend").first().text()) || name
+        ? clean(control.attr("data-wb-label")) || clean(control.closest("fieldset").find("legend").first().text()) || name
         : controlLabel($, form, control);
     fields.push({
       id: name,

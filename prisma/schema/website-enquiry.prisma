@@ -26,6 +26,8 @@ model WebsiteEnquiry {
   activity WebsiteEnquiryActivity[]
   /// Files the visitor sent with the form (material list, BOQ, photos).
   attachments WebsiteEnquiryAttachment[]
+  /// School template sites: the application's or visit's stage and messages.
+  schoolRecord SchoolRecord?
 
   @@unique([websiteId, enquiryNumber])
   @@index([websiteId, status, createdAt])

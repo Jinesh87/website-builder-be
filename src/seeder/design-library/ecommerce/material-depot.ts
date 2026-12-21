@@ -7,7 +7,7 @@ import { DEPOT_DESIGN } from "./material-depot.design.js";
 import { DEPOT_SHOP_DEFAULTS } from "./material-depot.products.js";
 
 /**
- * "Material Depot": a building and interior materials supplier in the Cochin Material Depot design (pages kept as
+ * "Material Depot": a building and interior materials supplier (pages kept as
  * imported HTML) on top of the real shop. Each product either shows its price with Add to bag or asks for a quote
  * (Shop → Products → price display; Shop → Settings sets the default). Quote products go into the design's quote
  * basket (site-export quote-basket-runtime.js), which is sent from Request a Quote as one enquiry; bulk and contact
@@ -103,7 +103,7 @@ account.sections = account.sections.map((item) =>
 /** Built-in "Material Depot" website: building materials catalogue with buy-online and request-a-quote products. */
 export const MATERIAL_DEPOT: WebsiteTemplateSeed = {
   key: "material-depot",
-  name: "Material Depot",
+  name: "Building Materials",
   category: "E-commerce",
   description:
     "Building and interior materials supplier in navy and orange: 10 material categories with their own pages, searchable catalogue, product pages with specifications, products that sell online with cart and checkout or ask for a quote instead, bulk-order enquiry form, industries served and contact page.",

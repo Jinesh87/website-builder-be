@@ -6,6 +6,7 @@ import { spamVerdict } from "../../contact-guard/contact-spam.js";
 import { websiteEnquiryService } from "../../website-enquiries/website-enquiry.service.js";
 import {
   findContactFormFields,
+  findContactFormName,
   leadFromEntries,
   validateContactSubmission,
   type ContactLeadContent,
@@ -240,7 +241,7 @@ export class PublicSiteController {
         if (!result.ok) {
           return res.status(400).json({ error: result.error });
         }
-        content = leadFromEntries(result.entries);
+        content = { ...leadFromEntries(result.entries), subject: findContactFormName(snapshot, body.sectionId, formIndex) };
       } else {
         const { name, email, phone, message } = body;
         if (!name || typeof name !== "string" || !name.trim()) {
@@ -278,7 +279,7 @@ export class PublicSiteController {
       );
 
       // The page sends any attached files next, with this pass (website-enquiries/enquiry-files.controller.ts).
-      return res.status(200).json({ ok: true, message: THANK_YOU, uploadPass: uploadPass(enquiry.id) });
+      return res.status(200).json({ ok: true, message: THANK_YOU, reference: enquiry.referenceId, uploadPass: uploadPass(enquiry.id) });
     } catch (error) {
       next(error);
     }

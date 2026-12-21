@@ -2,7 +2,7 @@ import * as cheerio from "cheerio";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { findContactFormFields, leadFromEntries, validateContactSubmission } from "./contact-submission.js";
-import { importedFormFields, prepareImportedForms } from "./html-import-forms.js";
+import { importedFormFields, importedFormName, prepareImportedForms } from "./html-import-forms.js";
 import type { PublishSnapshot } from "../types/website.types.js";
 
 const FORM = `<section><form id="f" novalidate action="https://evil.example" method="post">
@@ -82,4 +82,23 @@ test("an old save of a search form gets its marker and spam trap removed", () =>
   const $ = cheerio.load(prepareImportedForms(old), null, false);
   assert.equal($("form").attr("data-wb-imported-form"), undefined);
   assert.equal($('input[name="_wb_hp"]').length, 0);
+});
+
+test("a long application form keeps every field and every class, with its own answer labels and name", () => {
+  const classes = Array.from({ length: 16 }, (_, i) => `<option value="Class ${i + 1}">Class ${i + 1}</option>`).join("");
+  const extra = Array.from({ length: 30 }, (_, i) => `<label>Detail ${i + 1} <input name="detail_${i + 1}"></label>`).join("");
+  const html = prepareImportedForms(`<form data-wb-form-name="Admission application"><label>Student name <input name="student_name" required></label>
+    <select name="cls" aria-label="Class">${classes}</select>${extra}
+    <label><input type="checkbox" name="consent" value="Agreed" data-wb-label="Declaration"> A very long declaration text</label></form>`);
+  const fields = importedFormFields(html, 0)!;
+  assert.equal(fields.length, 33);
+  assert.equal(importedFormName(html, 0), "Admission application");
+  const ok = validateContactSubmission(fields, { student_name: "Aarav", cls: "Class 16", detail_30: "last", consent: "Agreed" });
+  assert.equal(ok.ok, true);
+  assert.deepEqual(leadFromEntries(ok.ok ? ok.entries : []).fields.at(-1), { label: "Declaration", value: "Agreed" });
+});
+
+test("a track form is not an enquiry form", () => {
+  const html = prepareImportedForms('<form data-wb-track-form=""><input name="reference"><input type="tel" name="phone"></form>');
+  assert.equal(importedFormFields(html, 0), null);
 });

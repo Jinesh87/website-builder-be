@@ -2,11 +2,12 @@ import {
   CONTACT_FIELD_TYPES,
   CONTACT_ID_PATTERN,
   CONTACT_LIMITS,
+  IMPORTED_FORM_LIMITS,
   type ContactFieldType,
   type ContactFormField,
 } from "../types/site-content.types.js";
 import type { PublishSnapshot } from "../types/website.types.js";
-import { importedFormFields } from "./html-import-forms.js";
+import { importedFormFields, importedFormName } from "./html-import-forms.js";
 
 /** One answered field of a submitted contact form, in form order. */
 export type ContactEntry = { id: string; label: string; type: ContactFieldType; value: string };
@@ -17,6 +18,8 @@ export type ContactLeadContent = {
   senderName: string;
   senderEmail?: string;
   senderPhone?: string;
+  /** The form's own name, when the design gives it one. */
+  subject?: string;
   /** Plain-text summary of every answered field. */
   message: string;
   fields: { label: string; value: string }[];
@@ -89,6 +92,16 @@ export function findContactFormFields(
   return null;
 }
 
+/** Name of an imported form on a page (data-wb-form-name), used as the enquiry's subject. */
+export function findContactFormName(snapshot: PublishSnapshot | null | undefined, sectionId: string, formIndex = 0): string | undefined {
+  for (const page of snapshot?.pages ?? []) {
+    const section = page.sections?.find((item) => item.id === sectionId && item.type === "imported_html");
+    const html = (section?.data as { html?: unknown } | undefined)?.html;
+    if (typeof html === "string") return importedFormName(html, formIndex) ?? undefined;
+  }
+  return undefined;
+}
+
 function fieldLabel(field: ContactFormField, index: number): string {
   return field.label?.trim() || `Field ${index + 1}`;
 }
@@ -102,7 +115,7 @@ function submittedValues(values: Record<string, unknown>, id: string): string[] 
   if (!Object.hasOwn(values, id)) return [];
   const raw = values[id];
   return (Array.isArray(raw) ? raw : [raw])
-    .slice(0, CONTACT_LIMITS.maxOptions)
+    .slice(0, IMPORTED_FORM_LIMITS.maxOptions)
     .filter((item): item is string => typeof item === "string")
     .map((item) => item.trim())
     .filter(Boolean);

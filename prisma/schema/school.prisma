@@ -1,0 +1,48 @@
+/// School template sites only: where an admission application or a campus visit stands. The form's answers and
+/// documents stay on its enquiry; this row adds the stage, checked documents and the messages parents see in the portal.
+model SchoolRecord {
+  id              String    @id @default(uuid()) @db.Uuid
+  websiteId       String    @db.Uuid
+  enquiryId       String    @unique @db.Uuid
+  /// "APPLICATION" or "VISIT".
+  kind            String    @db.VarChar(12)
+  /// Applications: SUBMITTED, REVIEW, VERIFIED, APPROVED, CONFIRMED, REJECTED. Visits: REQUESTED, CONFIRMED, DONE, CANCELLED.
+  stage           String    @db.VarChar(12)
+  /// Class applied for (applications), used to count seats taken.
+  className       String?   @db.VarChar(80)
+  /// Checked documents by label: `{ "Birth certificate": { status: "VERIFIED" | "REQUESTED", note } }`.
+  documents       Json      @default("{}")
+  /// Visits: requested or confirmed day (YYYY-MM-DD) and time.
+  visitDate       String?   @db.VarChar(10)
+  visitTime       String?   @db.VarChar(20)
+  /// Given when the admission is confirmed.
+  admissionNumber String?   @db.VarChar(40)
+  confirmedAt     DateTime? @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @db.Timestamptz(6)
+
+  website  Website         @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+  enquiry  WebsiteEnquiry  @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+  messages SchoolMessage[]
+
+  @@index([websiteId, kind, stage])
+  @@map("school_records")
+}
+
+/// Messages between the parent and the admission office, and the updates parents are told about.
+model SchoolMessage {
+  id         String    @id @default(uuid()) @db.Uuid
+  recordId   String    @db.Uuid
+  fromSchool Boolean
+  /// "MESSAGE" (typed) or "UPDATE" (stage, document or visit change).
+  kind       String    @default("MESSAGE") @db.VarChar(10)
+  body       String    @db.VarChar(2000)
+  /// When the other side saw it.
+  readAt     DateTime? @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(6)
+
+  record SchoolRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+
+  @@index([recordId, createdAt])
+  @@map("school_messages")
+}
