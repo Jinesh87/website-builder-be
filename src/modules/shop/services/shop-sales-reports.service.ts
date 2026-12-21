@@ -4,6 +4,7 @@ import { ShopOrderChannel, ShopOrderStatus, ShopRefundStatus } from "../../../ge
 import type { PosPaymentMethodLabel } from "../types/shop-pos.types.js";
 import type { SalesChannelTotals, SalesSummary } from "../types/shop-sales.types.js";
 import { istRange, reportDays, shopToday } from "../utils/shop-day.js";
+import { addProfit, orderValuePaise } from "../utils/shop-sales-profit.js";
 import { openShopForAdmin } from "./shop-admin-access.js";
 
 /** Orders that never became, or no longer are, a sale. */
@@ -34,39 +35,6 @@ function emptyTotals(): SalesChannelTotals {
 
 function withAverage(totals: SalesChannelTotals): SalesChannelTotals {
   return { ...totals, averagePaise: totals.ordersCount > 0 ? Math.round(totals.revenuePaise / totals.ordersCount) : 0 };
-}
-
-type CostedOrder = {
-  totalPaise: number;
-  deliveryPaise: number;
-  items: {
-    quantity: number;
-    lineTotalPaise: number;
-    taxablePaise: number;
-    unitCostPaise: number | null;
-    variant: { costPaise: number | null } | null;
-  }[];
-};
-
-/**
- * Adds an order's net sales, cost and profit. An order-level discount is shared across its lines
- * in proportion to their totals. Orders placed before base prices existed use the variant's current one.
- */
-function addProfit(totals: SalesChannelTotals, order: CostedOrder): void {
-  const listTotal = order.items.reduce((sum, item) => sum + item.lineTotalPaise, 0);
-  // Delivery is not a product sale, so only the goods part of the total is shared across the lines.
-  const share = listTotal > 0 ? (order.totalPaise - order.deliveryPaise) / listTotal : 0;
-  for (const item of order.items) {
-    const net = Math.round(item.taxablePaise * share);
-    totals.netSalesPaise += net;
-    const unitCost = item.unitCostPaise ?? item.variant?.costPaise ?? null;
-    if (unitCost === null) {
-      totals.uncostedItems += item.quantity;
-      continue;
-    }
-    totals.costPaise += unitCost * item.quantity;
-    totals.profitPaise += net - unitCost * item.quantity;
-  }
 }
 
 export class ShopSalesReportsService {
@@ -128,13 +96,13 @@ export class ShopSalesReportsService {
       if (order.status === ShopOrderStatus.CANCELLED) totals.cancelledCount += 1;
       if (order.status === ShopOrderStatus.RETURNED) {
         totals.returnedCount += 1;
-        totals.returnedPaise += order.totalPaise;
+        totals.returnedPaise += orderValuePaise(order);
       }
       if (NOT_A_SALE.has(order.status)) continue;
 
       totals.ordersCount += 1;
       // A gift card is money taken earlier: the sale counts when the card is spent on this order.
-      totals.revenuePaise += order.totalPaise + order.giftCardPaise;
+      totals.revenuePaise += orderValuePaise(order);
       // Coupons, till discounts and loyalty points.
       totals.discountPaise += (order.discountPaise ?? 0) + order.loyaltyDiscountPaise;
       totals.deliveryPaise += order.deliveryPaise;
