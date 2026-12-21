@@ -87,6 +87,7 @@ export class ShopPosCatalogService {
     const contains = (value: string) => ({ contains: value, mode: "insensitive" as const });
     const where: Prisma.ProductWhereInput = {
       websiteId,
+      isService: false,
       variants: { some: {} },
       ...(query.categoryId ? { categoryId: query.categoryId } : {}),
       ...(needle
@@ -110,7 +111,7 @@ export class ShopPosCatalogService {
         include: productInclude,
       }),
       prisma.shopCategory.findMany({
-        where: { websiteId, products: { some: { variants: { some: {} } } } },
+        where: { websiteId, products: { some: { isService: false, variants: { some: {} } } } },
         orderBy: { name: "asc" },
         select: { id: true, name: true },
       }),
@@ -147,7 +148,7 @@ export class ShopPosCatalogService {
     if (!wanted) throw new AppError(404, "No product with that barcode.", "CODE_NOT_FOUND");
     for (const field of ["barcode", "sku"] as const) {
       const variant = await prisma.productVariant.findFirst({
-        where: { product: { websiteId }, [field]: { equals: wanted, mode: "insensitive" } },
+        where: { product: { websiteId, isService: false }, [field]: { equals: wanted, mode: "insensitive" } },
         orderBy: { product: { name: "asc" } },
         select: { id: true, product: { include: productInclude } },
       });

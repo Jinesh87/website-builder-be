@@ -4,6 +4,7 @@ import { ShopOrderChannel, ShopOrderStatus, ShopRefundStatus } from "../../../ge
 import type { PosPaymentMethodLabel } from "../types/shop-pos.types.js";
 import type { SalesChannelTotals, SalesSummary } from "../types/shop-sales.types.js";
 import { istRange, reportDays, shopToday } from "../utils/shop-day.js";
+import { addProfit, orderValuePaise } from "../utils/shop-sales-profit.js";
 import { openShopForAdmin } from "./shop-admin-access.js";
 
 /** Orders that never became, or no longer are, a sale. */
@@ -36,41 +37,8 @@ function withAverage(totals: SalesChannelTotals): SalesChannelTotals {
   return { ...totals, averagePaise: totals.ordersCount > 0 ? Math.round(totals.revenuePaise / totals.ordersCount) : 0 };
 }
 
-type CostedOrder = {
-  totalPaise: number;
-  deliveryPaise: number;
-  items: {
-    quantity: number;
-    lineTotalPaise: number;
-    taxablePaise: number;
-    unitCostPaise: number | null;
-    variant: { costPaise: number | null } | null;
-  }[];
-};
-
-/**
- * Adds an order's net sales, cost and profit. An order-level discount is shared across its lines
- * in proportion to their totals. Orders placed before base prices existed use the variant's current one.
- */
-function addProfit(totals: SalesChannelTotals, order: CostedOrder): void {
-  const listTotal = order.items.reduce((sum, item) => sum + item.lineTotalPaise, 0);
-  // Delivery is not a product sale, so only the goods part of the total is shared across the lines.
-  const share = listTotal > 0 ? (order.totalPaise - order.deliveryPaise) / listTotal : 0;
-  for (const item of order.items) {
-    const net = Math.round(item.taxablePaise * share);
-    totals.netSalesPaise += net;
-    const unitCost = item.unitCostPaise ?? item.variant?.costPaise ?? null;
-    if (unitCost === null) {
-      totals.uncostedItems += item.quantity;
-      continue;
-    }
-    totals.costPaise += unitCost * item.quantity;
-    totals.profitPaise += net - unitCost * item.quantity;
-  }
-}
-
 export class ShopSalesReportsService {
-  /** Online and POS sales for a day (`date`, default today) or the days `from` through `to`. */
+  /** Online, POS and Accounts invoice sales for a day (`date`, default today) or the days `from` through `to`. */
   async summary(websiteId: string, query: { date?: string; from?: string; to?: string }, actor: AuthUser): Promise<SalesSummary> {
     await openShopForAdmin(websiteId, actor);
     const range = reportDays(query, shopToday())!;
@@ -102,6 +70,7 @@ export class ShopSalesReportsService {
 
     const online = emptyTotals();
     const pos = emptyTotals();
+    const accounts = emptyTotals();
     const fulfilment = { toFulfil: 0, shipped: 0, delivered: 0 };
     const byPayment: SalesSummary["byPayment"] = {
       online: { count: 0, totalPaise: 0 },
@@ -109,12 +78,15 @@ export class ShopSalesReportsService {
       upi: { count: 0, totalPaise: 0 },
       card: { count: 0, totalPaise: 0 },
       razorpay_qr: { count: 0, totalPaise: 0 },
+      accounts: { count: 0, totalPaise: 0 },
     };
     const refunds = { count: 0, totalPaise: 0 };
 
     for (const order of orders) {
       const isPos = order.channel === ShopOrderChannel.POS;
-      const totals = isPos ? pos : online;
+      const isInvoice = order.channel === ShopOrderChannel.ACCOUNTS;
+      const totals = isPos ? pos : isInvoice ? accounts : online;
+      // Unpaid invoices, like unpaid orders, aren't sales yet.
       if (!order.paidAt) continue;
 
       if (order.refundStatus === ShopRefundStatus.PROCESSED) {
@@ -124,20 +96,22 @@ export class ShopSalesReportsService {
       if (order.status === ShopOrderStatus.CANCELLED) totals.cancelledCount += 1;
       if (order.status === ShopOrderStatus.RETURNED) {
         totals.returnedCount += 1;
-        totals.returnedPaise += order.totalPaise;
+        totals.returnedPaise += orderValuePaise(order);
       }
       if (NOT_A_SALE.has(order.status)) continue;
 
       totals.ordersCount += 1;
       // A gift card is money taken earlier: the sale counts when the card is spent on this order.
-      totals.revenuePaise += order.totalPaise + order.giftCardPaise;
+      totals.revenuePaise += orderValuePaise(order);
       // Coupons, till discounts and loyalty points.
       totals.discountPaise += (order.discountPaise ?? 0) + order.loyaltyDiscountPaise;
       totals.deliveryPaise += order.deliveryPaise;
       totals.itemsSold += order.items.reduce((sum, item) => sum + item.quantity, 0);
       addProfit(totals, order);
 
-      const method: "online" | PosPaymentMethodLabel | null = isPos
+      const method: "online" | "accounts" | PosPaymentMethodLabel | null = isInvoice
+        ? "accounts"
+        : isPos
         ? order.posPaymentMethod
           ? (order.posPaymentMethod.toLowerCase() as PosPaymentMethodLabel)
           : null
@@ -147,7 +121,7 @@ export class ShopSalesReportsService {
         byPayment[method].totalPaise += order.totalPaise;
       }
 
-      if (!isPos) {
+      if (!isPos && !isInvoice) {
         if (order.status === ShopOrderStatus.PAID || order.status === ShopOrderStatus.PROCESSING) fulfilment.toFulfil += 1;
         else if (order.status === ShopOrderStatus.SHIPPED) fulfilment.shipped += 1;
         else if (order.status === ShopOrderStatus.DELIVERED) fulfilment.delivered += 1;
@@ -156,7 +130,7 @@ export class ShopSalesReportsService {
     }
 
     const total = emptyTotals();
-    for (const key of Object.keys(total) as (keyof SalesChannelTotals)[]) total[key] = online[key] + pos[key];
+    for (const key of Object.keys(total) as (keyof SalesChannelTotals)[]) total[key] = online[key] + pos[key] + accounts[key];
 
     return {
       from: range.from,
@@ -164,6 +138,7 @@ export class ShopSalesReportsService {
       total: withAverage(total),
       online: withAverage(online),
       pos: withAverage(pos),
+      accounts: withAverage(accounts),
       fulfilment,
       byPayment,
       refunds,

@@ -3,7 +3,7 @@ import { AppError } from "../../../common/errors/AppError.js";
 import { prisma } from "../../../config/prisma.js";
 import { Prisma, ShopOrderStatus } from "../../../generated/prisma/client.js";
 import type { AuthUser } from "../../../common/middleware/authenticate.js";
-import { scopeFor } from "../../websites/services/website.service.js";
+import { openStockForAdmin } from "./shop-admin-access.js";
 import { purgeShopPages } from "./shop-cache.js";
 import { refundStatusLabel } from "./shop-checkout.service.js";
 import { readOptionSets, schoolFees } from "./shop.service.js";
@@ -13,7 +13,8 @@ const PAGE_SIZE = 40;
 /** Stock list page size when none is asked for (the validator allows 5, 10, 25, 50 or 100). */
 const DEFAULT_LIST_PAGE_SIZE = 50;
 
-export type InventoryQuery = { search?: string; page?: number; pageSize?: number };
+/** `maxQuantity` keeps only variants with that many units or fewer (low stock). */
+export type InventoryQuery = { search?: string; page?: number; pageSize?: number; maxQuantity?: number };
 
 export type InventoryOption = { name: string; value: string };
 
@@ -85,19 +86,9 @@ export type InventoryLogPage = {
 };
 
 export class ShopInventoryService {
-  /** Checks the actor may change this website's stock (shop allowed and turned on). */
+  /** Checks the actor may change this website's stock (shop turned on, or the Accounts module). */
   async openShop(websiteId: string, actor: AuthUser): Promise<void> {
-    const website = await prisma.website.findFirst({
-      where: { id: websiteId, ...scopeFor(actor) },
-      select: { id: true, shopEnabled: true, client: { select: { shopFeatureEnabled: true } } },
-    });
-    if (!website) throw new AppError(404, "Website not found", "WEBSITE_NOT_FOUND");
-    if (!website.client.shopFeatureEnabled) {
-      throw new AppError(403, "Shop isn't available for this company yet.", "SHOP_NOT_ALLOWED");
-    }
-    if (!website.shopEnabled) {
-      throw new AppError(403, "Turn the shop on before changing stock.", "SHOP_OFF");
-    }
+    await openStockForAdmin(websiteId, actor, "accounts.stock");
   }
 
   /** One page of variants, A–Z by product, matching `search` in product, variant, category, SKU or barcode. */
@@ -109,7 +100,8 @@ export class ShopInventoryService {
     // School fees have no stock to count. Institute seats do, so those stay in this list.
     const fees = await schoolFees(websiteId);
     const where: Prisma.ProductVariantWhereInput = {
-      product: { websiteId, ...(fees ? { OR: [{ categoryId: null }, { category: fees }] } : {}) },
+      product: { websiteId, isService: false, ...(fees ? { OR: [{ categoryId: null }, { category: fees }] } : {}) },
+      ...(query.maxQuantity !== undefined ? { quantity: { lte: query.maxQuantity } } : {}),
       ...(needle
         ? {
             OR: [
@@ -226,7 +218,7 @@ export class ShopInventoryService {
   ): Promise<InventoryRow> {
     await this.openShop(websiteId, actor);
     const variant = await prisma.productVariant.findFirst({
-      where: { id: variantId, product: { websiteId } },
+      where: { id: variantId, product: { websiteId, isService: false } },
       include: {
         product: { select: { id: true, name: true, clientId: true, websiteId: true, optionSets: true, category: { select: { name: true } } } },
       },

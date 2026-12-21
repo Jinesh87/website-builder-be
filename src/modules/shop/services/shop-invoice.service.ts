@@ -1,24 +1,14 @@
 import { AppError } from "../../../common/errors/AppError.js";
-import { env } from "../../../config/env.js";
 import type { AuthUser } from "../../../common/middleware/authenticate.js";
 import { prisma } from "../../../config/prisma.js";
-import type { Prisma } from "../../../generated/prisma/client.js";
+import { ShopOrderChannel, type Prisma } from "../../../generated/prisma/client.js";
+import { invoiceStatus } from "../../accounts/utils/accounts-dues.js";
+import { invoiceBuyerLines } from "../../accounts/utils/invoice-buyer.js";
+import { accountsInvoiceNotes } from "../../accounts/utils/invoice-notes.js";
 import { orderBuyer } from "../utils/shop-order-buyer.js";
 import { openShopForAdmin } from "./shop-admin-access.js";
-import {
-  isShopInvoiceLayout,
-  renderShopInvoiceHtml,
-  type ShopInvoiceItem,
-} from "../utils/shop-invoice-layouts.js";
-
-function mediaUrl(id: string | null | undefined): string | null {
-  return id ? `${env.API_PUBLIC_URL}/api/media/files/${id}` : null;
-}
-
-function formatDate(iso: Date | null | undefined): string | null {
-  if (!iso) return null;
-  return iso.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
-}
+import { renderShopInvoiceHtml, type ShopInvoiceItem } from "../utils/shop-invoice-layouts.js";
+import { invoiceDate, invoiceSeller } from "./shop-invoice-seller.js";
 
 function addressLines(address: unknown): string[] {
   if (!address || typeof address !== "object" || Array.isArray(address)) return [];
@@ -39,6 +29,7 @@ const POS_PAYMENT_LABEL: Record<string, string> = {
   UPI: "UPI",
   CARD: "Card",
   RAZORPAY_QR: "UPI (Razorpay QR)",
+  BANK: "Bank transfer",
 };
 
 export type RenderedInvoice = { html: string; filename: string };
@@ -52,56 +43,39 @@ export class ShopInvoiceService {
   /** Any order's invoice, for the shop owner (orders screen and POS). */
   async renderStoreInvoice(websiteId: string, orderId: string, actor: AuthUser): Promise<RenderedInvoice> {
     await openShopForAdmin(websiteId, actor);
-    return this.render(websiteId, { id: orderId, websiteId });
+    return this.render(websiteId, { id: orderId, websiteId, channel: { not: ShopOrderChannel.ACCOUNTS } });
+  }
+
+  /** An invoice made in Accounts: works without a shop and before payment. The caller checks access. */
+  renderAccountsInvoice(websiteId: string, orderId: string): Promise<RenderedInvoice> {
+    return this.render(websiteId, { id: orderId, websiteId, channel: ShopOrderChannel.ACCOUNTS });
   }
 
   private async render(websiteId: string, where: Prisma.ShopOrderWhereInput): Promise<RenderedInvoice> {
-    const [order, website, design] = await Promise.all([
+    const [order, from] = await Promise.all([
       prisma.shopOrder.findFirst({
         where,
         include: {
           items: { orderBy: { productName: "asc" } },
           customer: { select: { fullName: true, email: true } },
+          accountsPayments: { orderBy: [{ paidOn: "asc" }, { createdAt: "asc" }] },
         },
       }),
-      prisma.website.findUnique({
-        where: { id: websiteId },
-        select: {
-          name: true,
-          businessName: true,
-          address: true,
-          contactEmail: true,
-          contactPhone: true,
-          gstin: true,
-          logoMediaId: true,
-          shopEnabled: true,
-          client: { select: { businessName: true, shopFeatureEnabled: true } },
-        },
-      }),
-      prisma.shopInvoiceDesign.findUnique({ where: { websiteId } }),
+      invoiceSeller(websiteId),
     ]);
 
-    if (!website) throw new AppError(404, "Website not found", "WEBSITE_NOT_FOUND");
-    if (!website.client.shopFeatureEnabled || !website.shopEnabled) {
-      throw new AppError(403, "Shop isn't available.", "SHOP_OFF");
-    }
+    if (!from) throw new AppError(404, "Website not found", "WEBSITE_NOT_FOUND");
+    const isAccounts = order?.channel === ShopOrderChannel.ACCOUNTS;
+    if (!isAccounts && !from.shopOn) throw new AppError(403, "Shop isn't available.", "SHOP_OFF");
     if (!order) throw new AppError(404, "Order not found.", "ORDER_NOT_FOUND");
-    if (!order.paidAt) {
+    if (!order.paidAt && !isAccounts) {
       throw new AppError(400, "Invoice is available after payment.", "INVOICE_UNAVAILABLE");
     }
 
-    const companyName =
-      website.businessName?.trim() ||
-      website.client.businessName?.trim() ||
-      website.name.trim() ||
-      "Shop";
-    const companyAddress = website.address?.trim() || "";
-    const layout = design && isShopInvoiceLayout(design.layout) ? design.layout : "classic";
-    const showLogo = design?.showLogo ?? true;
-    const logoUrl = showLogo ? mediaUrl(design?.logoMediaId ?? website.logoMediaId) : null;
-    const invoiceNumber = `INV-${order.number}`;
-    const statusLabel =
-      order.status === "RETURNED"
+    const invoiceNumber = order.invoiceNumber ?? `INV-${order.number}`;
+    const statusLabel = isAccounts
+      ? { cancelled: "Cancelled", paid: "Paid", partial: "Partly paid", unpaid: "Unpaid" }[invoiceStatus(order)]
+      : order.status === "RETURNED"
         ? "Returned"
         : order.status === "CANCELLED"
           ? "Cancelled"
@@ -123,25 +97,24 @@ export class ShopInvoiceService {
 
     const buyer = orderBuyer(order);
     const html = renderShopInvoiceHtml({
-      layout,
-      logoUrl,
-      companyName,
-      companyAddress: companyAddress || "—",
-      companyEmail: website.contactEmail,
-      companyPhone: website.contactPhone,
-      companyGstin: website.gstin?.trim() || null,
+      ...from.seller,
       invoiceNumber,
-      orderDate: formatDate(order.createdAt) || "",
-      paidAt: formatDate(order.paidAt),
+      orderDate: invoiceDate(order.createdAt) || "",
+      paidAt: invoiceDate(order.paidAt),
       statusLabel,
       refundLabel,
       customerName: buyer.fullName || "Customer",
       customerEmail: buyer.email ?? "",
-      shippingLines: order.channel === "POS" ? posLines(order, buyer.phone) : addressLines(order.shippingAddress),
+      shippingLines: isAccounts
+        ? invoiceBuyerLines(order.posCustomer)
+        : order.channel === "POS"
+          ? posLines(order, buyer.phone)
+          : addressLines(order.shippingAddress),
       items: [
         ...order.items.map((item) => ({
           productName: item.productName,
-          variantName: item.variantName,
+          // One-size items made in Accounts have no variant worth printing.
+          variantName: isAccounts && item.variantName === "Standard" ? "" : item.variantName,
           quantity: item.quantity,
           unitPricePaise: item.unitPricePaise,
           lineTotalPaise: item.lineTotalPaise,
@@ -153,9 +126,11 @@ export class ShopInvoiceService {
       ],
       totalPaise: order.totalPaise,
       currency: order.currency,
+      notes: isAccounts ? accountsInvoiceNotes(order) : undefined,
     });
 
-    return { html, filename: `invoice-${order.number}.pdf` };
+    // Prefixes may hold a slash (26-27/0001), which a file name can't.
+    return { html, filename: `invoice-${(order.invoiceNumber ?? String(order.number)).replace(/[^A-Za-z0-9-]+/g, "-")}.pdf` };
   }
 }
 

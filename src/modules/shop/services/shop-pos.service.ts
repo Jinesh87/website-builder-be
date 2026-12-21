@@ -18,11 +18,10 @@ import type {
   PosSaleResult,
 } from "../types/shop-pos.types.js";
 import type { PosCustomerDetails } from "../utils/shop-order-buyer.js";
-import { nextOrderNumber, priceOrderLine } from "../utils/shop-order-pricing.js";
+import { nextOrderNumber } from "../utils/shop-order-pricing.js";
 import { recordOrderStatusEvent } from "../utils/shop-order-timeline.js";
 import { razorpayErrorMessage, recordPaymentLog } from "../utils/shop-payment-log.js";
 import {
-  getReservedQty,
   releaseStockForOrder,
   reserveStockForOrder,
   SHOP_STOCK_HOLD_TTL_SECONDS,
@@ -33,6 +32,7 @@ import { purgeShopPages } from "./shop-cache.js";
 import { deductStockOnce, shopCheckoutService } from "./shop-checkout.service.js";
 import { ORDER_VIEW_INCLUDE, toView } from "./shop-order-view.js";
 import { shopRazorpayAuth } from "./shop-razorpay-auth.js";
+import { priceSaleLines, saleDiscount, saleOrderItems, type SaleLine } from "./shop-sale-lines.js";
 import { isQrNotEnabledError, recordQrCodesStatus } from "./shop-razorpay-qr-status.js";
 
 const METHOD_FROM_LABEL: Record<PosPaymentMethodLabel, ShopPosPaymentMethod> = {
@@ -47,22 +47,11 @@ const METHOD_NAME: Record<ShopPosPaymentMethod, string> = {
   UPI: "UPI",
   CARD: "Card",
   RAZORPAY_QR: "Razorpay UPI QR",
+  BANK: "Bank transfer",
 };
 
 /** Razorpay won't take less than ₹1. */
 const MIN_RAZORPAY_PAISE = 100;
-
-type PricedLine = {
-  productId: string;
-  variantId: string;
-  productName: string;
-  variantName: string;
-  quantity: number;
-  onHand: number;
-  /** Base (cost) price per unit, snapshotted onto the order item. */
-  unitCostPaise: number | null;
-  pricing: ReturnType<typeof priceOrderLine>;
-};
 
 type PosOrder = Prisma.ShopOrderGetPayload<{ include: typeof ORDER_VIEW_INCLUDE }>;
 
@@ -102,10 +91,10 @@ export class ShopPosService {
   async createSale(websiteId: string, input: PosSaleInput, actor: AuthUser): Promise<PosSaleResult> {
     await openPosForAdmin(websiteId, actor);
     const method = METHOD_FROM_LABEL[input.payment.method];
-    const lines = await this.priceLines(websiteId, input.items);
+    const lines = await priceSaleLines(websiteId, input.items);
 
     const listAmountPaise = lines.reduce((sum, line) => sum + line.pricing.lineTotal, 0);
-    const discountPaise = discountOf(input.discount, listAmountPaise);
+    const discountPaise = saleDiscount(input.discount, listAmountPaise);
     const totalPaise = listAmountPaise - discountPaise;
 
     const cashReceivedPaise = method === ShopPosPaymentMethod.CASH ? (input.payment.cashReceivedPaise ?? totalPaise) : null;
@@ -140,20 +129,7 @@ export class ShopPosService {
       totalPaise,
       ...(discountPaise > 0 ? { listAmountPaise, discountPaise } : {}),
       items: {
-        create: lines.map((line) => ({
-          productId: line.productId,
-          variantId: line.variantId,
-          productName: line.productName,
-          variantName: line.variantName,
-          unitPricePaise: line.pricing.unitPayable,
-          quantity: line.quantity,
-          lineTotalPaise: line.pricing.lineTotal,
-          gstPercent: line.pricing.gst.gstPercent,
-          priceIncludesGst: line.pricing.gst.priceIncludesGst,
-          taxablePaise: line.pricing.taxablePaise,
-          gstPaise: line.pricing.gstPaise,
-          unitCostPaise: line.unitCostPaise,
-        })),
+        create: saleOrderItems(lines),
       },
     } satisfies Omit<Prisma.ShopOrderUncheckedCreateInput, "number">;
 
@@ -224,55 +200,6 @@ export class ShopPosService {
       order: toView(order),
       qr: { imageUrl: null, expiresAt: qrExpiresAt(order).toISOString(), state: qrStateOf(order) },
     };
-  }
-
-  /** Prices the cart and checks stock; duplicate variants are merged. */
-  private async priceLines(websiteId: string, items: PosSaleInput["items"]): Promise<PricedLine[]> {
-    const quantities = new Map<string, number>();
-    for (const item of items) quantities.set(item.variantId, (quantities.get(item.variantId) ?? 0) + item.quantity);
-
-    const variants = await prisma.productVariant.findMany({
-      where: { id: { in: [...quantities.keys()] }, product: { websiteId } },
-      include: {
-        product: {
-          select: {
-            id: true,
-            name: true,
-            gstPercent: true,
-            priceIncludesGst: true,
-            website: { select: { shopGstPercent: true, shopPriceIncludesGst: true } },
-          },
-        },
-      },
-    });
-    if (variants.length !== quantities.size) {
-      throw new AppError(400, "An item in the cart is no longer for sale. Refresh the products.", "VARIANT_NOT_FOUND");
-    }
-
-    const lines: PricedLine[] = [];
-    for (const variant of variants) {
-      const quantity = quantities.get(variant.id)!;
-      const available = variant.quantity - (await getReservedQty(websiteId, variant.id));
-      if (quantity > available) {
-        const label = `${variant.product.name} (${variant.name})`;
-        throw new AppError(
-          400,
-          available > 0 ? `Only ${available} of ${label} available.` : `${label} is out of stock.`,
-          "INSUFFICIENT_STOCK",
-        );
-      }
-      lines.push({
-        productId: variant.product.id,
-        variantId: variant.id,
-        productName: variant.product.name,
-        variantName: variant.name,
-        quantity,
-        onHand: variant.quantity,
-        unitCostPaise: variant.costPaise,
-        pricing: priceOrderLine(variant.product, variant.product.website, variant.pricePaise, quantity),
-      });
-    }
-    return lines;
   }
 
   /** Links an existing shop account (picked, or matched by email); otherwise keeps the typed walk-in details. */
@@ -352,7 +279,7 @@ export class ShopPosService {
   /** Razorpay QR: creates the pending sale, holds its stock and shows a single-use QR for the exact total. */
   private async startQrSale(
     base: Omit<Prisma.ShopOrderUncheckedCreateInput, "number">,
-    lines: PricedLine[],
+    lines: SaleLine[],
     auth: RazorpayAuth,
   ): Promise<PosSaleResult> {
     const websiteId = base.websiteId;
@@ -499,17 +426,6 @@ export class ShopPosService {
     }
     await releaseStockForOrder(order.websiteId, order.id, order.items);
   }
-}
-
-/** Whole paise, never more than the cart. */
-function discountOf(discount: PosSaleInput["discount"], listAmountPaise: number): number {
-  if (!discount || discount.value <= 0) return 0;
-  const amount =
-    discount.type === "percent" ? Math.round((listAmountPaise * Math.min(100, discount.value)) / 100) : Math.round(discount.value);
-  if (amount > listAmountPaise) {
-    throw new AppError(400, "The discount is more than the cart total.", "DISCOUNT_TOO_HIGH");
-  }
-  return amount;
 }
 
 export const shopPosService = new ShopPosService();

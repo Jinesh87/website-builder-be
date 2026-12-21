@@ -31,16 +31,19 @@ export type SalesSummary = {
   total: SalesChannelTotals;
   online: SalesChannelTotals;
   pos: SalesChannelTotals;
+  /** Paid invoices made in the Accounts module. */
+  accounts: SalesChannelTotals;
   /** Online orders by where they are in fulfilment. */
   fulfilment: { toFulfil: number; shipped: number; delivered: number };
   /** Revenue by how it was paid; online orders are all paid through Razorpay checkout. */
-  byPayment: Record<"online" | PosPaymentMethodLabel, { count: number; totalPaise: number }>;
+  byPayment: Record<"online" | "accounts" | PosPaymentMethodLabel, { count: number; totalPaise: number }>;
   /** Refunds Razorpay has processed for orders in this period. */
   refunds: { count: number; totalPaise: number };
 };
 
 export type SalesReportOrder = {
-  number: number;
+  /** Order number (#1001) or an invoice's own number (INV-A0001). */
+  number: string;
   date: string;
   channel: string;
   status: string;
@@ -61,7 +64,9 @@ export type SalesReport = {
   websiteName: string;
   from: string;
   to: string;
-  figures: { label: string; money: boolean; online: number; pos: number; total: number }[];
+  figures: { label: string; money: boolean; online: number; pos: number; accounts: number; total: number }[];
+  /** False when the period has no Accounts invoices, so the report leaves that column out. */
+  hasAccounts: boolean;
   payments: { label: string; count: number; totalPaise: number }[];
   refunds: { count: number; totalPaise: number };
   fulfilment: { toFulfil: number; shipped: number; delivered: number };

@@ -32,7 +32,7 @@ export async function openLoyaltyForAdmin(websiteId: string, actor: AuthUser) {
   });
   if (!website) throw new AppError(404, "Website not found", "WEBSITE_NOT_FOUND");
   if (!website.client.loyaltyFeatureEnabled || !website.client.shopFeatureEnabled) {
-    throw new AppError(403, "Loyalty points aren't available for this company yet.", "LOYALTY_NOT_ALLOWED");
+    throw new AppError(403, "Loyalty points are turned off. You can turn them on under Apps.", "LOYALTY_NOT_ALLOWED");
   }
   return website;
 }

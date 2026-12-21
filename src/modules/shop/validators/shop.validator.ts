@@ -234,6 +234,7 @@ export const shopInventoryQuerySchema = Joi.object({
   search: Joi.string().trim().max(120).allow("").optional(),
   page: Joi.number().integer().min(1).default(1),
   pageSize: Joi.number().integer().valid(5, 10, 25, 50, 100).default(50),
+  maxQuantity: Joi.number().integer().min(0).max(1_000_000).optional(),
 });
 
 export const shopInventoryLogQuerySchema = Joi.object({
@@ -276,7 +277,7 @@ const shopOrderStatus = Joi.string()
 
 export const shopOrderQuerySchema = Joi.object({
   search: Joi.string().trim().max(120).allow("").optional(),
-  channel: Joi.string().valid("online", "pos").optional(),
+  channel: Joi.string().valid("online", "pos", "accounts").optional(),
   /** Orders placed on this day (IST), YYYY-MM-DD. */
   date: Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/).optional().messages({ "string.pattern.base": "Use YYYY-MM-DD" }),
   /** Orders placed from this day through `to` (IST, inclusive). */

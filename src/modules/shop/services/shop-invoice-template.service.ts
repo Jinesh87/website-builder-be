@@ -3,7 +3,7 @@ import type { AuthUser } from "../../../common/middleware/authenticate.js";
 import { env } from "../../../config/env.js";
 import { prisma } from "../../../config/prisma.js";
 import { MediaKind } from "../../../generated/prisma/client.js";
-import { scopeFor } from "../../websites/services/website.service.js";
+import { openStockForAdmin } from "./shop-admin-access.js";
 import {
   isShopInvoiceLayout,
   SHOP_INVOICE_LAYOUTS,
@@ -54,25 +54,8 @@ function defaultDesign(websiteLogoId: string | null): ShopInvoiceDesignView {
 }
 
 export class ShopInvoiceTemplateService {
-  private async openShop(websiteId: string, actor: AuthUser) {
-    const website = await prisma.website.findFirst({
-      where: { id: websiteId, ...scopeFor(actor) },
-      select: {
-        id: true,
-        clientId: true,
-        logoMediaId: true,
-        shopEnabled: true,
-        client: { select: { shopFeatureEnabled: true } },
-      },
-    });
-    if (!website) throw new AppError(404, "Website not found", "WEBSITE_NOT_FOUND");
-    if (!website.client.shopFeatureEnabled) {
-      throw new AppError(403, "Shop isn't available for this company yet.", "SHOP_NOT_ALLOWED");
-    }
-    if (!website.shopEnabled) {
-      throw new AppError(403, "Turn the shop on before managing invoice templates.", "SHOP_OFF");
-    }
-    return website;
+  private openShop(websiteId: string, actor: AuthUser) {
+    return openStockForAdmin(websiteId, actor);
   }
 
   layouts(): ShopInvoiceLayoutOption[] {

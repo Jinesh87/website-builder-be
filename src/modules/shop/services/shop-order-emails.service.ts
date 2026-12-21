@@ -117,7 +117,7 @@ export class ShopOrderEmailsService {
     });
     if (!website) throw new AppError(404, "Website not found", "WEBSITE_NOT_FOUND");
     if (!website.client.shopFeatureEnabled) {
-      throw new AppError(403, "Shop isn't available for this company yet.", "SHOP_NOT_ALLOWED");
+      throw new AppError(403, "The shop isn't installed. You can install it under Apps.", "SHOP_NOT_ALLOWED");
     }
     if (!website.shopEnabled) {
       throw new AppError(403, "Turn the shop on before managing order emails.", "SHOP_OFF");

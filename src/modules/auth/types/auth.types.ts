@@ -26,6 +26,9 @@ export type PublicUser = {
     /** Super Admin switches: AI chatbot and newsletter (show their menus). */
     chatbotFeatureEnabled: boolean;
     newsletterFeatureEnabled: boolean;
+    accountsFeatureEnabled: boolean;
+    /** Keys of every module and submodule that is on, e.g. "accounts.reports". */
+    activeModules: string[];
   } | null;
   createdAt: string;
 };

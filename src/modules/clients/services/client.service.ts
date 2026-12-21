@@ -9,7 +9,6 @@ import { revokePasswordResetToken } from "../../auth/utils/password-reset.js";
 import { emailTaken } from "../../auth/utils/login-email.js";
 import { adminConsent } from "../../whatsapp/services/whatsapp-consent.js";
 import { signOutCompanyStaff } from "../../team/services/staff-company.js";
-import { purgeWebsitePages } from "../../websites/services/purge-website-pages.js";
 import type {
   ClientDetailsInput,
   ClientListQuery,
@@ -46,14 +45,6 @@ function toView(client: ClientWithOwner): ClientView {
     address: client.address,
     otherEmails: client.otherEmails,
     source: client.source,
-    shopFeatureEnabled: client.shopFeatureEnabled,
-    appointmentsFeatureEnabled: client.appointmentsFeatureEnabled,
-    chatbotFeatureEnabled: client.chatbotFeatureEnabled,
-    languagesFeatureEnabled: client.languagesFeatureEnabled,
-    newsletterFeatureEnabled: client.newsletterFeatureEnabled,
-    supportTicketsFeatureEnabled: client.supportTicketsFeatureEnabled,
-    loyaltyFeatureEnabled: client.loyaltyFeatureEnabled,
-    giftCardFeatureEnabled: client.giftCardFeatureEnabled,
     createdAt: client.createdAt.toISOString(),
     updatedAt: client.updatedAt.toISOString(),
     owner: owner
@@ -156,79 +147,6 @@ export class ClientService {
     logger.info({ clientId: client.id, actorId }, "Client created by Super Admin");
 
     return { client: toView(client) };
-  }
-
-  async setShopFeature(id: string, shopFeatureEnabled: boolean, actorId: string): Promise<ClientView> {
-    await this.findOrThrow(id);
-    await prisma.client.update({ where: { id }, data: { shopFeatureEnabled } });
-    logger.info({ clientId: id, actorId, shopFeatureEnabled }, "Client shop feature updated");
-    return this.get(id);
-  }
-
-  async setAppointmentsFeature(id: string, appointmentsFeatureEnabled: boolean, actorId: string): Promise<ClientView> {
-    await this.findOrThrow(id);
-    await prisma.client.update({ where: { id }, data: { appointmentsFeatureEnabled } });
-    logger.info({ clientId: id, actorId, appointmentsFeatureEnabled }, "Client appointments feature updated");
-    return this.get(id);
-  }
-
-  async setChatbotFeature(id: string, chatbotFeatureEnabled: boolean, actorId: string): Promise<ClientView> {
-    await this.findOrThrow(id);
-    await prisma.client.update({ where: { id }, data: { chatbotFeatureEnabled } });
-    logger.info({ clientId: id, actorId, chatbotFeatureEnabled }, "Client chatbot feature updated");
-    // The widget is in cached live pages; turning the feature off must take it off every site now.
-    const websites = await prisma.website.findMany({ where: { clientId: id, chatbot: { enabled: true } }, select: { id: true } });
-    for (const website of websites) purgeWebsitePages(website.id, "chatbot feature");
-    return this.get(id);
-  }
-
-  async setLanguagesFeature(id: string, languagesFeatureEnabled: boolean, actorId: string): Promise<ClientView> {
-    await this.findOrThrow(id);
-    await prisma.client.update({ where: { id }, data: { languagesFeatureEnabled } });
-    logger.info({ clientId: id, actorId, languagesFeatureEnabled }, "Client languages feature updated");
-    // The language switcher is in cached live pages; turning the feature off must take it off every site now.
-    const websites = await prisma.website.findMany({
-      where: { clientId: id, languageConfig: { languages: { isEmpty: false } } },
-      select: { id: true },
-    });
-    for (const website of websites) purgeWebsitePages(website.id, "languages feature");
-    return this.get(id);
-  }
-
-  /** Newsletter signup boxes read this when a visitor subscribes, so live pages need no refresh. */
-  async setNewsletterFeature(id: string, newsletterFeatureEnabled: boolean, actorId: string): Promise<ClientView> {
-    await this.findOrThrow(id);
-    await prisma.client.update({ where: { id }, data: { newsletterFeatureEnabled } });
-    logger.info({ clientId: id, actorId, newsletterFeatureEnabled }, "Client newsletter feature updated");
-    return this.get(id);
-  }
-
-  /** Loyalty points (Shop → Loyalty points). Off stops earning and using points; balances are kept. */
-  async setLoyaltyFeature(id: string, loyaltyFeatureEnabled: boolean, actorId: string): Promise<ClientView> {
-    await this.findOrThrow(id);
-    await prisma.client.update({ where: { id }, data: { loyaltyFeatureEnabled } });
-    logger.info({ clientId: id, actorId, loyaltyFeatureEnabled }, "Client loyalty points feature updated");
-    return this.get(id);
-  }
-
-  /** Gift cards (Shop → Gift cards). Off stops selling and accepting cards; balances are kept. */
-  async setGiftCardFeature(id: string, giftCardFeatureEnabled: boolean, actorId: string): Promise<ClientView> {
-    await this.findOrThrow(id);
-    await prisma.client.update({ where: { id }, data: { giftCardFeatureEnabled } });
-    logger.info({ clientId: id, actorId, giftCardFeatureEnabled }, "Client gift cards feature updated");
-    return this.get(id);
-  }
-
-  /** Support tickets and the Team page; staff keep their logins while off but can do nothing. */
-  async setSupportTicketsFeature(id: string, supportTicketsFeatureEnabled: boolean, actorId: string): Promise<ClientView> {
-    await this.findOrThrow(id);
-    await prisma.client.update({ where: { id }, data: { supportTicketsFeatureEnabled } });
-    logger.info({ clientId: id, actorId, supportTicketsFeatureEnabled }, "Client support tickets feature updated");
-    // Live pages carry the ticket forms' website id and the My tickets page only while tickets are open,
-    // so switching the feature must refresh every site that has tickets turned on.
-    const websites = await prisma.website.findMany({ where: { clientId: id, supportDesk: { enabled: true } }, select: { id: true } });
-    for (const website of websites) purgeWebsitePages(website.id, "support tickets feature");
-    return this.get(id);
   }
 
   async update(id: string, input: ClientDetailsInput, actorId: string): Promise<ClientView> {

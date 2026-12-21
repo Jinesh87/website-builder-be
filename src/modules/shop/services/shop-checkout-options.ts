@@ -1,4 +1,5 @@
 import { AppError } from "../../../common/errors/AppError.js";
+import { moduleActive, moduleStateSelect } from "../../client-modules/utils/module-state.js";
 import { prisma } from "../../../config/prisma.js";
 import { listDeliverySlots, parseDeliverySlots, type DeliverySlotOption } from "../utils/shop-delivery-slots.js";
 import { giftCardSettingsService } from "../../shop-gift-cards/services/gift-card-settings.service.js";
@@ -26,7 +27,7 @@ export async function getShopCheckoutOptions(websiteId: string, now = new Date()
       shopCodEnabled: true,
       shopDeliverySlots: true,
       shopDeliveryAreas: true,
-      client: { select: { shopFeatureEnabled: true } },
+      client: { select: { shopFeatureEnabled: true, ...moduleStateSelect } },
     },
   });
   if (!website?.shopEnabled || !website.client.shopFeatureEnabled) {
@@ -35,7 +36,7 @@ export async function getShopCheckoutOptions(websiteId: string, now = new Date()
   const config = parseDeliverySlots(website.shopDeliverySlots);
   const deliverySlots = config ? listDeliverySlots(config, now) : null;
   return {
-    cod: website.shopCodEnabled,
+    cod: website.shopCodEnabled && moduleActive(website.client, "shop.cod"),
     deliverySlots,
     nextSlot: deliverySlots?.find((slot) => slot.available) ?? null,
     areas: readDeliveryAreas(website.shopDeliveryAreas),

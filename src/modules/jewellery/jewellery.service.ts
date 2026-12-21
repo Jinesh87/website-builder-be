@@ -92,7 +92,7 @@ export const jewelleryService = {
    * designs, each design linked to the sample shop product of the same name.
    */
   async seedWebsite(websiteId: string, seed: { collections: JewelleryCollection[]; portfolio: JewelleryProjectSeed[] }): Promise<void> {
-    const products = await prisma.product.findMany({ where: { websiteId }, select: { id: true, name: true } });
+    const products = await prisma.product.findMany({ where: { websiteId, isService: false }, select: { id: true, name: true } });
     const byName = new Map(products.map((p) => [p.name.toLowerCase(), p.id]));
     const portfolio: JewelleryProject[] = seed.portfolio.map(({ productName, ...p }) => ({
       ...structuredClone(p),
