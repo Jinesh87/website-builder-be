@@ -9,7 +9,7 @@ import { AppError } from "../../../common/errors/AppError.js";
 import type { AuthUser } from "../../../common/middleware/authenticate.js";
 import { logger } from "../../../config/logger.js";
 import { prisma } from "../../../config/prisma.js";
-import { appointmentsSwitch } from "./website-feature-switch.js";
+import { appointmentsSwitch, checkShopExtras } from "./website-feature-switch.js";
 import { createTemplateProducts } from "./template-shop-products.js";
 import {
   Prisma,
@@ -52,6 +52,7 @@ import type {
 import type { GenerationView } from "../types/website-generation.types.js";
 import { SUBDOMAIN_PATTERN } from "../validators/website.validator.js";
 import { liveSiteEngineService } from "./live-site-engine.service.js";
+import { activeModules, moduleStateSelect } from "../../client-modules/utils/module-state.js";
 import { buildPublishSnapshot } from "./publish-snapshot.js";
 import { liftSiteChrome } from "./site-chrome.js";
 import { ensureTemplateStudio } from "./template-studio.js";
@@ -64,7 +65,7 @@ const templeSchedule = (schedule: TempleSchedule) => structuredClone(schedule) a
 
 
 const summaryInclude = {
-  client: { select: { businessName: true, isInternal: true, shopFeatureEnabled: true, appointmentsFeatureEnabled: true, chatbotFeatureEnabled: true, languagesFeatureEnabled: true, newsletterFeatureEnabled: true, loyaltyFeatureEnabled: true, giftCardFeatureEnabled: true, accountsFeatureEnabled: true } },
+  client: { select: { businessName: true, isInternal: true, shopFeatureEnabled: true, appointmentsFeatureEnabled: true, chatbotFeatureEnabled: true, languagesFeatureEnabled: true, newsletterFeatureEnabled: true, loyaltyFeatureEnabled: true, giftCardFeatureEnabled: true, accountsFeatureEnabled: true, ...moduleStateSelect } },
   _count: { select: { pages: true } },
   generation: true,
   hosting: {
@@ -219,6 +220,7 @@ function toSummary(website: WebsiteWithSummary, billingEnabled: boolean, reminde
     loyaltyFeatureEnabled: website.client?.loyaltyFeatureEnabled ?? false,
     giftCardFeatureEnabled: website.client?.giftCardFeatureEnabled ?? false,
     accountsFeatureEnabled: website.client?.accountsFeatureEnabled ?? false,
+    activeModules: website.client ? activeModules(website.client) : [],
     appointmentsEnabled: website.appointmentsEnabled ?? false,
     shopAllowGuestCheckout: website.shopAllowGuestCheckout ?? false,
     shopPosEnabled: website.shopPosEnabled ?? false,
@@ -986,7 +988,7 @@ export class WebsiteService {
         if (!client?.shopFeatureEnabled) {
           throw new AppError(
             403,
-            "Shop isn't available for this company yet. Ask an admin to enable it.",
+            "The shop isn't installed. You can install it under Apps.",
             "SHOP_NOT_ALLOWED",
           );
         }
@@ -994,6 +996,7 @@ export class WebsiteService {
       data.shopEnabled = input.shopEnabled;
     }
     Object.assign(data, await appointmentsSwitch(id, input));
+    await checkShopExtras(current.clientId, input);
     if (input.shopAllowGuestCheckout !== undefined) {
       data.shopAllowGuestCheckout = input.shopAllowGuestCheckout;
     }

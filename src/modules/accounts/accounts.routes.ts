@@ -3,6 +3,7 @@ import { UserRole } from "../../common/constants/roles.js";
 import { authenticate, authorize } from "../../common/middleware/authenticate.js";
 import { rateLimit } from "../../common/middleware/rate-limit.js";
 import { validate } from "../../common/middleware/validate.js";
+import { requireModule } from "../client-modules/services/require-module.js";
 import { accountsBooksRouter } from "./accounts-books.routes.js";
 import { accountsController as accounts } from "./controllers/accounts.controller.js";
 import {
@@ -29,6 +30,12 @@ const pdfLimit = rateLimit({ name: "accounts-invoice-pdf", max: 60, windowSecond
 /** Website owner: /api/websites/:id/accounts — invoices, items and purchases, with or without a shop. */
 export const accountsRouter = Router({ mergeParams: true });
 accountsRouter.use(authenticate, authorize(UserRole.SUPER_ADMIN, UserRole.CLIENT, UserRole.PARTNER));
+
+// Parts of Accounts the client can turn off under Apps.
+accountsRouter.use("/quotations", bySite, requireModule("accounts.quotations"));
+accountsRouter.use(["/purchases", "/people/suppliers"], bySite, requireModule("accounts.purchases"));
+accountsRouter.use("/expenses", bySite, requireModule("accounts.expenses"));
+accountsRouter.use("/report", bySite, requireModule("accounts.reports"));
 
 accountsRouter.get("/settings", bySite, accounts.settings);
 accountsRouter.patch("/settings", bySite, validate(accountsSettingsSchema), accounts.updateSettings);

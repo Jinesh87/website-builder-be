@@ -11,15 +11,6 @@ import {
   createClientSchema,
   listClientsQuerySchema,
   setClientPasswordSchema,
-  setShopFeatureSchema,
-  setAppointmentsFeatureSchema,
-  setChatbotFeatureSchema,
-  setLanguagesFeatureSchema,
-  setNewsletterFeatureSchema,
-  setLoyaltyFeatureSchema,
-  setAccountsFeatureSchema,
-  setGiftCardFeatureSchema,
-  setSupportTicketsFeatureSchema,
   updateClientSchema,
 } from "./validators/client.validator.js";
 
@@ -52,25 +43,6 @@ clientsRouter.get("/:id", byId, clientController.get);
 clientsRouter.get("/:id/ai-prices", byId, clientController.aiPrices);
 clientsRouter.put("/:id/ai-prices", byId, validate(updateClientPricingSchema), clientController.updateAiPrices);
 clientsRouter.patch("/:id", byId, validate(updateClientSchema), clientController.update);
-clientsRouter.patch("/:id/shop", byId, validate(setShopFeatureSchema), clientController.setShopFeature);
-clientsRouter.patch(
-  "/:id/appointments",
-  byId,
-  validate(setAppointmentsFeatureSchema),
-  clientController.setAppointmentsFeature,
-);
-clientsRouter.patch("/:id/chatbot", byId, validate(setChatbotFeatureSchema), clientController.setChatbotFeature);
-clientsRouter.patch("/:id/languages", byId, validate(setLanguagesFeatureSchema), clientController.setLanguagesFeature);
-clientsRouter.patch("/:id/newsletter", byId, validate(setNewsletterFeatureSchema), clientController.setNewsletterFeature);
-clientsRouter.patch("/:id/loyalty", byId, validate(setLoyaltyFeatureSchema), clientController.setLoyaltyFeature);
-clientsRouter.patch("/:id/gift-cards", byId, validate(setGiftCardFeatureSchema), clientController.setGiftCardFeature);
-clientsRouter.patch("/:id/accounts", byId, validate(setAccountsFeatureSchema), clientController.setAccountsFeature);
-clientsRouter.patch(
-  "/:id/support-tickets",
-  byId,
-  validate(setSupportTicketsFeatureSchema),
-  clientController.setSupportTicketsFeature,
-);
 clientsRouter.post("/:id/suspend", byId, clientController.suspend);
 clientsRouter.post("/:id/reactivate", byId, clientController.reactivate);
 clientsRouter.post(

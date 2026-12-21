@@ -37,7 +37,7 @@ class SiteLanguagesService {
     });
     if (!website) throw new AppError(404, "Website not found", "WEBSITE_NOT_FOUND");
     if (!website.client.languagesFeatureEnabled) {
-      throw new AppError(403, "Website languages aren't available for this company yet. Ask an admin to enable them.", "LANGUAGES_NOT_ALLOWED");
+      throw new AppError(403, "Website languages isn't installed. You can install it under Apps.", "LANGUAGES_NOT_ALLOWED");
     }
     return website;
   }

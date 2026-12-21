@@ -54,7 +54,7 @@ export async function openGiftCardsForAdmin(websiteId: string, actor: AuthUser) 
   });
   if (!website) throw new AppError(404, "Website not found", "WEBSITE_NOT_FOUND");
   if (!website.client.giftCardFeatureEnabled || !website.client.shopFeatureEnabled) {
-    throw new AppError(403, "Gift cards aren't available for this company yet.", "GIFT_CARDS_NOT_ALLOWED");
+    throw new AppError(403, "Gift cards are turned off. You can turn them on under Apps.", "GIFT_CARDS_NOT_ALLOWED");
   }
   return website;
 }

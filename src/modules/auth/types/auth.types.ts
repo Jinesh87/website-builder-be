@@ -27,6 +27,8 @@ export type PublicUser = {
     chatbotFeatureEnabled: boolean;
     newsletterFeatureEnabled: boolean;
     accountsFeatureEnabled: boolean;
+    /** Keys of every module and submodule that is on, e.g. "accounts.reports". */
+    activeModules: string[];
   } | null;
   createdAt: string;
 };

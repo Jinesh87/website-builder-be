@@ -88,7 +88,7 @@ export type InventoryLogPage = {
 export class ShopInventoryService {
   /** Checks the actor may change this website's stock (shop turned on, or the Accounts module). */
   async openShop(websiteId: string, actor: AuthUser): Promise<void> {
-    await openStockForAdmin(websiteId, actor);
+    await openStockForAdmin(websiteId, actor, "accounts.stock");
   }
 
   /** One page of variants, A–Z by product, matching `search` in product, variant, category, SKU or barcode. */

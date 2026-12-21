@@ -1,5 +1,6 @@
 import { AppError } from "../../../common/errors/AppError.js";
 import { prisma } from "../../../config/prisma.js";
+import { moduleActive, moduleStateSelect } from "../../client-modules/utils/module-state.js";
 
 type SwitchInput = { shopEnabled?: boolean; appointmentsEnabled?: boolean };
 
@@ -30,9 +31,17 @@ export async function appointmentsSwitch(websiteId: string, input: SwitchInput):
   if (input.appointmentsEnabled && !website.client.appointmentsFeatureEnabled) {
     throw new AppError(
       403,
-      "Appointments aren't available for this company yet. Ask an admin to enable them.",
+      "Appointments isn't installed. You can install it under Apps.",
       "APPOINTMENTS_NOT_ALLOWED",
     );
   }
   return input.appointmentsEnabled === undefined ? {} : { appointmentsEnabled: input.appointmentsEnabled };
+}
+
+/** POS and Cash on Delivery can only be turned on while the company has them under Apps. */
+export async function checkShopExtras(clientId: string, input: { shopPosEnabled?: boolean; shopCodEnabled?: boolean }): Promise<void> {
+  if (!input.shopPosEnabled && !input.shopCodEnabled) return;
+  const client = await prisma.client.findUniqueOrThrow({ where: { id: clientId }, select: moduleStateSelect });
+  const off = input.shopPosEnabled && !moduleActive(client, "shop.pos") ? "POS till" : input.shopCodEnabled && !moduleActive(client, "shop.cod") ? "Cash on Delivery" : null;
+  if (off) throw new AppError(403, `${off} is turned off. You can turn it on under Apps.`, "MODULE_OFF");
 }

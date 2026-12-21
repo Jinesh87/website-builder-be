@@ -65,7 +65,7 @@ export class AppointmentSlotService {
     });
     if (!website) throw new AppError(404, "Website not found", "WEBSITE_NOT_FOUND");
     if (!website.client.appointmentsFeatureEnabled) {
-      throw new AppError(403, "Appointments aren't available for this company yet.", "APPOINTMENTS_NOT_ALLOWED");
+      throw new AppError(403, "Appointments isn't installed. You can install it under Apps.", "APPOINTMENTS_NOT_ALLOWED");
     }
     if (!website.appointmentsEnabled) {
       throw new AppError(403, "Turn appointments on before adding slots.", "APPOINTMENTS_OFF");

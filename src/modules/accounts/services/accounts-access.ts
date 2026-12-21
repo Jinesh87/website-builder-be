@@ -24,7 +24,7 @@ export async function openAccounts(websiteId: string, actor: AuthUser) {
   });
   if (!website) throw new AppError(404, "Website not found", "WEBSITE_NOT_FOUND");
   if (!website.client.accountsFeatureEnabled) {
-    throw new AppError(403, "Accounts isn't available for this company yet.", "ACCOUNTS_NOT_ALLOWED");
+    throw new AppError(403, "Accounts isn't installed. You can install it under Apps.", "ACCOUNTS_NOT_ALLOWED");
   }
   return website;
 }

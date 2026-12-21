@@ -58,7 +58,7 @@ class ChatbotSettingsService {
     });
     if (!website) throw new AppError(404, "Website not found", "WEBSITE_NOT_FOUND");
     if (!website.client.chatbotFeatureEnabled) {
-      throw new AppError(403, "The AI chatbot isn't available for this company yet. Ask an admin to enable it.", "CHATBOT_NOT_ALLOWED");
+      throw new AppError(403, "The AI chatbot isn't installed. You can install it under Apps.", "CHATBOT_NOT_ALLOWED");
     }
     return website;
   }

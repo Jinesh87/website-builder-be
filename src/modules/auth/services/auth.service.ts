@@ -4,6 +4,7 @@ import { AppError } from "../../../common/errors/AppError.js";
 import { ClientSource, UserRole, UserStatus } from "../../../common/constants/roles.js";
 import type { AuthTokens } from "../../../common/utils/cookies.js";
 import { parseDurationMs } from "../../../common/utils/duration.js";
+import { activeModules, moduleActive, moduleStateSelect } from "../../client-modules/utils/module-state.js";
 import { hashPassword, sha256, verifyPassword } from "../../../common/utils/hash.js";
 import {
   refreshTokenLifetime,
@@ -53,7 +54,7 @@ import {
 } from "../utils/verification-code.js";
 
 type UserWithClient = User & {
-  client: { id: string; businessName: string; shopFeatureEnabled: boolean; supportTicketsFeatureEnabled: boolean; appointmentsFeatureEnabled: boolean; chatbotFeatureEnabled: boolean; newsletterFeatureEnabled: boolean; accountsFeatureEnabled: boolean; websites: { id: string }[] } | null;
+  client: { id: string; businessName: string; shopFeatureEnabled: boolean; supportTicketsFeatureEnabled: boolean; appointmentsFeatureEnabled: boolean; chatbotFeatureEnabled: boolean; newsletterFeatureEnabled: boolean; accountsFeatureEnabled: boolean; installedModules: string[]; blockedModules: string[]; websites: { id: string }[] } | null;
 };
 
 /** `websites` holds at most one shop with the POS till on, so the session knows whether to show POS. */
@@ -67,6 +68,7 @@ const clientSelect = {
     chatbotFeatureEnabled: true,
     newsletterFeatureEnabled: true,
     accountsFeatureEnabled: true,
+    ...moduleStateSelect,
     websites: { where: { shopEnabled: true, shopPosEnabled: true }, select: { id: true }, take: 1 },
   },
 } as const;
@@ -97,12 +99,13 @@ function toPublicUser(user: UserWithClient): PublicUser {
           id: user.client.id,
           businessName: user.client.businessName,
           shopFeatureEnabled: user.client.shopFeatureEnabled,
-          posEnabled: user.client.shopFeatureEnabled && user.client.websites.length > 0,
+          posEnabled: moduleActive(user.client, "shop.pos") && user.client.websites.length > 0,
           appointmentsFeatureEnabled: user.client.appointmentsFeatureEnabled,
           supportTicketsFeatureEnabled: user.client.supportTicketsFeatureEnabled,
           chatbotFeatureEnabled: user.client.chatbotFeatureEnabled,
           newsletterFeatureEnabled: user.client.newsletterFeatureEnabled,
           accountsFeatureEnabled: user.client.accountsFeatureEnabled,
+          activeModules: activeModules(user.client),
         }
       : null,
     createdAt: user.createdAt.toISOString(),

@@ -3,6 +3,7 @@ import { quoteCheckout } from "../../shop-loyalty/services/loyalty-orders.servic
 import { holdForOrder, quoteGiftCard, releaseUnpaidHolds, syncOrder as syncGiftCard } from "../../shop-gift-cards/services/gift-card-ledger.js";
 import { mediaUrl } from "../../media/services/media.service.js";
 import { UserStatus } from "../../../common/constants/roles.js";
+import { moduleActive, moduleStateSelect } from "../../client-modules/utils/module-state.js";
 import { prisma } from "../../../config/prisma.js";
 import { logger } from "../../../config/logger.js";
 import { Prisma, ShopOrderStatus, ShopRefundStatus, type ShopOrder } from "../../../generated/prisma/client.js";
@@ -442,7 +443,7 @@ export class ShopCheckoutService {
             shopCodEnabled: true,
             shopDeliverySlots: true,
             domains: { take: 1, orderBy: { createdAt: "asc" }, select: { hostname: true } },
-            client: { select: { shopFeatureEnabled: true } },
+            client: { select: { shopFeatureEnabled: true, ...moduleStateSelect } },
           },
         },
       },
@@ -482,7 +483,7 @@ export class ShopCheckoutService {
     };
 
     const paymentMethod: ShopCheckoutPaymentMethod = input?.paymentMethod === "cod" ? "cod" : "online";
-    if (paymentMethod === "cod" && !customer.website.shopCodEnabled) {
+    if (paymentMethod === "cod" && !(customer.website.shopCodEnabled && moduleActive(customer.website.client, "shop.cod"))) {
       throw new AppError(400, "Cash on Delivery isn't available for this shop.", "COD_NOT_AVAILABLE");
     }
     const slotConfig = parseDeliverySlots(customer.website.shopDeliverySlots);

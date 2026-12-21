@@ -57,39 +57,3 @@ export const updateClientSchema = Joi.object({
 export const setClientPasswordSchema = Joi.object({
   password: password.required(),
 });
-
-export const setShopFeatureSchema = Joi.object({
-  shopFeatureEnabled: Joi.boolean().required(),
-});
-
-export const setAppointmentsFeatureSchema = Joi.object({
-  appointmentsFeatureEnabled: Joi.boolean().required(),
-});
-
-export const setChatbotFeatureSchema = Joi.object({
-  chatbotFeatureEnabled: Joi.boolean().required(),
-});
-
-export const setSupportTicketsFeatureSchema = Joi.object({
-  supportTicketsFeatureEnabled: Joi.boolean().required(),
-});
-
-export const setGiftCardFeatureSchema = Joi.object({
-  giftCardFeatureEnabled: Joi.boolean().required(),
-});
-
-export const setAccountsFeatureSchema = Joi.object({
-  accountsFeatureEnabled: Joi.boolean().required(),
-});
-
-export const setLoyaltyFeatureSchema = Joi.object({
-  loyaltyFeatureEnabled: Joi.boolean().required(),
-});
-
-export const setNewsletterFeatureSchema = Joi.object({
-  newsletterFeatureEnabled: Joi.boolean().required(),
-});
-
-export const setLanguagesFeatureSchema = Joi.object({
-  languagesFeatureEnabled: Joi.boolean().required(),
-});
