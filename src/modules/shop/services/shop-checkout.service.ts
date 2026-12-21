@@ -14,6 +14,7 @@ import {
 } from "../../wallet/services/razorpay.client.js";
 import { shopRazorpayAuth } from "./shop-razorpay-auth.js";
 import { PAYMENT_CURRENCY, type RazorpayWebhookEvent } from "../../wallet/services/wallet.service.js";
+import { saleLabel } from "../utils/shop-sale-label.js";
 import { razorpayErrorMessage, recordPaymentLog, refundReasonLabel } from "../utils/shop-payment-log.js";
 import { verifyCheckoutPayment } from "./shop-payment-verify.js";
 import { purgeShopPages } from "./shop-cache.js";
@@ -225,10 +226,10 @@ export async function restoreStockOnce(
       select: {
         id: true,
         name: true,
-        product: { select: { id: true, name: true } },
+        product: { select: { id: true, name: true, isService: true } },
       },
     });
-    if (!variant) continue;
+    if (!variant || variant.product.isService) continue;
 
     const updated = await tx.productVariant.update({
       where: { id: variant.id },
@@ -245,7 +246,7 @@ export async function restoreStockOnce(
         variantName: variant.name,
         delta: item.quantity,
         quantityAfter: updated.quantity,
-        note: `Order #${order.number} cancelled`,
+        note: order.channel === "ACCOUNTS" ? `${saleLabel(order)} cancelled` : `Order #${order.number} cancelled`,
         userId,
       },
     });
@@ -283,12 +284,13 @@ export async function deductStockOnce(
       select: {
         id: true,
         name: true,
-        product: { select: { id: true, name: true } },
+        product: { select: { id: true, name: true, isService: true } },
       },
     });
     if (!variant) {
       throw new AppError(400, `${item.productName} is no longer available.`, "VARIANT_NOT_FOUND");
     }
+    if (variant.product.isService) continue;
 
     const claimed = await tx.productVariant.updateMany({
       where: { id: variant.id, quantity: { gte: item.quantity } },
@@ -309,7 +311,7 @@ export async function deductStockOnce(
         variantName: variant.name,
         delta: -item.quantity,
         quantityAfter: after?.quantity ?? 0,
-        note: order.channel === "POS" ? `POS sale #${order.number}` : `Order #${order.number}`,
+        note: saleLabel(order),
         userId,
       },
     });

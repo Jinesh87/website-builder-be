@@ -57,6 +57,7 @@ export type WebsiteSummary = {
   loyaltyFeatureEnabled: boolean;
   /** The company may sell gift cards on its shops (Super Admin switch). */
   giftCardFeatureEnabled: boolean;
+  accountsFeatureEnabled: boolean;
   /** Client has turned appointments on for this website (never together with the shop). */
   appointmentsEnabled: boolean;
   shopAllowGuestCheckout: boolean;

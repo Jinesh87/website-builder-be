@@ -31,3 +31,17 @@ export async function openPosForAdmin(websiteId: string, actor: AuthUser) {
   }
   return website;
 }
+
+/**
+ * Products' stock, purchases and invoice design: open while the client has the Accounts module, with or
+ * without a shop, otherwise under the shop's own rules.
+ */
+export async function openStockForAdmin(websiteId: string, actor: AuthUser) {
+  const website = await prisma.website.findFirst({
+    where: { id: websiteId, ...scopeFor(actor) },
+    select: { id: true, clientId: true, logoMediaId: true, client: { select: { accountsFeatureEnabled: true } } },
+  });
+  if (!website) throw new AppError(404, "Website not found", "WEBSITE_NOT_FOUND");
+  if (!website.client.accountsFeatureEnabled) await openShopForAdmin(websiteId, actor);
+  return website;
+}

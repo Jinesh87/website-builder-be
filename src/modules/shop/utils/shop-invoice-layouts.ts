@@ -35,6 +35,8 @@ export type ShopInvoiceRenderInput = {
   items: ShopInvoiceItem[];
   totalPaise: number;
   currency: string;
+  /** Extra lines printed under the totals (Accounts invoices). */
+  notes?: string[];
 };
 
 function escapeHtml(value: string): string {
@@ -169,6 +171,14 @@ function totalsHtml(
   return `<div style="margin-top:22px;margin-left:auto;max-width:260px;">${body}</div>`;
 }
 
+function notesHtml(notes: string[] = []): string {
+  const lines = notes.map((note) => note.trim()).filter(Boolean);
+  if (lines.length === 0) return "";
+  return `<div style="margin-top:20px;border-top:1px solid #e3e5ea;padding-top:12px;font-size:12px;line-height:1.5;color:#4b5160;">${lines
+    .map((line) => `<div style="margin-top:4px;">${escapeHtml(line).replace(/\n/g, "<br/>")}</div>`)
+    .join("")}</div>`;
+}
+
 function thead(style: "minimal" | "bold" | "modern" | "classic"): string {
   if (style === "minimal") {
     return `<tr style="border-bottom:1px solid #1a1d23;">
@@ -282,7 +292,7 @@ export function renderShopInvoiceHtml(input: ShopInvoiceRenderInput): string {
           <thead>${thead("minimal")}</thead>
           <tbody>${rowsHtml(input.items, "open")}</tbody>
         </table>
-        ${totalsHtml(input.items, input.totalPaise, paidLine, "plain")}
+        ${totalsHtml(input.items, input.totalPaise, paidLine, "plain")}${notesHtml(input.notes)}
       </div>`,
       "#ffffff",
     );
@@ -309,7 +319,7 @@ export function renderShopInvoiceHtml(input: ShopInvoiceRenderInput): string {
             <thead>${thead("bold")}</thead>
             <tbody>${rowsHtml(input.items, "striped")}</tbody>
           </table>
-          ${totalsHtml(input.items, input.totalPaise, paidLine, "right")}
+          ${totalsHtml(input.items, input.totalPaise, paidLine, "right")}${notesHtml(input.notes)}
         </div>
       </div>`,
       "#eef1f5",
@@ -340,7 +350,7 @@ export function renderShopInvoiceHtml(input: ShopInvoiceRenderInput): string {
               <tbody>${rowsHtml(input.items, "open")}</tbody>
             </table>
           </div>
-          ${totalsHtml(input.items, input.totalPaise, paidLine, "card")}
+          ${totalsHtml(input.items, input.totalPaise, paidLine, "card")}${notesHtml(input.notes)}
         </div>
       </div>`,
       "#eef1f5",
@@ -366,7 +376,7 @@ export function renderShopInvoiceHtml(input: ShopInvoiceRenderInput): string {
         <thead>${thead("classic")}</thead>
         <tbody>${rowsHtml(input.items, "bordered")}</tbody>
       </table>
-      ${totalsHtml(input.items, input.totalPaise, paidLine, "right")}
+      ${totalsHtml(input.items, input.totalPaise, paidLine, "right")}${notesHtml(input.notes)}
     </div>`,
     "#eef1f5",
   );

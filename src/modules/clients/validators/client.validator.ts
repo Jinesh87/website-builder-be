@@ -78,6 +78,10 @@ export const setGiftCardFeatureSchema = Joi.object({
   giftCardFeatureEnabled: Joi.boolean().required(),
 });
 
+export const setAccountsFeatureSchema = Joi.object({
+  accountsFeatureEnabled: Joi.boolean().required(),
+});
+
 export const setLoyaltyFeatureSchema = Joi.object({
   loyaltyFeatureEnabled: Joi.boolean().required(),
 });

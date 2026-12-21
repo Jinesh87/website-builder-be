@@ -44,6 +44,8 @@ model Product {
   seoKeywords    String[] @default([])
   /// When false, the product is hidden from the live shop catalogue.
   listed         Boolean @default(true)
+  /// A service billed from Accounts: no stock, and never shown on the website, the till or the shop's product list.
+  isService      Boolean @default(false)
   /// Price on the live site: null = the shop setting, "show", or "request" (price hidden, Request a price button).
   priceMode      String?  @db.VarChar(10)
   /// GST rate as a whole percent (0–100). Null = use the shop default (shopGstPercent).
@@ -79,6 +81,7 @@ model Product {
   orderItems ShopOrderItem[]
   shopCoupons ShopCoupon[]
   stockAlerts ShopStockAlert[]
+  purchaseItems PurchaseItem[]
 
   @@unique([websiteId, slug])
   @@index([websiteId, categoryId])
@@ -109,6 +112,7 @@ model ProductVariant {
   wishlistItems ShopWishlistItem[]
   orderItems ShopOrderItem[]
   shopCoupons ShopCoupon[]
+  purchaseItems PurchaseItem[]
 
   @@index([productId, sortOrder])
   @@index([barcode])
@@ -342,6 +346,8 @@ enum ShopRefundStatus {
 enum ShopOrderChannel {
   ONLINE
   POS
+  /// Invoice made in the Accounts module.
+  ACCOUNTS
 }
 
 /// How a POS sale was paid. CASH/UPI/CARD are recorded by the cashier; RAZORPAY_QR is confirmed by Razorpay.
@@ -350,6 +356,8 @@ enum ShopPosPaymentMethod {
   UPI
   CARD
   RAZORPAY_QR
+  /// Accounts invoices only: bank transfer or cheque.
+  BANK
 }
 
 /// A shopper's purchase on one website. Line items keep product names after catalogue edits.
@@ -372,6 +380,9 @@ model ShopOrder {
   posCashierId      String?          @db.Uuid
   /// Razorpay UPI QR shown at the till for a RAZORPAY_QR sale.
   razorpayQrCodeId  String?          @unique @db.VarChar(64)
+  /// Accounts invoices only: the printed number, e.g. INV-A0001, and a note printed on the invoice.
+  invoiceNumber     String?          @db.VarChar(24)
+  invoiceNote       String?          @db.VarChar(500)
   /// Browser session that placed a guest checkout order, so the guest's account page can list it.
   guestSessionId    String?          @db.Uuid
   /// Per-website sequence shown as Order #1001.
@@ -439,6 +450,7 @@ model ShopOrder {
   giftCardEntries  ShopGiftCardEntry[]
 
   @@unique([websiteId, number])
+  @@unique([websiteId, invoiceNumber])
   @@index([websiteId, createdAt])
   @@index([websiteId, status])
   @@index([websiteId, channel, createdAt])

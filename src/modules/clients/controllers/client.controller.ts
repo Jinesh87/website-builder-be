@@ -74,6 +74,15 @@ export class ClientController {
     }
   };
 
+  setAccountsFeature = async (req: Request<IdParams>, res: Response, next: NextFunction) => {
+    try {
+      const { accountsFeatureEnabled } = req.body as { accountsFeatureEnabled: boolean };
+      res.json({ client: await clientService.setAccountsFeature(req.params.id, accountsFeatureEnabled, req.user!.id) });
+    } catch (error) {
+      next(error);
+    }
+  };
+
   setNewsletterFeature = async (req: Request<IdParams>, res: Response, next: NextFunction) => {
     try {
       const { newsletterFeatureEnabled } = req.body as { newsletterFeatureEnabled: boolean };

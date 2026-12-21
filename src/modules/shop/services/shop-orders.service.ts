@@ -24,7 +24,7 @@ export type { ShopOrderItemView, ShopOrderPage, ShopOrderStatusLabel, ShopOrderV
 
 export type ShopOrderQuery = {
   search?: string;
-  channel?: "online" | "pos";
+  channel?: "online" | "pos" | "accounts";
   /** YYYY-MM-DD: only orders placed that day (IST). */
   date?: string;
   /** YYYY-MM-DD: orders placed from `from` through `to` (IST, inclusive). */
@@ -33,6 +33,15 @@ export type ShopOrderQuery = {
   status?: ShopOrderStatusLabel;
   page?: number;
 };
+
+const CHANNEL_FROM_LABEL = {
+  online: ShopOrderChannel.ONLINE,
+  pos: ShopOrderChannel.POS,
+  accounts: ShopOrderChannel.ACCOUNTS,
+} as const;
+
+/** Invoices are opened and changed in Accounts only. */
+const NOT_AN_INVOICE = { channel: { not: ShopOrderChannel.ACCOUNTS } } as const;
 
 export class ShopOrdersService {
   async list(websiteId: string, query: ShopOrderQuery, actor: AuthUser): Promise<ShopOrderPage> {
@@ -46,7 +55,7 @@ export class ShopOrdersService {
     const where = {
       websiteId,
       ...(status ? { status } : {}),
-      ...(query.channel ? { channel: query.channel === "pos" ? ShopOrderChannel.POS : ShopOrderChannel.ONLINE } : {}),
+      ...(query.channel ? { channel: CHANNEL_FROM_LABEL[query.channel] } : {}),
       ...(placed ? { createdAt: { gte: placed.start, lt: placed.end } } : {}),
       ...(search
         ? {
@@ -77,7 +86,7 @@ export class ShopOrdersService {
   async get(websiteId: string, orderId: string, actor: AuthUser): Promise<ShopOrderView> {
     await openShopForAdmin(websiteId, actor);
     const order = await prisma.shopOrder.findFirst({
-      where: { id: orderId, websiteId },
+      where: { id: orderId, websiteId, ...NOT_AN_INVOICE },
       include: {
         customer: { select: { id: true, fullName: true, email: true, phone: true, isGuest: true } },
         items: { orderBy: { productName: "asc" } },
@@ -101,7 +110,7 @@ export class ShopOrdersService {
     await openShopForAdmin(websiteId, actor);
     const nextStatus = STATUS_FROM_LABEL[status];
     const existing = await prisma.shopOrder.findFirst({
-      where: { id: orderId, websiteId },
+      where: { id: orderId, websiteId, ...NOT_AN_INVOICE },
       include: { items: true },
     });
     if (!existing) throw new AppError(404, "Order not found", "ORDER_NOT_FOUND");

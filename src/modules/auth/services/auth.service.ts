@@ -53,7 +53,7 @@ import {
 } from "../utils/verification-code.js";
 
 type UserWithClient = User & {
-  client: { id: string; businessName: string; shopFeatureEnabled: boolean; supportTicketsFeatureEnabled: boolean; appointmentsFeatureEnabled: boolean; chatbotFeatureEnabled: boolean; newsletterFeatureEnabled: boolean; websites: { id: string }[] } | null;
+  client: { id: string; businessName: string; shopFeatureEnabled: boolean; supportTicketsFeatureEnabled: boolean; appointmentsFeatureEnabled: boolean; chatbotFeatureEnabled: boolean; newsletterFeatureEnabled: boolean; accountsFeatureEnabled: boolean; websites: { id: string }[] } | null;
 };
 
 /** `websites` holds at most one shop with the POS till on, so the session knows whether to show POS. */
@@ -66,6 +66,7 @@ const clientSelect = {
     appointmentsFeatureEnabled: true,
     chatbotFeatureEnabled: true,
     newsletterFeatureEnabled: true,
+    accountsFeatureEnabled: true,
     websites: { where: { shopEnabled: true, shopPosEnabled: true }, select: { id: true }, take: 1 },
   },
 } as const;
@@ -101,6 +102,7 @@ function toPublicUser(user: UserWithClient): PublicUser {
           supportTicketsFeatureEnabled: user.client.supportTicketsFeatureEnabled,
           chatbotFeatureEnabled: user.client.chatbotFeatureEnabled,
           newsletterFeatureEnabled: user.client.newsletterFeatureEnabled,
+          accountsFeatureEnabled: user.client.accountsFeatureEnabled,
         }
       : null,
     createdAt: user.createdAt.toISOString(),

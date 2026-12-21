@@ -19,7 +19,7 @@ async function donationFunds(websiteId: string): Promise<ProgrammeFund[]> {
     select,
     orderBy: { name: "asc" },
   });
-  return donations.length > 0 ? donations : prisma.product.findMany({ where: { websiteId }, select, orderBy: { name: "asc" }, take: 200 });
+  return donations.length > 0 ? donations : prisma.product.findMany({ where: { websiteId, isService: false }, select, orderBy: { name: "asc" }, take: 200 });
 }
 
 /** The temple website (with its stored lists) the actor may manage; 404 for non-temple websites. */

@@ -52,7 +52,7 @@ export const shopSlotStockAdminService = {
       .filter((slot) => slot.enabled !== false)
       .map((slot) => ({ time: slot.time, label: slot.label ?? timeLabel(slot.time) }));
     const rows = await prisma.product.findMany({
-      where: { websiteId },
+      where: { websiteId, isService: false },
       orderBy: [{ category: { sortOrder: "asc" } }, { name: "asc" }],
       select: { id: true, name: true, slotStock: true, category: { select: { name: true } } },
     });

@@ -63,7 +63,7 @@ export function salesReportHtml(report: SalesReport, orderLimit: number): string
   const margin = !uncosted && net.total > 0 ? `${Math.round((profit.total / net.total) * 100)}% margin` : "No base prices set";
 
   const cards = [
-    card("Total sales", inr(revenue.total), `${orders.total} orders across both channels`),
+    card("Total sales", inr(revenue.total), `${orders.total} ${report.hasAccounts ? "sales, invoices included" : "orders across both channels"}`),
     card("Online store", inr(revenue.online), `${orders.online} orders`),
     card("POS (in-store)", inr(revenue.pos), `${orders.pos} sales`),
     card("Profit", inr(profit.total), margin),
@@ -72,7 +72,7 @@ export function salesReportHtml(report: SalesReport, orderLimit: number): string
   const compare = report.figures
     .map(
       (f) =>
-        `<tr><td>${esc(f.label)}</td><td class="num">${figure(f.money, f.online)}</td><td class="num">${figure(f.money, f.pos)}</td><td class="num strong">${figure(f.money, f.total)}</td></tr>`,
+        `<tr><td>${esc(f.label)}</td><td class="num">${figure(f.money, f.online)}</td><td class="num">${figure(f.money, f.pos)}</td>${report.hasAccounts ? `<td class="num">${figure(f.money, f.accounts)}</td>` : ""}<td class="num strong">${figure(f.money, f.total)}</td></tr>`,
     )
     .join("");
 
@@ -86,7 +86,7 @@ export function salesReportHtml(report: SalesReport, orderLimit: number): string
   const orderRows = report.orders
     .map(
       (o) => `<tr>
-        <td>#${o.number}</td><td class="num">${esc(o.date)}</td><td>${esc(o.channel)}</td><td>${esc(o.status)}</td>
+        <td>${o.channel === "Accounts" ? esc(o.number) : `#${esc(o.number)}`}</td><td class="num">${esc(o.date)}</td><td>${esc(o.channel)}</td><td>${esc(o.status)}</td>
         <td>${esc(o.payment)}</td><td>${esc(o.customer)}${o.phone ? `<br/><span class="muted">${esc(o.phone)}</span>` : ""}</td>
         <td class="num">${o.items}</td><td class="num">${o.discountPaise ? inr(o.discountPaise) : "—"}</td><td class="num">${o.deliveryPaise ? inr(o.deliveryPaise) : "—"}</td>
         <td class="num strong">${inr(o.totalPaise)}</td><td>${esc(o.refund)}</td>
@@ -99,15 +99,15 @@ export function salesReportHtml(report: SalesReport, orderLimit: number): string
 <body>
   <div class="head">
     <div><h1>Sales summary</h1><div class="muted">${esc(report.websiteName)}</div></div>
-    <div class="muted" style="text-align:right">Period: <span class="strong">${esc(salesReportPeriod(report))}</span><br/>Online store and POS, India time</div>
+    <div class="muted" style="text-align:right">Period: <span class="strong">${esc(salesReportPeriod(report))}</span><br/>${report.hasAccounts ? "Online store, POS and Accounts" : "Online store and POS"}, India time</div>
   </div>
 
   <div class="cards">${cards}</div>
 
   <div class="cols">
     <section>
-      <h2>Online vs POS</h2>
-      <table><thead><tr><th></th><th class="num">Online</th><th class="num">POS</th><th class="num">Total</th></tr></thead><tbody>${compare}</tbody></table>
+      <h2>${report.hasAccounts ? "By channel" : "Online vs POS"}</h2>
+      <table><thead><tr><th></th><th class="num">Online</th><th class="num">POS</th>${report.hasAccounts ? `<th class="num">Accounts</th>` : ""}<th class="num">Total</th></tr></thead><tbody>${compare}</tbody></table>
     </section>
     <section>
       <h2>By payment method</h2>

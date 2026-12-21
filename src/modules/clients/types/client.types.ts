@@ -34,6 +34,7 @@ export type ClientView = {
   loyaltyFeatureEnabled: boolean;
   /** When true, the client may sell gift cards on their shops. */
   giftCardFeatureEnabled: boolean;
+  accountsFeatureEnabled: boolean;
   /** When true, the client may show each website in extra languages. */
   languagesFeatureEnabled: boolean;
   createdAt: string;

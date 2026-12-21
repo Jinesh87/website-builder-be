@@ -48,7 +48,7 @@ type ShopVariant = {
 
 function shopVariants(websiteId: string): Promise<ShopVariant[]> {
   return prisma.productVariant.findMany({
-    where: { product: { websiteId } },
+    where: { product: { websiteId, isService: false } },
     select: {
       id: true,
       name: true,

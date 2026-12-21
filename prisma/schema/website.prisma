@@ -142,6 +142,8 @@ model Website {
   shopLoyaltyEntries      ShopLoyaltyEntry[]
   shopGiftCardSettings    ShopGiftCardSettings?
   shopGiftCards           ShopGiftCard[]
+  accountsSettings        AccountsSettings?
+  purchases               Purchase[]
 
   /// Target for (websiteId, clientId) foreign keys, which guarantee child rows
   /// can never point at a website owned by a different client.

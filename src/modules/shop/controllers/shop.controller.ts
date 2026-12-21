@@ -128,11 +128,11 @@ export class ShopController {
 
   listInventory = async (req: Request<WebsiteParams>, res: Response, next: NextFunction) => {
     try {
-      const { search, page, pageSize } = req.query as { search?: string; page?: string; pageSize?: string };
+      const { search, page, pageSize, maxQuantity } = req.query as { search?: string; page?: string; pageSize?: string; maxQuantity?: number };
       res.json(
         await shopInventoryService.list(
           req.params.id,
-          { search, page: page ? Number(page) : undefined, pageSize: pageSize ? Number(pageSize) : undefined },
+          { search, page: page ? Number(page) : undefined, pageSize: pageSize ? Number(pageSize) : undefined, maxQuantity },
           req.user!,
         ),
       );

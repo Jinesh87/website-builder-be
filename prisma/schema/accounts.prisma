@@ -1,0 +1,84 @@
+/// Accounts module (billing, stock and purchases without the online shop). Items are the shop's
+/// products and invoices are shop orders with channel ACCOUNTS, so both modules share one set of data.
+
+/// One row per website using Accounts: how invoices and purchases are numbered.
+model AccountsSettings {
+  websiteId          String   @id @db.Uuid
+  clientId           String   @db.Uuid
+  /// Text before the invoice number, e.g. "INV-A" for INV-A0001. Never the shop's own "INV-".
+  invoicePrefix      String   @default("INV-A") @db.VarChar(10)
+  nextInvoiceNumber  Int      @default(1)
+  nextPurchaseNumber Int      @default(1)
+  /// Items with this many units or fewer are listed as low stock.
+  lowStockAt         Int      @default(5)
+  createdAt          DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime @updatedAt @db.Timestamptz(6)
+
+  website Website @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
+
+  @@unique([websiteId, clientId])
+  @@index([clientId])
+  @@map("accounts_settings")
+}
+
+/// Goods bought from a supplier. Saving one adds its units to stock.
+model Purchase {
+  id            String   @id @default(uuid()) @db.Uuid
+  websiteId     String   @db.Uuid
+  clientId      String   @db.Uuid
+  /// Per-website sequence shown as PUR-0001.
+  number        Int
+  supplierName  String   @db.VarChar(160)
+  supplierPhone String?  @db.VarChar(32)
+  supplierGstin String?  @db.VarChar(20)
+  /// The number printed on the supplier's bill.
+  billNumber    String?  @db.VarChar(60)
+  purchasedOn   DateTime @db.Date
+  note          String?  @db.VarChar(500)
+  /// Cost of the goods without GST, their GST, and both together.
+  taxablePaise  Int
+  gstPaise      Int
+  totalPaise    Int
+  /// Value (GST included) of the units sent back to the supplier.
+  returnedPaise Int      @default(0)
+  createdById   String?  @db.Uuid
+  createdAt     DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @db.Timestamptz(6)
+
+  website   Website        @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
+  createdBy User?          @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  items     PurchaseItem[]
+
+  @@unique([websiteId, number])
+  @@index([websiteId, purchasedOn])
+  @@index([clientId])
+  @@map("purchases")
+}
+
+model PurchaseItem {
+  id               String  @id @default(uuid()) @db.Uuid
+  purchaseId       String  @db.Uuid
+  productId        String? @db.Uuid
+  variantId        String? @db.Uuid
+  /// Snapshots, so the purchase still reads right after an item is renamed or deleted.
+  productName      String  @db.VarChar(160)
+  variantName      String  @db.VarChar(160)
+  quantity         Int
+  /// Cost per unit without GST.
+  unitCostPaise    Int
+  gstPercent       Int     @default(0)
+  taxablePaise     Int
+  gstPaise         Int
+  /// Units sent back to the supplier so far.
+  returnedQuantity Int     @default(0)
+  sortOrder        Int     @default(0)
+
+  purchase Purchase        @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  product  Product?        @relation(fields: [productId], references: [id], onDelete: SetNull)
+  variant  ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+
+  @@index([purchaseId])
+  @@index([productId])
+  @@index([variantId])
+  @@map("purchase_items")
+}

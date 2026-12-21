@@ -2,7 +2,8 @@ import { AppError } from "../../../common/errors/AppError.js";
 import { env } from "../../../config/env.js";
 import type { AuthUser } from "../../../common/middleware/authenticate.js";
 import { prisma } from "../../../config/prisma.js";
-import type { Prisma } from "../../../generated/prisma/client.js";
+import { ShopOrderChannel, type Prisma } from "../../../generated/prisma/client.js";
+import { invoiceBuyerLines } from "../../accounts/utils/invoice-buyer.js";
 import { orderBuyer } from "../utils/shop-order-buyer.js";
 import { openShopForAdmin } from "./shop-admin-access.js";
 import {
@@ -39,6 +40,7 @@ const POS_PAYMENT_LABEL: Record<string, string> = {
   UPI: "UPI",
   CARD: "Card",
   RAZORPAY_QR: "UPI (Razorpay QR)",
+  BANK: "Bank transfer",
 };
 
 export type RenderedInvoice = { html: string; filename: string };
@@ -52,7 +54,12 @@ export class ShopInvoiceService {
   /** Any order's invoice, for the shop owner (orders screen and POS). */
   async renderStoreInvoice(websiteId: string, orderId: string, actor: AuthUser): Promise<RenderedInvoice> {
     await openShopForAdmin(websiteId, actor);
-    return this.render(websiteId, { id: orderId, websiteId });
+    return this.render(websiteId, { id: orderId, websiteId, channel: { not: ShopOrderChannel.ACCOUNTS } });
+  }
+
+  /** An invoice made in Accounts: works without a shop and before payment. The caller checks access. */
+  renderAccountsInvoice(websiteId: string, orderId: string): Promise<RenderedInvoice> {
+    return this.render(websiteId, { id: orderId, websiteId, channel: ShopOrderChannel.ACCOUNTS });
   }
 
   private async render(websiteId: string, where: Prisma.ShopOrderWhereInput): Promise<RenderedInvoice> {
@@ -82,11 +89,12 @@ export class ShopInvoiceService {
     ]);
 
     if (!website) throw new AppError(404, "Website not found", "WEBSITE_NOT_FOUND");
-    if (!website.client.shopFeatureEnabled || !website.shopEnabled) {
+    const isAccounts = order?.channel === ShopOrderChannel.ACCOUNTS;
+    if (!isAccounts && (!website.client.shopFeatureEnabled || !website.shopEnabled)) {
       throw new AppError(403, "Shop isn't available.", "SHOP_OFF");
     }
     if (!order) throw new AppError(404, "Order not found.", "ORDER_NOT_FOUND");
-    if (!order.paidAt) {
+    if (!order.paidAt && !isAccounts) {
       throw new AppError(400, "Invoice is available after payment.", "INVOICE_UNAVAILABLE");
     }
 
@@ -99,8 +107,14 @@ export class ShopInvoiceService {
     const layout = design && isShopInvoiceLayout(design.layout) ? design.layout : "classic";
     const showLogo = design?.showLogo ?? true;
     const logoUrl = showLogo ? mediaUrl(design?.logoMediaId ?? website.logoMediaId) : null;
-    const invoiceNumber = `INV-${order.number}`;
-    const statusLabel =
+    const invoiceNumber = order.invoiceNumber ?? `INV-${order.number}`;
+    const statusLabel = isAccounts
+      ? order.status === "CANCELLED"
+        ? "Cancelled"
+        : order.paidAt
+          ? "Paid"
+          : "Unpaid"
+      :
       order.status === "RETURNED"
         ? "Returned"
         : order.status === "CANCELLED"
@@ -137,11 +151,16 @@ export class ShopInvoiceService {
       refundLabel,
       customerName: buyer.fullName || "Customer",
       customerEmail: buyer.email ?? "",
-      shippingLines: order.channel === "POS" ? posLines(order, buyer.phone) : addressLines(order.shippingAddress),
+      shippingLines: isAccounts
+        ? invoiceBuyerLines(order.posCustomer)
+        : order.channel === "POS"
+          ? posLines(order, buyer.phone)
+          : addressLines(order.shippingAddress),
       items: [
         ...order.items.map((item) => ({
           productName: item.productName,
-          variantName: item.variantName,
+          // One-size items made in Accounts have no variant worth printing.
+          variantName: isAccounts && item.variantName === "Standard" ? "" : item.variantName,
           quantity: item.quantity,
           unitPricePaise: item.unitPricePaise,
           lineTotalPaise: item.lineTotalPaise,
@@ -153,9 +172,11 @@ export class ShopInvoiceService {
       ],
       totalPaise: order.totalPaise,
       currency: order.currency,
+      notes: isAccounts ? invoiceNotes(order) : undefined,
     });
 
-    return { html, filename: `invoice-${order.number}.pdf` };
+    // Prefixes may hold a slash (26-27/0001), which a file name can't.
+    return { html, filename: `invoice-${(order.invoiceNumber ?? String(order.number)).replace(/[^A-Za-z0-9-]+/g, "-")}.pdf` };
   }
 }
 
@@ -175,6 +196,22 @@ function deliveryInvoiceLine(order: { deliveryPaise: number; deliveryGstPaise: n
       gstPaise: order.deliveryGstPaise,
     },
   ];
+}
+
+/** What an Accounts invoice says under the totals: payment, a discount already inside the lines, and the note. */
+function invoiceNotes(order: {
+  paidAt: Date | null;
+  posPaymentMethod: string | null;
+  posPaymentReference: string | null;
+  discountPaise: number | null;
+  invoiceNote: string | null;
+}): string[] {
+  const method = order.paidAt && order.posPaymentMethod ? POS_PAYMENT_LABEL[order.posPaymentMethod] : null;
+  return [
+    order.discountPaise ? `Includes a discount of ₹${(order.discountPaise / 100).toLocaleString("en-IN", { minimumFractionDigits: 2 })}, already taken off the amounts above.` : "",
+    method ? `Paid by ${method}${order.posPaymentReference ? ` (ref ${order.posPaymentReference})` : ""}` : "",
+    order.invoiceNote ?? "",
+  ].filter(Boolean);
 }
 
 /** POS invoices have no delivery address: show the walk-in phone and how the sale was paid instead. */

@@ -28,6 +28,7 @@ const POS_METHOD_LABELS: Record<ShopPosPaymentMethod, string> = {
   UPI: "UPI",
   CARD: "Card",
   RAZORPAY_QR: "Razorpay QR",
+  BANK: "Bank transfer",
 };
 
 const PAYMENT_ROWS = [
@@ -36,6 +37,7 @@ const PAYMENT_ROWS = [
   ["upi", "UPI (POS)"],
   ["card", "Card (POS)"],
   ["razorpay_qr", "Razorpay QR (POS)"],
+  ["accounts", "Accounts invoices"],
 ] as const;
 
 /** A summary figure per channel; `money` figures are paise. */
@@ -84,6 +86,7 @@ export class ShopSalesExportService {
         take: ORDER_ROW_LIMIT + 1,
         select: {
           number: true,
+          invoiceNumber: true,
           createdAt: true,
           channel: true,
           status: true,
@@ -101,8 +104,10 @@ export class ShopSalesExportService {
       }),
     ]);
 
+    const hasAccounts = orders.some((order) => order.channel === ShopOrderChannel.ACCOUNTS);
     return {
       websiteName: website.name,
+      hasAccounts,
       from: summary.from,
       to: summary.to,
       figures: FIGURES.map((figure) => ({
@@ -110,20 +115,22 @@ export class ShopSalesExportService {
         money: figure.money,
         online: figure.value(summary.online),
         pos: figure.value(summary.pos),
+        accounts: figure.value(summary.accounts),
         total: figure.value(summary.total),
       })),
-      payments: PAYMENT_ROWS.map(([key, label]) => ({ label, ...summary.byPayment[key] })),
+      payments: PAYMENT_ROWS.filter(([key]) => key !== "accounts" || hasAccounts).map(([key, label]) => ({ label, ...summary.byPayment[key] })),
       refunds: summary.refunds,
       fulfilment: summary.fulfilment,
       orders: orders.slice(0, ORDER_ROW_LIMIT).map((order) => {
         const buyer = orderBuyer(order);
         const isPos = order.channel === ShopOrderChannel.POS;
+        const isInvoice = order.channel === ShopOrderChannel.ACCOUNTS;
         return {
-          number: order.number,
+          number: order.invoiceNumber ?? String(order.number),
           date: istDateTime.format(order.createdAt),
-          channel: isPos ? "POS" : "Online",
+          channel: isPos ? "POS" : isInvoice ? "Accounts" : "Online",
           status: STATUS_LABELS[order.status],
-          payment: isPos ? (order.posPaymentMethod ? POS_METHOD_LABELS[order.posPaymentMethod] : "") : "Online checkout",
+          payment: isPos || isInvoice ? (order.posPaymentMethod ? POS_METHOD_LABELS[order.posPaymentMethod] : "") : "Online checkout",
           customer: buyer.fullName,
           email: buyer.email,
           phone: buyer.phone,
@@ -151,9 +158,9 @@ export class ShopSalesExportService {
       csvRow(["Sales summary", report.websiteName]),
       csvRow(["Period", salesReportPeriod(report)]),
       "",
-      csvRow(["Figure", "Online", "POS", "Total"]),
+      csvRow(["Figure", "Online", "POS", ...(report.hasAccounts ? ["Accounts"] : []), "Total"]),
       ...report.figures.map((f) =>
-        csvRow([f.money ? `${f.label} (INR)` : f.label, amount(f.money, f.online), amount(f.money, f.pos), amount(f.money, f.total)]),
+        csvRow([f.money ? `${f.label} (INR)` : f.label, amount(f.money, f.online), amount(f.money, f.pos), ...(report.hasAccounts ? [amount(f.money, f.accounts)] : []), amount(f.money, f.total)]),
       ),
       "",
       csvRow(["Payment method", "Orders", "Amount (INR)"]),

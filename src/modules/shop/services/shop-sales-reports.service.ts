@@ -70,7 +70,7 @@ function addProfit(totals: SalesChannelTotals, order: CostedOrder): void {
 }
 
 export class ShopSalesReportsService {
-  /** Online and POS sales for a day (`date`, default today) or the days `from` through `to`. */
+  /** Online, POS and Accounts invoice sales for a day (`date`, default today) or the days `from` through `to`. */
   async summary(websiteId: string, query: { date?: string; from?: string; to?: string }, actor: AuthUser): Promise<SalesSummary> {
     await openShopForAdmin(websiteId, actor);
     const range = reportDays(query, shopToday())!;
@@ -102,6 +102,7 @@ export class ShopSalesReportsService {
 
     const online = emptyTotals();
     const pos = emptyTotals();
+    const accounts = emptyTotals();
     const fulfilment = { toFulfil: 0, shipped: 0, delivered: 0 };
     const byPayment: SalesSummary["byPayment"] = {
       online: { count: 0, totalPaise: 0 },
@@ -109,12 +110,15 @@ export class ShopSalesReportsService {
       upi: { count: 0, totalPaise: 0 },
       card: { count: 0, totalPaise: 0 },
       razorpay_qr: { count: 0, totalPaise: 0 },
+      accounts: { count: 0, totalPaise: 0 },
     };
     const refunds = { count: 0, totalPaise: 0 };
 
     for (const order of orders) {
       const isPos = order.channel === ShopOrderChannel.POS;
-      const totals = isPos ? pos : online;
+      const isInvoice = order.channel === ShopOrderChannel.ACCOUNTS;
+      const totals = isPos ? pos : isInvoice ? accounts : online;
+      // Unpaid invoices, like unpaid orders, aren't sales yet.
       if (!order.paidAt) continue;
 
       if (order.refundStatus === ShopRefundStatus.PROCESSED) {
@@ -137,7 +141,9 @@ export class ShopSalesReportsService {
       totals.itemsSold += order.items.reduce((sum, item) => sum + item.quantity, 0);
       addProfit(totals, order);
 
-      const method: "online" | PosPaymentMethodLabel | null = isPos
+      const method: "online" | "accounts" | PosPaymentMethodLabel | null = isInvoice
+        ? "accounts"
+        : isPos
         ? order.posPaymentMethod
           ? (order.posPaymentMethod.toLowerCase() as PosPaymentMethodLabel)
           : null
@@ -147,7 +153,7 @@ export class ShopSalesReportsService {
         byPayment[method].totalPaise += order.totalPaise;
       }
 
-      if (!isPos) {
+      if (!isPos && !isInvoice) {
         if (order.status === ShopOrderStatus.PAID || order.status === ShopOrderStatus.PROCESSING) fulfilment.toFulfil += 1;
         else if (order.status === ShopOrderStatus.SHIPPED) fulfilment.shipped += 1;
         else if (order.status === ShopOrderStatus.DELIVERED) fulfilment.delivered += 1;
@@ -156,7 +162,7 @@ export class ShopSalesReportsService {
     }
 
     const total = emptyTotals();
-    for (const key of Object.keys(total) as (keyof SalesChannelTotals)[]) total[key] = online[key] + pos[key];
+    for (const key of Object.keys(total) as (keyof SalesChannelTotals)[]) total[key] = online[key] + pos[key] + accounts[key];
 
     return {
       from: range.from,
@@ -164,6 +170,7 @@ export class ShopSalesReportsService {
       total: withAverage(total),
       online: withAverage(online),
       pos: withAverage(pos),
+      accounts: withAverage(accounts),
       fulfilment,
       byPayment,
       refunds,

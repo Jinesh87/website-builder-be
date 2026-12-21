@@ -17,6 +17,7 @@ import {
   setLanguagesFeatureSchema,
   setNewsletterFeatureSchema,
   setLoyaltyFeatureSchema,
+  setAccountsFeatureSchema,
   setGiftCardFeatureSchema,
   setSupportTicketsFeatureSchema,
   updateClientSchema,
@@ -63,6 +64,7 @@ clientsRouter.patch("/:id/languages", byId, validate(setLanguagesFeatureSchema),
 clientsRouter.patch("/:id/newsletter", byId, validate(setNewsletterFeatureSchema), clientController.setNewsletterFeature);
 clientsRouter.patch("/:id/loyalty", byId, validate(setLoyaltyFeatureSchema), clientController.setLoyaltyFeature);
 clientsRouter.patch("/:id/gift-cards", byId, validate(setGiftCardFeatureSchema), clientController.setGiftCardFeature);
+clientsRouter.patch("/:id/accounts", byId, validate(setAccountsFeatureSchema), clientController.setAccountsFeature);
 clientsRouter.patch(
   "/:id/support-tickets",
   byId,

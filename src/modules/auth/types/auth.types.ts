@@ -26,6 +26,7 @@ export type PublicUser = {
     /** Super Admin switches: AI chatbot and newsletter (show their menus). */
     chatbotFeatureEnabled: boolean;
     newsletterFeatureEnabled: boolean;
+    accountsFeatureEnabled: boolean;
   } | null;
   createdAt: string;
 };

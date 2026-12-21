@@ -64,8 +64,10 @@ export type ShopOrderView = {
   deliveryLabel: string | null;
   /** Shop account, or the POS walk-in (id null, `walkIn` true). */
   customer: OrderBuyer;
-  /** "online" shop checkout or "pos" till sale. */
-  channel: "online" | "pos";
+  /** "online" shop checkout, "pos" till sale or "accounts" invoice. */
+  channel: "online" | "pos" | "accounts";
+  /** Accounts invoices: the printed number, e.g. INV-A0001. */
+  invoiceNumber: string | null;
   /** Online order placed as Cash on Delivery; paid once paidAt is set (on delivery). */
   cashOnDelivery: boolean;
   /** Delivery slot the shopper picked, e.g. "Today, 1:00 PM" (null when slots are off). */
@@ -186,6 +188,7 @@ export function toView(order: {
   customer: { id: string; fullName: string; email: string; phone: string | null; isGuest: boolean } | null;
   posCustomer?: Prisma.JsonValue | null;
   channel?: ShopOrderChannel;
+  invoiceNumber?: string | null;
   posPaymentMethod?: ShopPosPaymentMethod | null;
   posCashReceivedPaise?: number | null;
   posPaymentReference?: string | null;
@@ -228,7 +231,8 @@ export function toView(order: {
     deliveryPaise: order.deliveryPaise ?? 0,
     deliveryLabel: order.deliveryLabel ?? null,
     customer: orderBuyer(order),
-    channel: order.channel === "POS" ? "pos" : "online",
+    channel: order.channel ? (order.channel.toLowerCase() as ShopOrderView["channel"]) : "online",
+    invoiceNumber: order.invoiceNumber ?? null,
     pos: order.channel === "POS" ? posView(order) : null,
     cashOnDelivery: Boolean(order.cashOnDelivery),
     deliverySlot:

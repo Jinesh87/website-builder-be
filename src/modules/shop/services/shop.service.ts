@@ -7,6 +7,7 @@ import { MediaKind } from "../../../generated/prisma/enums.js";
 import { mediaUrl } from "../../media/services/media.service.js";
 import type { AuthUser } from "../../../common/middleware/authenticate.js";
 import { scopeFor } from "../../websites/services/website.service.js";
+import { removeProduct } from "./shop-product-remove.js";
 import { purgeShopPages } from "./shop-cache.js";
 import { CATEGORY_SITE_ORDER, categoryDisplayData, toCategoryView } from "../utils/shop-category-display.js";
 import { NO_SALE, productSale, salePricePaise, type SalePricing } from "../../offers/offer-sale.js";
@@ -308,7 +309,7 @@ export function readOptionSets(value: Prisma.JsonValue): ShopOptionSetView[] {
   });
 }
 
-async function allocateSlug(
+export async function allocateSlug(
   tx: Prisma.TransactionClient,
   websiteId: string,
   name: string,
@@ -428,6 +429,7 @@ export class ShopService {
     const hidden = query.ids ? null : await instituteHidden(websiteId);
     const where: Prisma.ProductWhereInput = {
       websiteId,
+      isService: false,
       // AND, so a search (its own OR) does not replace this filter.
       ...(hidden ? { AND: [{ OR: [{ categoryId: null }, { category: hidden }] }] } : {}),
       ...(query.categoryId ? { categoryId: query.categoryId } : {}),
@@ -578,32 +580,7 @@ export class ShopService {
 
   async deleteProduct(websiteId: string, productId: string, actor: AuthUser): Promise<void> {
     await this.openShop(websiteId, actor);
-    const product = await prisma.product.findFirst({
-      where: { id: productId, websiteId },
-      select: { id: true, name: true, clientId: true, variants: { select: { id: true, name: true, quantity: true } } },
-    });
-    if (!product) throw new AppError(404, "Product not found", "PRODUCT_NOT_FOUND");
-    const stocked = product.variants.filter((variant) => variant.quantity > 0);
-    await prisma.$transaction(async (tx) => {
-      if (stocked.length > 0) {
-        await tx.inventoryMovement.createMany({
-          data: stocked.map((variant) => ({
-            websiteId,
-            clientId: product.clientId,
-            productId,
-            variantId: variant.id,
-            productName: product.name,
-            variantName: variant.name,
-            delta: -variant.quantity,
-            quantityAfter: 0,
-            note: "Product deleted",
-            userId: actor.id,
-          })),
-        });
-      }
-      await tx.product.delete({ where: { id: productId } });
-    });
-    purgeShopPages(websiteId);
+    await removeProduct(websiteId, productId, actor.id);
   }
 
   private async resolveImages(clientId: string, images: ShopImageInput[]): Promise<{ mediaId: string; alt: string }[]> {
@@ -639,7 +616,7 @@ export class ShopService {
   }
 
   private async findProduct(websiteId: string, productId: string) {
-    const product = await prisma.product.findFirst({ where: { id: productId, websiteId } });
+    const product = await prisma.product.findFirst({ where: { id: productId, websiteId, isService: false } });
     if (!product) throw new AppError(404, "Product not found", "PRODUCT_NOT_FOUND");
     return product;
   }

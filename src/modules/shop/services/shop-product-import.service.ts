@@ -7,7 +7,8 @@ import { buildOptionSets, parseImportRows, type ImportIssue, type ImportRow } fr
 import { readSheet } from "../utils/shop-import-sheet.js";
 import { openShopForAdmin } from "./shop-admin-access.js";
 import { purgeShopPages } from "./shop-cache.js";
-import { expandOptionSets, MAX_CATEGORIES, MAX_PRODUCTS, readImages, readOptionSets, shopService, variantKey } from "./shop.service.js";
+import { setCombos, setEntry } from "../utils/shop-variant-overrides.js";
+import { expandOptionSets, MAX_CATEGORIES, MAX_PRODUCTS, readImages, readOptionSets, shopService } from "./shop.service.js";
 
 /** Most data rows one upload may hold. */
 export const IMPORT_MAX_ROWS = 5000;
@@ -58,18 +59,6 @@ function firstValue<T>(rows: ImportRow[], pick: (row: ImportRow) => T | null): T
     if (value !== null) return value;
   }
   return null;
-}
-
-/** Combinations of a stored option set, as `{ key, label }` the way the product form names variants. */
-function setCombos(set: ShopOptionSetInput): { key: string; label: string }[] {
-  const lists = set.options.map((option) => option.values);
-  const combos = lists.reduce<string[][]>((acc, list) => acc.flatMap((prefix) => list.map((value) => [...prefix, value])), [[]]);
-  return combos.map((values) => ({ key: variantKey(values), label: values.length > 0 ? values.join(" / ") : "Standard" }));
-}
-
-function setEntry<T extends { key: string }>(list: T[] | undefined, key: string, entry: T | null): T[] {
-  const rest = (list ?? []).filter((item) => item.key !== key);
-  return entry ? [...rest, entry] : rest;
 }
 
 /**
@@ -182,10 +171,10 @@ export class ShopProductImportService {
 
     const [variants, products, categoryRows] = await Promise.all([
       prisma.productVariant.findMany({
-        where: { product: { websiteId } },
+        where: { product: { websiteId, isService: false } },
         select: { id: true, name: true, sku: true, barcode: true, pricePaise: true, costPaise: true, quantity: true, productId: true },
       }),
-      prisma.product.findMany({ where: { websiteId }, select: { id: true, name: true } }),
+      prisma.product.findMany({ where: { websiteId, isService: false }, select: { id: true, name: true } }),
       prisma.shopCategory.findMany({ where: { websiteId }, select: { id: true, name: true } }),
     ]);
     const productNames = new Map(products.map((product) => [product.id, product.name]));
