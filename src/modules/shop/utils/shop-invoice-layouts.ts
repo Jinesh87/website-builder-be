@@ -63,10 +63,11 @@ function logoHtml(logoUrl: string | null, companyName: string, onDark = false): 
   return `<div style="font-size:18px;font-weight:700;color:${onDark ? "#fff" : "#1a1d23"};">${escapeHtml(companyName)}</div>`;
 }
 
-function itemLabel(item: ShopInvoiceItem): string {
-  const name = item.productName.trim() || "Item";
-  const variant = item.variantName.trim();
-  return variant ? `${name} (${variant})` : name;
+/** The item's name, with its variant or a typed line's detail as smaller text under it. */
+function itemCellHtml(item: ShopInvoiceItem): string {
+  const name = escapeHtml(item.productName.trim() || "Item");
+  const detail = item.variantName.trim();
+  return detail ? `${name}<div style="margin-top:2px;font-size:11px;color:#7a8090;">${escapeHtml(detail)}</div>` : name;
 }
 
 function unitTaxablePaise(item: ShopInvoiceItem): number {
@@ -81,7 +82,7 @@ function rowsHtml(items: ShopInvoiceItem[], style: "bordered" | "open" | "stripe
       const border = style === "bordered" ? "border:1px solid #d7dbe3;" : style === "open" ? "border-bottom:1px solid #e8eaef;" : "";
       const gstLabel = item.gstPercent > 0 ? `${item.gstPercent}%` : "—";
       return `<tr>
-        <td style="padding:10px 12px;${border}${bg}">${escapeHtml(itemLabel(item))}</td>
+        <td style="padding:10px 12px;${border}${bg}">${itemCellHtml(item)}</td>
         <td style="padding:10px 12px;text-align:center;${border}${bg}">${item.quantity}</td>
         <td style="padding:10px 12px;text-align:right;${border}${bg}">${escapeHtml(formatInr(unitTaxablePaise(item)))}</td>
         <td style="padding:10px 12px;text-align:center;${border}${bg}">${escapeHtml(gstLabel)}</td>
