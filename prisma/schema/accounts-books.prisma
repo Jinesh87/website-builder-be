@@ -83,6 +83,8 @@ model AccountsQuotation {
   customer      Json
   validUntil    DateTime?               @db.Date
   note          String?                 @db.VarChar(500)
+  /// Printed at the bottom of the quotation.
+  terms         String?                 @db.VarChar(2000)
   /// The discount as typed ("amount" in paise, or "percent"), so the quotation can be edited again.
   discountType  String?                 @db.VarChar(10)
   discountValue Float?

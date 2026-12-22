@@ -45,6 +45,7 @@ export class QuotationDeliveryService {
       currency: PAYMENT_CURRENCY,
       notes: ["This is a quotation, not a tax invoice.", quotation.note ?? ""],
       discountPaise: quotation.discountPaise,
+      terms: quotation.terms,
     });
     return { html, filename: `quotation-${quotation.number}.pdf` };
   }

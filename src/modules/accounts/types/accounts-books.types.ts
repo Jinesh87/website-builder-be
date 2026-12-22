@@ -92,7 +92,7 @@ export type PaymentView = {
 
 export type QuotationStatus = "open" | "expired" | "declined" | "invoiced";
 
-export type QuotationInput = Pick<InvoiceCreateInput, "customerId" | "saveCustomer" | "customer" | "items" | "discount" | "note"> & {
+export type QuotationInput = Pick<InvoiceCreateInput, "customerId" | "saveCustomer" | "customer" | "items" | "discount" | "note" | "terms"> & {
   /** YYYY-MM-DD */
   validUntil?: string | null;
 };
@@ -138,6 +138,7 @@ export type QuotationDetail = QuotationRow & {
   taxablePaise: number;
   gstPaise: number;
   note: string | null;
+  terms: string | null;
   invoice: { id: string; number: string } | null;
   createdBy: string | null;
 };
@@ -205,6 +206,8 @@ export type DueRow = {
   /** YYYY-MM-DD of the oldest bill not fully paid. */
   oldest: string;
   duePaise: number;
+  /** The part of it past its due date (customers only). */
+  overduePaise: number;
 };
 
 /** As of now, whatever period the report covers. */

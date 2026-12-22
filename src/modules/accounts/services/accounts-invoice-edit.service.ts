@@ -8,13 +8,14 @@ import { recordOrderStatusEvent } from "../../shop/utils/shop-order-timeline.js"
 import type { InvoiceDetail, InvoiceUpdateInput } from "../types/accounts.types.js";
 import { MAX_TOTAL_PAISE, spreadDiscount } from "../utils/accounts-math.js";
 import { invoiceBuyerJson } from "../utils/invoice-buyer.js";
-import { rupees } from "../utils/payment-methods.js";
+import { dayDate, dayText, rupees } from "../utils/payment-methods.js";
 import { openAccounts } from "./accounts-access.js";
 import { accountsInvoicesService } from "./accounts-invoices.service.js";
 import { partyForBill } from "./accounts-parties.service.js";
 import { syncBill } from "./accounts-payments.service.js";
 import { priceAccountsLines, type AccountsLine } from "./accounts-sale-lines.js";
-import { discountFields } from "../utils/invoice-edit-math.js";
+import { shopToday } from "../../shop/utils/shop-day.js";
+import { chosenDueOn, chosenTerms, discountFields } from "../utils/invoice-edit-math.js";
 import { currentVariant, logStockChange, type StockVariant } from "./stock-movements.js";
 
 type Website = { id: string; clientId: string };
@@ -88,6 +89,7 @@ export class AccountsInvoiceEditService {
         throw new AppError(409, "A cancelled invoice can't be changed.", "INVOICE_CANCELLED");
       }
       const number = order.invoiceNumber ?? String(order.number);
+      const dueOn = chosenDueOn(input.dueOn, order.accountsDueOn ? dayText(order.accountsDueOn) : null, shopToday(order.createdAt));
       await moveStock(tx, website, order.stockDeductedAt ? order.items : [], lines, `Invoice ${number} changed`, actor.id);
 
       const accountsPartyId = await partyForBill(tx, website, "customer", {
@@ -102,6 +104,8 @@ export class AccountsInvoiceEditService {
           accountsPartyId,
           posCustomer: invoiceBuyerJson(input.customer),
           invoiceNote: input.note?.trim() || null,
+          accountsDueOn: dueOn ? dayDate(dueOn) : null,
+          accountsTerms: chosenTerms(input.terms, order.accountsTerms),
           totalPaise,
           ...discountFields(input.discount, listAmountPaise, discountPaise),
           items: { create: spreadDiscount(saleOrderItems(lines), discountPaise).map((item, sortOrder) => ({ ...item, sortOrder })) },

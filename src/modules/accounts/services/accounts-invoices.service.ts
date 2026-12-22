@@ -15,7 +15,7 @@ import type {
   InvoicePage,
   InvoiceRow,
 } from "../types/accounts.types.js";
-import { invoiceDue, invoiceStatus } from "../utils/accounts-dues.js";
+import { addDays, invoiceDue, invoiceStatus, isOverdue } from "../utils/accounts-dues.js";
 import { priceAccountsLines } from "./accounts-sale-lines.js";
 import { lineBeforeDiscount } from "../../shop/utils/invoice-list-line.js";
 import { MAX_TOTAL_PAISE, quotationLabel, spreadDiscount } from "../utils/accounts-math.js";
@@ -27,16 +27,20 @@ import { ensureAccountsSettings, takeInvoiceNumber } from "./accounts-settings.s
 import { currentVariant } from "./stock-movements.js";
 import type { ShopGstDefaults } from "../../shop/utils/shop-gst.js";
 import { itemInclude } from "./accounts-items.service.js";
-import { discountFields, givenDiscount, typedUnitPrice } from "../utils/invoice-edit-math.js";
+import { chosenDueOn, chosenTerms, discountFields, givenDiscount, typedUnitPrice } from "../utils/invoice-edit-math.js";
+import { shopToday } from "../../shop/utils/shop-day.js";
+import { dayDate, dayText } from "../utils/payment-methods.js";
 import { editableLine } from "./invoice-edit-lines.js";
 
 const PAGE_SIZE = 20;
 
 /** An invoice in force is DELIVERED (the goods left when it was made); `paidAt` is set once nothing is due. */
-const STATUS_WHERE: Record<InvoiceFilter, Prisma.ShopOrderWhereInput> = {
-  paid: { status: ShopOrderStatus.DELIVERED, paidAt: { not: null } },
-  unpaid: { status: ShopOrderStatus.DELIVERED, paidAt: null },
-  cancelled: { status: ShopOrderStatus.CANCELLED },
+const STATUS_WHERE: Record<InvoiceFilter, (today: string) => Prisma.ShopOrderWhereInput> = {
+  paid: () => ({ status: ShopOrderStatus.DELIVERED, paidAt: { not: null } }),
+  unpaid: () => ({ status: ShopOrderStatus.DELIVERED, paidAt: null }),
+  // The same rule as isOverdue in accounts-dues.ts.
+  overdue: (today) => ({ status: ShopOrderStatus.DELIVERED, paidAt: null, accountsDueOn: { lt: dayDate(today) } }),
+  cancelled: () => ({ status: ShopOrderStatus.CANCELLED }),
 };
 
 const NOT_FOUND = () => new AppError(404, "Invoice not found.", "INVOICE_NOT_FOUND");
@@ -44,6 +48,7 @@ const NOT_FOUND = () => new AppError(404, "Invoice not found.", "INVOICE_NOT_FOU
 type InvoiceOrder = Prisma.ShopOrderGetPayload<object>;
 
 function toRow(order: InvoiceOrder): InvoiceRow {
+  const dueOn = order.accountsDueOn ? dayText(order.accountsDueOn) : null;
   return {
     id: order.id,
     number: order.invoiceNumber ?? String(order.number),
@@ -52,6 +57,8 @@ function toRow(order: InvoiceOrder): InvoiceRow {
     totalPaise: order.totalPaise,
     duePaise: invoiceDue(order),
     createdAt: order.createdAt.toISOString(),
+    dueOn,
+    overdue: isOverdue({ ...order, dueOn }, shopToday()),
   };
 }
 
@@ -77,14 +84,14 @@ export class AccountsInvoicesService {
     });
     const where: Prisma.ShopOrderWhereInput = {
       ...base,
-      ...(query.status ? STATUS_WHERE[query.status] : {}),
+      ...(query.status ? STATUS_WHERE[query.status](shopToday()) : {}),
       ...(search
         ? { OR: [{ invoiceNumber: { contains: search, mode: "insensitive" } }, customer("name"), customer("phone"), customer("gstin")] }
         : {}),
     };
     const [total, unpaid] = await Promise.all([
       prisma.shopOrder.count({ where }),
-      prisma.shopOrder.aggregate({ where: { ...base, ...STATUS_WHERE.unpaid }, _count: true, _sum: { totalPaise: true, accountsPaidPaise: true } }),
+      prisma.shopOrder.aggregate({ where: { ...base, ...STATUS_WHERE.unpaid(shopToday()) }, _count: true, _sum: { totalPaise: true, accountsPaidPaise: true } }),
     ]);
     const page = Math.min(Math.max(1, query.page ?? 1), Math.max(1, Math.ceil(total / PAGE_SIZE)));
     const rows = await prisma.shopOrder.findMany({
@@ -109,7 +116,9 @@ export class AccountsInvoicesService {
   /** Makes the invoice and takes its goods out of stock, together or not at all. */
   async create(websiteId: string, input: InvoiceCreateInput, actor: AuthUser, options: CreateOptions = {}): Promise<InvoiceDetail> {
     const website = await openAccounts(websiteId, actor);
-    await ensureAccountsSettings(website);
+    const settings = await ensureAccountsSettings(website);
+    const today = shopToday();
+    const dueOn = chosenDueOn(input.dueOn, addDays(today, settings.paymentTermsDays), today);
     const lines = await priceAccountsLines(websiteId, input.items);
     const listAmountPaise = lines.reduce((sum, line) => sum + line.pricing.lineTotal, 0);
     if (listAmountPaise > MAX_TOTAL_PAISE) {
@@ -130,6 +139,8 @@ export class AccountsInvoicesService {
       posCustomer: invoiceBuyerJson(input.customer),
       posCashierId: actor.id,
       invoiceNote: input.note?.trim() || null,
+      accountsDueOn: dueOn ? dayDate(dueOn) : null,
+      accountsTerms: chosenTerms(input.terms, settings.invoiceTerms),
       totalPaise,
       // Nothing to pay after a 100% discount.
       ...(totalPaise === 0 ? { paidAt: new Date() } : {}),
@@ -230,6 +241,7 @@ export class AccountsInvoicesService {
       payments: order.accountsPayments.map(toPaymentView),
       quotation: order.accountsQuotation && { id: order.accountsQuotation.id, number: quotationLabel(order.accountsQuotation.number) },
       note: order.invoiceNote,
+      terms: order.accountsTerms,
       cancelReason: order.cancelReason,
       createdBy: maker?.fullName ?? null,
     };

@@ -15,6 +15,7 @@ import type {
 } from "../types/accounts-books.types.js";
 import type { InvoiceDetail, SaleItemInput } from "../types/accounts.types.js";
 import { MAX_TOTAL_PAISE, spreadDiscount } from "../utils/accounts-math.js";
+import { chosenTerms } from "../utils/invoice-edit-math.js";
 import { invoiceBuyerJson } from "../utils/invoice-buyer.js";
 import { dayDate } from "../utils/payment-methods.js";
 import { quotationRow } from "../utils/quotation-view.js";
@@ -81,6 +82,8 @@ async function priceQuotation(websiteId: string, input: QuotationInput) {
     customer: invoiceBuyerJson(input.customer),
     validUntil: input.validUntil ? dayDate(input.validUntil) : null,
     note: input.note?.trim() || null,
+    // Left alone on an edit that doesn't send them.
+    ...(input.terms !== undefined ? { terms: input.terms?.trim() || null } : {}),
   };
 }
 
@@ -115,8 +118,8 @@ export class AccountsQuotationsService {
 
   async create(websiteId: string, input: QuotationInput, actor: AuthUser): Promise<QuotationDetail> {
     const website = await openAccounts(websiteId, actor);
-    await ensureAccountsSettings(website);
-    const data = await priceQuotation(websiteId, input);
+    const settings = await ensureAccountsSettings(website);
+    const data = { ...(await priceQuotation(websiteId, input)), terms: chosenTerms(input.terms, settings.quotationTerms) };
     const id = await prisma.$transaction(async (tx) => {
       const partyId = await partyForBill(tx, website, "customer", { partyId: input.customerId, save: input.saveCustomer, details: input.customer });
       const number = await takeQuotationNumber(tx, websiteId);
@@ -253,6 +256,7 @@ export class AccountsQuotationsService {
       taxablePaise: sum("taxablePaise"),
       gstPaise: sum("gstPaise"),
       note: quotation.note,
+      terms: quotation.terms,
       invoice: quotation.invoice && { id: quotation.invoice.id, number: quotation.invoice.invoiceNumber ?? "" },
       createdBy: quotation.createdBy?.fullName ?? null,
     };

@@ -60,6 +60,9 @@ function toView(website: AccountsWebsite, row: AccountsSettings): AccountsSettin
     nextInvoiceNumber: row.nextInvoiceNumber,
     nextInvoiceLabel: invoiceLabel(row.invoicePrefix, row.nextInvoiceNumber),
     lowStockAt: row.lowStockAt,
+    paymentTermsDays: row.paymentTermsDays,
+    invoiceTerms: row.invoiceTerms,
+    quotationTerms: row.quotationTerms,
     business: {
       businessName: website.businessName ?? website.client.businessName,
       gstin: website.gstin,
@@ -79,7 +82,7 @@ export class AccountsSettingsService {
     return toView(website, await ensureAccountsSettings(website));
   }
 
-  /** Numbering and low stock. Business details are the website's own and saved with it. */
+  /** Numbering, low stock, payment terms and the terms text. Business details are the website's own and saved with it. */
   async update(websiteId: string, input: AccountsSettingsInput, actor: AuthUser): Promise<AccountsSettingsView> {
     const website = await openAccounts(websiteId, actor);
     await ensureAccountsSettings(website);
@@ -93,7 +96,15 @@ export class AccountsSettingsService {
     }
     const row = await prisma.accountsSettings.update({
       where: { websiteId },
-      data: { invoicePrefix, nextInvoiceNumber: input.nextInvoiceNumber, lowStockAt: input.lowStockAt },
+      data: {
+        invoicePrefix,
+        nextInvoiceNumber: input.nextInvoiceNumber,
+        lowStockAt: input.lowStockAt,
+        paymentTermsDays: input.paymentTermsDays,
+        // Left alone when not sent; cleared when sent empty.
+        ...(input.invoiceTerms !== undefined ? { invoiceTerms: input.invoiceTerms?.trim() || null } : {}),
+        ...(input.quotationTerms !== undefined ? { quotationTerms: input.quotationTerms?.trim() || null } : {}),
+      },
     });
     return toView(website, row);
   }

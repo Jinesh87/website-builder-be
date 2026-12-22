@@ -391,6 +391,9 @@ model ShopOrder {
   accountsPaidPaise Int              @default(0)
   /// Accounts invoices only: the discount's percent when it was given as one, so editing keeps it a percent.
   accountsDiscountPercent Float?
+  /// Accounts invoices only: the day payment is due (null on invoices made before due dates), and the printed terms.
+  accountsDueOn     DateTime?        @db.Date
+  accountsTerms     String?          @db.VarChar(2000)
   /// Browser session that placed a guest checkout order, so the guest's account page can list it.
   guestSessionId    String?          @db.Uuid
   /// Per-website sequence shown as Order #1001.

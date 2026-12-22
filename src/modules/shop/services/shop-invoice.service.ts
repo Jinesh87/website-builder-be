@@ -2,7 +2,9 @@ import { AppError } from "../../../common/errors/AppError.js";
 import type { AuthUser } from "../../../common/middleware/authenticate.js";
 import { prisma } from "../../../config/prisma.js";
 import { ShopOrderChannel, type Prisma } from "../../../generated/prisma/client.js";
-import { invoiceStatus } from "../../accounts/utils/accounts-dues.js";
+import { invoiceStatus, isOverdue } from "../../accounts/utils/accounts-dues.js";
+import { dayText } from "../../accounts/utils/payment-methods.js";
+import { shopToday } from "../utils/shop-day.js";
 import { invoiceBuyerLines } from "../../accounts/utils/invoice-buyer.js";
 import { accountsInvoiceNotes } from "../../accounts/utils/invoice-notes.js";
 import { orderBuyer } from "../utils/shop-order-buyer.js";
@@ -74,8 +76,11 @@ export class ShopInvoiceService {
     }
 
     const invoiceNumber = order.invoiceNumber ?? `INV-${order.number}`;
+    const dueOn = order.accountsDueOn ? dayText(order.accountsDueOn) : null;
     const statusLabel = isAccounts
-      ? { cancelled: "Cancelled", paid: "Paid", partial: "Partly paid", unpaid: "Unpaid" }[invoiceStatus(order)]
+      ? isOverdue({ ...order, dueOn }, shopToday())
+        ? "Overdue"
+        : { cancelled: "Cancelled", paid: "Paid", partial: "Partly paid", unpaid: "Unpaid" }[invoiceStatus(order)]
       : order.status === "RETURNED"
         ? "Returned"
         : order.status === "CANCELLED"
@@ -129,7 +134,9 @@ export class ShopInvoiceService {
       currency: order.currency,
       notes: isAccounts ? accountsInvoiceNotes(order) : undefined,
       // Online coupons aren't spread over the items, so only Accounts invoices print a Discount row.
-      ...(isAccounts ? { discountPaise: order.discountPaise ?? 0 } : {}),
+      ...(isAccounts
+        ? { discountPaise: order.discountPaise ?? 0, dueDate: order.status === "CANCELLED" ? null : invoiceDate(order.accountsDueOn), terms: order.accountsTerms }
+        : {}),
     });
 
     // Prefixes may hold a slash (26-27/0001), which a file name can't.

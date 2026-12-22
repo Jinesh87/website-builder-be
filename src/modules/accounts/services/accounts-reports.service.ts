@@ -121,10 +121,12 @@ export class AccountsReportsService {
   /** Who owes the business and whom it owes, as of now. Bills without a saved person are grouped by their name and phone. */
   async dues(websiteId: string, actor: AuthUser): Promise<AccountsDues> {
     await openAccounts(websiteId, actor);
-    type Row = Omit<DueRow, "bills" | "duePaise"> & { bills: bigint; duePaise: bigint };
+    type Row = Omit<DueRow, "bills" | "duePaise" | "overduePaise"> & { bills: bigint; duePaise: bigint; overduePaise: bigint };
+    const today = dayDate(shopToday());
     const group = (bills: Prisma.Sql) => prisma.$queryRaw<Row[]>`
       SELECT b."partyId", COALESCE(p.name, b.name) AS name, COALESCE(p.phone, b.phone) AS phone,
-             count(*) AS bills, min(b.day)::text AS oldest, sum(b.due) AS "duePaise"
+             count(*) AS bills, min(b.day)::text AS oldest, sum(b.due) AS "duePaise",
+             coalesce(sum(b.due) FILTER (WHERE b."dueOn" < ${today}), 0) AS "overduePaise"
       FROM (${bills}) b LEFT JOIN accounts_parties p ON p.id = b."partyId"
       WHERE b.due > 0
       GROUP BY b."partyId", COALESCE(p.name, b.name), COALESCE(p.phone, b.phone)
@@ -133,14 +135,15 @@ export class AccountsReportsService {
     const [customers, suppliers] = await Promise.all([
       group(Prisma.sql`
         SELECT "accountsPartyId" AS "partyId", COALESCE("posCustomer"->>'name', 'Customer') AS name, "posCustomer"->>'phone' AS phone,
-               ("createdAt" AT TIME ZONE 'Asia/Kolkata')::date AS day, "totalPaise" - "accountsPaidPaise" AS due
+               ("createdAt" AT TIME ZONE 'Asia/Kolkata')::date AS day, "totalPaise" - "accountsPaidPaise" AS due, "accountsDueOn" AS "dueOn"
         FROM shop_orders WHERE "websiteId" = ${websiteId}::uuid AND channel = 'ACCOUNTS' AND status = 'DELIVERED'`),
       group(Prisma.sql`
         SELECT "supplierId" AS "partyId", "supplierName" AS name, "supplierPhone" AS phone, "purchasedOn" AS day,
-               "totalPaise" - "returnedPaise" - "paidPaise" AS due
+               "totalPaise" - "returnedPaise" - "paidPaise" AS due, NULL::date AS "dueOn"
         FROM purchases WHERE "websiteId" = ${websiteId}::uuid AND "paymentsKnown"`),
     ]);
-    const rows = (list: Row[]): DueRow[] => list.map((row) => ({ ...row, bills: Number(row.bills), duePaise: Number(row.duePaise) }));
+    const rows = (list: Row[]): DueRow[] =>
+      list.map((row) => ({ ...row, bills: Number(row.bills), duePaise: Number(row.duePaise), overduePaise: Number(row.overduePaise) }));
     const sum = (list: DueRow[]) => list.reduce((total, row) => total + row.duePaise, 0);
     const [owing, owed] = [rows(customers), rows(suppliers)];
     return { customers: owing, suppliers: owed, customersPaise: sum(owing), suppliersPaise: sum(owed) };

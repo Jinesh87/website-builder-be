@@ -14,6 +14,9 @@ export const accountsSettingsSchema = Joi.object({
     .messages({ "string.pattern.base": "Use letters, numbers, - and / only", "string.empty": "Enter a prefix" }),
   nextInvoiceNumber: Joi.number().integer().min(1).max(9_999_999),
   lowStockAt: Joi.number().integer().min(0).max(100_000),
+  paymentTermsDays: Joi.number().integer().min(0).max(365),
+  invoiceTerms: optionalText(2000),
+  quotationTerms: optionalText(2000),
 }).min(1);
 
 export const itemsQuerySchema = Joi.object({ search, page, type: Joi.string().valid("product", "service").optional() });
@@ -47,7 +50,7 @@ export const itemUpdateSchema = Joi.object({
 export const invoicesQuerySchema = Joi.object({
   search,
   page,
-  status: Joi.string().valid("paid", "unpaid", "cancelled").optional(),
+  status: Joi.string().valid("paid", "unpaid", "overdue", "cancelled").optional(),
 });
 
 export const invoiceCreateSchema = Joi.object({
@@ -58,6 +61,8 @@ export const invoiceCreateSchema = Joi.object({
   discount,
   note: optionalText(500),
   payment: payment.allow(null).optional(),
+  dueOn: day.allow(null).optional(),
+  terms: optionalText(2000),
 });
 
 /** The same fields as a new invoice, but payments are recorded on their own. */

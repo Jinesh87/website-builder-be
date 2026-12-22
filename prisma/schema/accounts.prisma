@@ -12,6 +12,11 @@ model AccountsSettings {
   nextQuotationNumber Int     @default(1)
   /// Items with this many units or fewer are listed as low stock.
   lowStockAt         Int      @default(5)
+  /// Days a new invoice gives the customer to pay; 0 means due on receipt.
+  paymentTermsDays   Int      @default(0)
+  /// Terms printed at the bottom of new invoices and quotations, changeable on each one.
+  invoiceTerms       String?  @db.VarChar(2000)
+  quotationTerms     String?  @db.VarChar(2000)
   createdAt          DateTime @default(now()) @db.Timestamptz(6)
   updatedAt          DateTime @updatedAt @db.Timestamptz(6)
 

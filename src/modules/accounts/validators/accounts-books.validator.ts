@@ -54,6 +54,7 @@ export const quotationSchema = Joi.object({
   discount,
   validUntil: day.allow(null).optional(),
   note: optionalText(500),
+  terms: optionalText(2000),
 });
 
 export const quotationDeclineSchema = Joi.object({ declined: Joi.boolean().required() });

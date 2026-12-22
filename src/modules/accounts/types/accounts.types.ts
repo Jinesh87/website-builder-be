@@ -15,6 +15,11 @@ export type AccountsSettingsView = {
   /** How the next invoice will be numbered, e.g. INV-A0001. */
   nextInvoiceLabel: string;
   lowStockAt: number;
+  /** Days a new invoice gives to pay; 0 is due on receipt. */
+  paymentTermsDays: number;
+  /** Terms a new invoice or quotation starts with. */
+  invoiceTerms: string | null;
+  quotationTerms: string | null;
   business: AccountsBusiness;
   /** GST a new item starts with (the shop's default). */
   defaultGstPercent: number;
@@ -23,7 +28,14 @@ export type AccountsSettingsView = {
   shopOn: boolean;
 };
 
-export type AccountsSettingsInput = { invoicePrefix?: string; nextInvoiceNumber?: number; lowStockAt?: number };
+export type AccountsSettingsInput = {
+  invoicePrefix?: string;
+  nextInvoiceNumber?: number;
+  lowStockAt?: number;
+  paymentTermsDays?: number;
+  invoiceTerms?: string | null;
+  quotationTerms?: string | null;
+};
 
 export type ItemType = "product" | "service";
 
@@ -74,7 +86,7 @@ export type ItemUpdateInput = ItemBase & { variants: (ItemVariantInput & { id: s
 export type InvoicePaymentMethod = "cash" | "upi" | "card" | "bank";
 export type InvoiceStatus = "paid" | "partial" | "unpaid" | "cancelled";
 /** What the list can be narrowed to; "unpaid" also finds partly paid ones. */
-export type InvoiceFilter = "paid" | "unpaid" | "cancelled";
+export type InvoiceFilter = "paid" | "unpaid" | "overdue" | "cancelled";
 
 export type InvoiceBuyer = {
   name: string;
@@ -111,6 +123,10 @@ export type InvoiceCreateInput = {
   note?: string | null;
   /** Left out when the customer pays later. */
   payment?: InvoicePaymentInput | null;
+  /** YYYY-MM-DD. Left out: the usual payment terms from the settings (on an edit: unchanged). */
+  dueOn?: string | null;
+  /** Printed at the bottom. Left out: the usual terms from the settings (on an edit: unchanged). */
+  terms?: string | null;
 };
 
 /** Changes to an invoice in force. Payments are recorded on their own, so they aren't part of it. */
@@ -125,6 +141,10 @@ export type InvoiceRow = {
   /** Still to be paid. Negative on a cancelled invoice whose money hasn't been given back. */
   duePaise: number;
   createdAt: string;
+  /** The day payment is due, YYYY-MM-DD; null on invoices made before due dates. */
+  dueOn: string | null;
+  /** Something is still due after that day. */
+  overdue: boolean;
 };
 
 export type InvoiceDetail = InvoiceRow & {
@@ -160,6 +180,7 @@ export type InvoiceDetail = InvoiceRow & {
   /** The quotation it was made from. */
   quotation: { id: string; number: string } | null;
   note: string | null;
+  terms: string | null;
   cancelReason: string | null;
   createdBy: string | null;
 };

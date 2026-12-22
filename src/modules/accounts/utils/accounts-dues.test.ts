@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { invoiceDue, invoiceStatus, paymentProblem, phoneKey, purchaseDue, purchaseStatus } from "./accounts-dues.js";
+import { addDays, invoiceDue, invoiceStatus, isOverdue, paymentProblem, phoneKey, purchaseDue, purchaseStatus } from "./accounts-dues.js";
 
 const invoice = (accountsPaidPaise: number, status = "DELIVERED", totalPaise = 100_000) => ({ totalPaise, accountsPaidPaise, status });
 const purchase = (paidPaise: number, returnedPaise = 0, paymentsKnown = true) => ({ totalPaise: 100_000, returnedPaise, paidPaise, paymentsKnown });
@@ -51,5 +51,27 @@ describe("matching phones", () => {
     for (const phone of ["9876543210", "+91 98765 43210", "098765-43210"]) assert.equal(phoneKey(phone), "9876543210");
     assert.equal(phoneKey("12345"), null);
     assert.equal(phoneKey(null), null);
+  });
+});
+
+describe("due dates", () => {
+  const due = (dueOn: string | null, paid = 0, status = "DELIVERED") => ({ ...invoice(paid, status), dueOn });
+
+  it("is overdue only after the due day, while something is still due", () => {
+    assert.equal(isOverdue(due("2026-12-21"), "2026-12-22"), true);
+    assert.equal(isOverdue(due("2026-12-22"), "2026-12-22"), false);
+    assert.equal(isOverdue(due("2026-12-21", 40_000), "2026-12-22"), true);
+    assert.equal(isOverdue(due("2026-12-21", 100_000), "2026-12-22"), false);
+  });
+
+  it("never is for a cancelled invoice or one without a due date", () => {
+    assert.equal(isOverdue(due("2026-12-01", 0, "CANCELLED"), "2026-12-22"), false);
+    assert.equal(isOverdue(due(null), "2026-12-22"), false);
+  });
+
+  it("counts days across months and years", () => {
+    assert.equal(addDays("2026-12-22", 0), "2026-12-22");
+    assert.equal(addDays("2026-12-22", 15), "2027-01-06");
+    assert.equal(addDays("2027-02-20", 30), "2027-03-22");
   });
 });
