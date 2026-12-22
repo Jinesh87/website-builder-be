@@ -27,6 +27,7 @@ export function toItem(product: ItemRow, shop: ShopGstDefaults): AccountsItem {
     type: product.isService ? "service" : "product",
     name: product.name,
     description: product.description,
+    unit: product.unit,
     gstPercent: gst.gstPercent,
     priceIncludesGst: gst.priceIncludesGst,
     listed: product.listed,
@@ -102,6 +103,7 @@ export class AccountsItemsService {
           name: input.name.trim(),
           slug: await allocateSlug(tx, websiteId, input.name, "product"),
           description: clean(input.description),
+          unit: clean(input.unit),
           isService,
           // Only goods can be sold on the website, and only when the owner asks for it.
           listed: !isService && input.listed === true,
@@ -172,6 +174,7 @@ export class AccountsItemsService {
             ? {}
             : { slug: await allocateSlug(tx, websiteId, name, "product", itemId) }),
           description: clean(input.description),
+          ...(input.unit !== undefined ? { unit: clean(input.unit) } : {}),
           listed: current.isService ? false : (input.listed ?? current.listed),
           gstPercent: input.gstPercent,
           priceIncludesGst: input.priceIncludesGst,

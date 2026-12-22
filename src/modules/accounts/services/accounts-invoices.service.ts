@@ -218,6 +218,7 @@ export class AccountsInvoicesService {
         productName: item.productName,
         variantName: item.variantName,
         quantity: item.quantity,
+        unit: item.unit,
         gstPercent: item.gstPercent,
         taxablePaise: item.taxablePaise,
         gstPaise: item.gstPaise,

@@ -129,6 +129,8 @@ model AccountsQuotationItem {
   productName    String  @db.VarChar(160)
   variantName    String  @db.VarChar(160)
   quantity       Int
+  /// What the quantity is counted in (pcs, kg, hour…), as it was when offered.
+  unit           String? @db.VarChar(20)
   /// The price offered per unit, on the item's own GST basis at the time.
   pricePaise     Int
   /// GST included, before and after the quotation's discount.

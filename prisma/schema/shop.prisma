@@ -46,6 +46,8 @@ model Product {
   listed         Boolean @default(true)
   /// A service billed from Accounts: no stock, and never shown on the website, the till or the shop's product list.
   isService      Boolean @default(false)
+  /// What one is counted in on invoices and quotations (pcs, kg, hour…); null = none shown.
+  unit           String?  @db.VarChar(20)
   /// Price on the live site: null = the shop setting, "show", or "request" (price hidden, Request a price button).
   priceMode      String?  @db.VarChar(10)
   /// GST rate as a whole percent (0–100). Null = use the shop default (shopGstPercent).
@@ -565,6 +567,8 @@ model ShopOrderItem {
   /// Payable unit price (what the customer pays per unit), in paise.
   unitPricePaise Int
   quantity       Int
+  /// Accounts invoices: what the quantity is counted in (pcs, kg, hour…), as it was when billed.
+  unit           String? @db.VarChar(20)
   /// Payable line total (unitPricePaise × quantity), in paise.
   lineTotalPaise Int
   /// GST percent applied when the order was placed.

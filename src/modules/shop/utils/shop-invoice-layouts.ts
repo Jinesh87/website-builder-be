@@ -10,6 +10,8 @@ export type ShopInvoiceItem = {
   productName: string;
   variantName: string;
   quantity: number;
+  /** Accounts bills: what the quantity is counted in (pcs, kg, hour…), printed after it. */
+  unit?: string | null;
   /** Payable unit price (incl. GST when applicable). */
   unitPricePaise: number;
   /** Payable line total. */
@@ -83,7 +85,7 @@ function rowsHtml(items: ShopInvoiceItem[], style: "bordered" | "open" | "stripe
       const gstLabel = item.gstPercent > 0 ? `${item.gstPercent}%` : "—";
       return `<tr>
         <td style="padding:10px 12px;${border}${bg}">${itemCellHtml(item)}</td>
-        <td style="padding:10px 12px;text-align:center;${border}${bg}">${item.quantity}</td>
+        <td style="padding:10px 12px;text-align:center;${border}${bg}">${item.quantity}${item.unit ? ` ${escapeHtml(item.unit)}` : ""}</td>
         <td style="padding:10px 12px;text-align:right;${border}${bg}">${escapeHtml(formatInr(unitTaxablePaise(item)))}</td>
         <td style="padding:10px 12px;text-align:center;${border}${bg}">${escapeHtml(gstLabel)}</td>
         <td style="padding:10px 12px;text-align:right;${border}${bg}">${escapeHtml(formatInr(item.gstPaise))}</td>

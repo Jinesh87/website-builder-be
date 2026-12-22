@@ -13,6 +13,7 @@ export type PrintableQuotation = {
     productName: string;
     variantName: string;
     quantity: number;
+    unit: string | null;
     unitPricePaise: number;
     lineTotalPaise: number;
     gstPercent: number;

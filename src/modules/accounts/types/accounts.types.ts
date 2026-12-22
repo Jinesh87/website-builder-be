@@ -60,6 +60,8 @@ export type AccountsItem = {
   type: ItemType;
   name: string;
   description: string | null;
+  /** What it is counted in on bills: pcs, kg, hour…; null = none. */
+  unit: string | null;
   gstPercent: number;
   priceIncludesGst: boolean;
   /** Shown in the website's shop. */
@@ -79,6 +81,7 @@ export type ItemVariantInput = {
 type ItemBase = {
   name: string;
   description?: string | null;
+  unit?: string | null;
   gstPercent: number;
   priceIncludesGst: boolean;
   listed?: boolean;
@@ -101,12 +104,14 @@ export type InvoiceBuyer = {
 };
 
 /** A line of an invoice or quotation: an item from the list, at its own price or one agreed with the customer. */
-export type ListedLineInput = { variantId: string; quantity: number; pricePaise?: number | null };
+/** `unit` left out: the item's own unit. */
+export type ListedLineInput = { variantId: string; quantity: number; unit?: string | null; pricePaise?: number | null };
 /** A line typed on the bill (labour, a one-off charge): not in the item list, no stock. */
 export type TypedLineInput = {
   description: string;
   detail?: string | null;
   quantity: number;
+  unit?: string | null;
   pricePaise: number;
   gstPercent: number;
   priceIncludesGst: boolean;
@@ -157,6 +162,7 @@ export type InvoiceDetail = InvoiceRow & {
     productName: string;
     variantName: string;
     quantity: number;
+    unit: string | null;
     gstPercent: number;
     taxablePaise: number;
     gstPaise: number;

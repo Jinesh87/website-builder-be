@@ -62,11 +62,15 @@ export const customerDetails = Joi.object({
   address: optionalText(500),
 }).required();
 
+/** What a quantity is counted in: pcs, kg, hour, or the business's own word. */
+export const unit = Joi.string().trim().max(20).allow("", null).optional().messages({ "string.max": "A unit can be up to 20 characters" });
+
 /** A line typed on the bill: not an item from the list, so it has no stock. */
 const typedLine = Joi.object({
   description: Joi.string().trim().min(1).max(160).required().messages({ "string.empty": "Describe the line" }),
   detail: optionalText(120),
   quantity,
+  unit,
   pricePaise: money.required(),
   gstPercent,
   priceIncludesGst: Joi.boolean().required(),
@@ -74,7 +78,7 @@ const typedLine = Joi.object({
 
 export const saleItems = Joi.array()
   .items(Joi.alternatives().conditional(Joi.object({ variantId: Joi.exist() }).unknown(), {
-    then: Joi.object({ variantId: id, quantity, pricePaise: money.allow(null).optional() }),
+    then: Joi.object({ variantId: id, quantity, unit, pricePaise: money.allow(null).optional() }),
     otherwise: typedLine,
   }))
   .min(1)

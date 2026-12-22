@@ -67,6 +67,7 @@ export async function priceQuotation(websiteId: string, input: QuotationInput) {
     // Fixed now, so a later price change doesn't alter the offer.
     pricePaise: input.items[index]!.pricePaise ?? (item.variantId ? ownPrice.get(item.variantId) : undefined) ?? 0,
     typed: lines[index]!.typed,
+    unit: lines[index]!.unit,
     priceIncludesGst: item.priceIncludesGst,
     unitPricePaise: item.unitPricePaise,
     lineTotalPaise: item.lineTotalPaise,
@@ -206,6 +207,7 @@ export class AccountsQuotationsService {
           description: item.productName,
           detail: item.variantName,
           quantity: item.quantity,
+          unit: item.unit,
           pricePaise: item.pricePaise,
           gstPercent: item.gstPercent,
           priceIncludesGst: item.priceIncludesGst,
@@ -216,7 +218,7 @@ export class AccountsQuotationsService {
       if (!variant) {
         throw new AppError(400, `${item.productName} is no longer in your items. Edit the quotation and take it off.`, "VARIANT_NOT_FOUND");
       }
-      items.push({ variantId: variant.id, quantity: item.quantity, pricePaise: item.pricePaise });
+      items.push({ variantId: variant.id, quantity: item.quantity, unit: item.unit, pricePaise: item.pricePaise });
     }
     return accountsInvoicesService.create(
       websiteId,
@@ -269,6 +271,7 @@ export class AccountsQuotationsService {
           productName: item.productName,
           variantName: item.variantName,
           quantity: item.quantity,
+          unit: item.unit,
           pricePaise: item.pricePaise,
           gstPercent: item.gstPercent,
           taxablePaise: item.taxablePaise,

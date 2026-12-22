@@ -28,6 +28,7 @@ export type PrintableInvoice = {
     productName: string;
     variantName: string;
     quantity: number;
+    unit: string | null;
     unitPricePaise: number;
     lineTotalPaise: number;
     gstPercent: number | null;
@@ -64,6 +65,7 @@ export async function accountsInvoiceHtml(websiteId: string, seller: SellerPart,
       // One-size items have no variant worth printing.
       variantName: item.variantName === "Standard" ? "" : item.variantName,
       quantity: item.quantity,
+      unit: item.unit,
       unitPricePaise: item.unitPricePaise,
       lineTotalPaise: item.lineTotalPaise,
       gstPercent: item.gstPercent ?? 0,

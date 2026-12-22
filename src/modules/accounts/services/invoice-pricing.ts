@@ -20,6 +20,6 @@ export async function priceInvoice(websiteId: string, input: Pick<InvoiceCreateI
     listAmountPaise,
     discountPaise,
     totalPaise: listAmountPaise - discountPaise,
-    items: spreadDiscount(saleOrderItems(lines), discountPaise).map((item, sortOrder) => ({ ...item, sortOrder })),
+    items: spreadDiscount(saleOrderItems(lines), discountPaise).map((item, sortOrder) => ({ ...item, sortOrder, unit: lines[sortOrder]!.unit })),
   };
 }

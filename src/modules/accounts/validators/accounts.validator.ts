@@ -1,6 +1,6 @@
 import Joi from "joi";
 
-import { customerDetails, day, discount, gstin, gstPercent, id, MAX_LINES, money, optionalText, page, payment, phone, quantity, saleItems, search } from "./accounts-fields.js";
+import { customerDetails, day, discount, gstin, gstPercent, id, MAX_LINES, money, optionalText, page, payment, phone, quantity, saleItems, search, unit } from "./accounts-fields.js";
 
 export const accountsSiteParamsSchema = Joi.object({ id });
 export const accountsRecordParamsSchema = Joi.object({ id, recordId: id });
@@ -50,6 +50,7 @@ export const itemsQuerySchema = Joi.object({ search, page, type: Joi.string().va
 const itemBase = {
   name: Joi.string().trim().min(1).max(160).required().messages({ "string.empty": "Enter a name" }),
   description: optionalText(2000),
+  unit,
   gstPercent,
   priceIncludesGst: Joi.boolean().required(),
   listed: Joi.boolean().optional(),
