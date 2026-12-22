@@ -16,6 +16,7 @@ import type {
   InvoiceRow,
 } from "../types/accounts.types.js";
 import { invoiceDue, invoiceStatus } from "../utils/accounts-dues.js";
+import { lineBeforeDiscount } from "../../shop/utils/invoice-list-line.js";
 import { MAX_TOTAL_PAISE, quotationLabel, spreadDiscount } from "../utils/accounts-math.js";
 import { invoiceBuyerJson, readInvoiceBuyer } from "../utils/invoice-buyer.js";
 import { openAccounts } from "./accounts-access.js";
@@ -211,7 +212,9 @@ export class AccountsInvoicesService {
         taxablePaise: item.taxablePaise,
         gstPaise: item.gstPaise,
         totalPaise: item.lineTotalPaise,
+        beforeDiscount: lineBeforeDiscount(item),
       })),
+      subtotalPaise: order.items.reduce((sum, item) => sum + lineBeforeDiscount(item).totalPaise, 0),
       discountPaise: order.discountPaise ?? 0,
       taxablePaise: order.items.reduce((sum, item) => sum + item.taxablePaise, 0),
       gstPaise: order.items.reduce((sum, item) => sum + item.gstPaise, 0),

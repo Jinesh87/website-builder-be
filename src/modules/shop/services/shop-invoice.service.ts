@@ -127,6 +127,8 @@ export class ShopInvoiceService {
       totalPaise: order.totalPaise,
       currency: order.currency,
       notes: isAccounts ? accountsInvoiceNotes(order) : undefined,
+      // Online coupons aren't spread over the items, so only Accounts invoices print a Discount row.
+      ...(isAccounts ? { discountPaise: order.discountPaise ?? 0 } : {}),
     });
 
     // Prefixes may hold a slash (26-27/0001), which a file name can't.

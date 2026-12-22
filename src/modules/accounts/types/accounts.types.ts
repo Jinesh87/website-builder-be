@@ -1,3 +1,4 @@
+import type { LineAmounts } from "../../shop/utils/invoice-list-line.js";
 import type { PaymentView } from "./accounts-books.types.js";
 
 export type AccountsBusiness = {
@@ -119,8 +120,13 @@ export type InvoiceDetail = InvoiceRow & {
     gstPercent: number;
     taxablePaise: number;
     gstPaise: number;
+    /** After this line's share of the discount: what is really charged. */
     totalPaise: number;
+    /** The line at its own price, before the discount, as it is shown. */
+    beforeDiscount: LineAmounts;
   }[];
+  /** All lines before the discount. */
+  subtotalPaise: number;
   discountPaise: number;
   taxablePaise: number;
   gstPaise: number;

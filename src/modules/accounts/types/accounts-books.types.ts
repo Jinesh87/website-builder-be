@@ -1,3 +1,4 @@
+import type { LineAmounts } from "../../shop/utils/invoice-list-line.js";
 import type { AccountsItem, InvoiceCreateInput, InvoicePaymentInput, InvoicePaymentMethod } from "./accounts.types.js";
 
 export type PartyKind = "customer" | "supplier";
@@ -117,11 +118,18 @@ export type QuotationDetail = QuotationRow & {
     gstPercent: number;
     taxablePaise: number;
     gstPaise: number;
+    /** After this line's share of the discount: what is really charged. */
     totalPaise: number;
+    /** Price of one unit, GST included, before the discount. */
+    unitPricePaise: number;
+    /** The line at its own price, before the discount, as it is shown. */
+    beforeDiscount: LineAmounts;
     /** The item as it is now, for editing the quotation. Null once deleted. */
     current: { item: AccountsItem; variantId: string } | null;
   }[];
   discount: { type: "amount" | "percent"; value: number } | null;
+  /** All lines before the discount. */
+  subtotalPaise: number;
   discountPaise: number;
   taxablePaise: number;
   gstPaise: number;

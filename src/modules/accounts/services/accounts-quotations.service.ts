@@ -1,3 +1,4 @@
+import { lineBeforeDiscount } from "../../shop/utils/invoice-list-line.js";
 import { AppError } from "../../../common/errors/AppError.js";
 import type { AuthUser } from "../../../common/middleware/authenticate.js";
 import { prisma } from "../../../config/prisma.js";
@@ -226,10 +227,13 @@ export class AccountsQuotationsService {
           taxablePaise: item.taxablePaise,
           gstPaise: item.gstPaise,
           totalPaise: item.lineTotalPaise,
+          unitPricePaise: item.unitPricePaise,
+          beforeDiscount: lineBeforeDiscount(item),
           current: item.product && variant ? { item: toItem(item.product, website), variantId: variant.id } : null,
         };
       }),
       discount: readDiscount(quotation.discountType, quotation.discountValue),
+      subtotalPaise: quotation.items.reduce((total, item) => total + lineBeforeDiscount(item).totalPaise, 0),
       discountPaise: quotation.discountPaise,
       taxablePaise: sum("taxablePaise"),
       gstPaise: sum("gstPaise"),

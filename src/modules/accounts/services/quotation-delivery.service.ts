@@ -6,7 +6,6 @@ import { htmlToPdf } from "../../shop/utils/html-to-pdf.js";
 import { renderShopInvoiceHtml } from "../../shop/utils/shop-invoice-layouts.js";
 import { PAYMENT_CURRENCY } from "../../wallet/services/wallet.service.js";
 import { invoiceBuyerLines } from "../utils/invoice-buyer.js";
-import { discountNote } from "../utils/invoice-notes.js";
 import { dayDate, rupees } from "../utils/payment-methods.js";
 import { openAccounts } from "./accounts-access.js";
 import { accountsQuotationsService } from "./accounts-quotations.service.js";
@@ -36,7 +35,7 @@ export class QuotationDeliveryService {
         productName: item.productName,
         variantName: item.variantName === "Standard" ? "" : item.variantName,
         quantity: item.quantity,
-        unitPricePaise: Math.round(item.totalPaise / item.quantity),
+        unitPricePaise: item.unitPricePaise,
         lineTotalPaise: item.totalPaise,
         gstPercent: item.gstPercent,
         taxablePaise: item.taxablePaise,
@@ -44,7 +43,8 @@ export class QuotationDeliveryService {
       })),
       totalPaise: quotation.totalPaise,
       currency: PAYMENT_CURRENCY,
-      notes: [discountNote(quotation.discountPaise), "This is a quotation, not a tax invoice.", quotation.note ?? ""],
+      notes: ["This is a quotation, not a tax invoice.", quotation.note ?? ""],
+      discountPaise: quotation.discountPaise,
     });
     return { html, filename: `quotation-${quotation.number}.pdf` };
   }

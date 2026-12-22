@@ -1,3 +1,6 @@
+import { escapeHtml, formatInr } from "./invoice-html-format.js";
+import { discountRowsHtml, listedItems } from "./shop-invoice-discount.js";
+
 export const SHOP_INVOICE_LAYOUTS = ["classic", "minimal", "bold", "modern"] as const;
 export type ShopInvoiceLayout = (typeof SHOP_INVOICE_LAYOUTS)[number];
 
@@ -39,23 +42,12 @@ export type ShopInvoiceRenderInput = {
   currency: string;
   /** Extra lines printed under the totals (Accounts invoices). */
   notes?: string[];
+  /**
+   * Accounts only: a discount on the whole document, already spread over the items. Lines then print at their
+   * price before it, and the totals show Subtotal and Discount rows.
+   */
+  discountPaise?: number;
 };
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
-function formatInr(paise: number): string {
-  return `₹${(paise / 100).toLocaleString("en-IN", {
-    minimumFractionDigits: paise % 100 ? 2 : 0,
-    maximumFractionDigits: 2,
-  })}`;
-}
 
 function logoHtml(logoUrl: string | null, companyName: string, onDark = false): string {
   if (logoUrl) {
@@ -130,6 +122,7 @@ function totalsHtml(
   totalPaise: number,
   paidLine: string,
   variant: "plain" | "card" | "right",
+  discountPaise = 0,
 ): string {
   const { taxablePaise, gstPaise, gstByRate } = totalsBreakdown(items, totalPaise);
   const total = formatInr(totalPaise);
@@ -150,6 +143,7 @@ function totalsHtml(
         </div>`;
 
   const body = `
+    ${discountRowsHtml(items, discountPaise)}
     <div style="display:flex;justify-content:space-between;gap:24px;font-size:13px;color:#4b5160;">
       <span>Taxable value</span>
       <span>${escapeHtml(formatInr(taxablePaise))}</span>
@@ -293,9 +287,9 @@ export function renderShopInvoiceHtml(input: ShopInvoiceRenderInput): string {
         </div>
         <table style="width:100%;border-collapse:collapse;font-size:13px;">
           <thead>${thead("minimal")}</thead>
-          <tbody>${rowsHtml(input.items, "open")}</tbody>
+          <tbody>${rowsHtml(listedItems(input), "open")}</tbody>
         </table>
-        ${totalsHtml(input.items, input.totalPaise, paidLine, "plain")}${notesHtml(input.notes)}
+        ${totalsHtml(input.items, input.totalPaise, paidLine, "plain", input.discountPaise)}${notesHtml(input.notes)}
       </div>`,
       "#ffffff",
     );
@@ -320,9 +314,9 @@ export function renderShopInvoiceHtml(input: ShopInvoiceRenderInput): string {
         <div style="padding:18px 22px 26px;">
           <table style="width:100%;border-collapse:collapse;font-size:13px;">
             <thead>${thead("bold")}</thead>
-            <tbody>${rowsHtml(input.items, "striped")}</tbody>
+            <tbody>${rowsHtml(listedItems(input), "striped")}</tbody>
           </table>
-          ${totalsHtml(input.items, input.totalPaise, paidLine, "right")}${notesHtml(input.notes)}
+          ${totalsHtml(input.items, input.totalPaise, paidLine, "right", input.discountPaise)}${notesHtml(input.notes)}
         </div>
       </div>`,
       "#eef1f5",
@@ -350,10 +344,10 @@ export function renderShopInvoiceHtml(input: ShopInvoiceRenderInput): string {
           <div style="background:#fff;border:1px solid #e3e5ea;border-radius:12px;overflow:hidden;">
             <table style="width:100%;border-collapse:collapse;font-size:13px;">
               <thead>${thead("modern")}</thead>
-              <tbody>${rowsHtml(input.items, "open")}</tbody>
+              <tbody>${rowsHtml(listedItems(input), "open")}</tbody>
             </table>
           </div>
-          ${totalsHtml(input.items, input.totalPaise, paidLine, "card")}${notesHtml(input.notes)}
+          ${totalsHtml(input.items, input.totalPaise, paidLine, "card", input.discountPaise)}${notesHtml(input.notes)}
         </div>
       </div>`,
       "#eef1f5",
@@ -377,9 +371,9 @@ export function renderShopInvoiceHtml(input: ShopInvoiceRenderInput): string {
       </div>
       <table style="width:100%;border-collapse:collapse;font-size:13px;">
         <thead>${thead("classic")}</thead>
-        <tbody>${rowsHtml(input.items, "bordered")}</tbody>
+        <tbody>${rowsHtml(listedItems(input), "bordered")}</tbody>
       </table>
-      ${totalsHtml(input.items, input.totalPaise, paidLine, "right")}${notesHtml(input.notes)}
+      ${totalsHtml(input.items, input.totalPaise, paidLine, "right", input.discountPaise)}${notesHtml(input.notes)}
     </div>`,
     "#eef1f5",
   );
