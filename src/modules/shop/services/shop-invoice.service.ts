@@ -56,7 +56,8 @@ export class ShopInvoiceService {
       prisma.shopOrder.findFirst({
         where,
         include: {
-          items: { orderBy: { productName: "asc" } },
+          // Accounts invoices in the order they were entered; shop orders (all 0) by name, as before.
+          items: { orderBy: [{ sortOrder: "asc" }, { productName: "asc" }] },
           customer: { select: { fullName: true, email: true } },
           accountsPayments: { orderBy: [{ paidOn: "asc" }, { createdAt: "asc" }] },
         },

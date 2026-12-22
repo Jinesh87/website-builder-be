@@ -106,7 +106,9 @@ export class AccountsInvoicesService {
   async create(websiteId: string, input: InvoiceCreateInput, actor: AuthUser, options: CreateOptions = {}): Promise<InvoiceDetail> {
     const website = await openAccounts(websiteId, actor);
     await ensureAccountsSettings(website);
-    const lines = await priceSaleLines(websiteId, input.items, { allowServices: true });
+    const priced = await priceSaleLines(websiteId, input.items, { allowServices: true });
+    // Back in the order they were entered: the prices come from the database in any order.
+    const lines = input.items.map((item) => priced.find((line) => line.variantId === item.variantId)!);
     const listAmountPaise = lines.reduce((sum, line) => sum + line.pricing.lineTotal, 0);
     if (listAmountPaise > MAX_TOTAL_PAISE) {
       throw new AppError(400, "One invoice can be up to ₹2 crore. Split it into smaller ones.", "TOTAL_TOO_HIGH");
@@ -130,7 +132,7 @@ export class AccountsInvoicesService {
       // Nothing to pay after a 100% discount.
       ...(totalPaise === 0 ? { paidAt: new Date() } : {}),
       ...(discountPaise > 0 ? { listAmountPaise, discountPaise } : {}),
-      items: { create: spreadDiscount(saleOrderItems(lines), discountPaise) },
+      items: { create: spreadDiscount(saleOrderItems(lines), discountPaise).map((item, sortOrder) => ({ ...item, sortOrder })) },
     } satisfies Omit<Prisma.ShopOrderUncheckedCreateInput, "number">;
 
     const invoiceId = await this.saveNumbered(async (tx) => {
@@ -192,7 +194,7 @@ export class AccountsInvoicesService {
     const order = await prisma.shopOrder.findFirst({
       where: { id: invoiceId, websiteId, channel: ShopOrderChannel.ACCOUNTS },
       include: {
-        items: { orderBy: { productName: "asc" } },
+        items: { orderBy: [{ sortOrder: "asc" }, { productName: "asc" }] },
         accountsPayments: paymentInclude,
         accountsQuotation: { select: { id: true, number: true } },
       },

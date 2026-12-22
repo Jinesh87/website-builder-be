@@ -573,6 +573,8 @@ model ShopOrderItem {
   unitCostPaise  Int?
   /// Buyer's note copied from the cart line (e.g. pooja booking details).
   note           String? @db.VarChar(500)
+  /// Position on the invoice: Accounts invoices keep the order the lines were entered in. 0 for shop orders.
+  sortOrder      Int     @default(0)
 
   order   ShopOrder       @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product Product?        @relation(fields: [productId], references: [id], onDelete: SetNull)
