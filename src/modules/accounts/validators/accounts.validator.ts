@@ -4,6 +4,7 @@ import { customerDetails, day, discount, gstin, gstPercent, id, MAX_LINES, money
 
 export const accountsSiteParamsSchema = Joi.object({ id });
 export const accountsRecordParamsSchema = Joi.object({ id, recordId: id });
+export const invoiceVersionParamsSchema = Joi.object({ id, recordId: id, version: Joi.number().integer().min(1).max(9999).required() });
 
 export const accountsSettingsSchema = Joi.object({
   // With up to 7 digits after it this stays within the 16 characters GST allows.

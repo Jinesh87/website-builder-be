@@ -3,19 +3,19 @@ import type { AuthUser } from "../../../common/middleware/authenticate.js";
 import { prisma } from "../../../config/prisma.js";
 import { Prisma, ShopOrderChannel, ShopOrderStatus } from "../../../generated/prisma/client.js";
 import { purgeShopPages } from "../../shop/services/shop-cache.js";
-import { saleDiscount, saleOrderItems } from "../../shop/services/shop-sale-lines.js";
 import { recordOrderStatusEvent } from "../../shop/utils/shop-order-timeline.js";
 import type { InvoiceDetail, InvoiceUpdateInput } from "../types/accounts.types.js";
-import { MAX_TOTAL_PAISE, spreadDiscount } from "../utils/accounts-math.js";
 import { invoiceBuyerJson } from "../utils/invoice-buyer.js";
 import { dayDate, dayText, rupees } from "../utils/payment-methods.js";
 import { openAccounts } from "./accounts-access.js";
 import { accountsInvoicesService } from "./accounts-invoices.service.js";
 import { partyForBill } from "./accounts-parties.service.js";
 import { syncBill } from "./accounts-payments.service.js";
-import { priceAccountsLines, type AccountsLine } from "./accounts-sale-lines.js";
+import type { AccountsLine } from "./accounts-sale-lines.js";
 import { shopToday } from "../../shop/utils/shop-day.js";
 import { chosenDueOn, chosenTerms, discountFields } from "../utils/invoice-edit-math.js";
+import { priceInvoice } from "./invoice-pricing.js";
+import { keepInvoiceVersion } from "./invoice-versions.js";
 import { currentVariant, logStockChange, type StockVariant } from "./stock-movements.js";
 
 type Website = { id: string; clientId: string };
@@ -69,13 +69,7 @@ export class AccountsInvoiceEditService {
   async update(websiteId: string, invoiceId: string, input: InvoiceUpdateInput, actor: AuthUser): Promise<InvoiceDetail> {
     const website = await openAccounts(websiteId, actor);
     // Stock is checked against what the invoice already holds, below.
-    const lines = await priceAccountsLines(websiteId, input.items, { checkStock: false });
-    const listAmountPaise = lines.reduce((sum, line) => sum + line.pricing.lineTotal, 0);
-    if (listAmountPaise > MAX_TOTAL_PAISE) {
-      throw new AppError(400, "One invoice can be up to ₹2 crore. Split it into smaller ones.", "TOTAL_TOO_HIGH");
-    }
-    const discountPaise = saleDiscount(input.discount, listAmountPaise);
-    const totalPaise = listAmountPaise - discountPaise;
+    const { lines, listAmountPaise, discountPaise, totalPaise, items } = await priceInvoice(websiteId, input, false);
 
     await prisma.$transaction(async (tx) => {
       // Locked, so a payment or a cancel can't happen halfway through.
@@ -89,6 +83,7 @@ export class AccountsInvoiceEditService {
         throw new AppError(409, "A cancelled invoice can't be changed.", "INVOICE_CANCELLED");
       }
       const number = order.invoiceNumber ?? String(order.number);
+      await keepInvoiceVersion(tx, website, invoiceId, actor.id);
       const dueOn = chosenDueOn(input.dueOn, order.accountsDueOn ? dayText(order.accountsDueOn) : null, shopToday(order.createdAt));
       await moveStock(tx, website, order.stockDeductedAt ? order.items : [], lines, `Invoice ${number} changed`, actor.id);
 
@@ -108,7 +103,7 @@ export class AccountsInvoiceEditService {
           accountsTerms: chosenTerms(input.terms, order.accountsTerms),
           totalPaise,
           ...discountFields(input.discount, listAmountPaise, discountPaise),
-          items: { create: spreadDiscount(saleOrderItems(lines), discountPaise).map((item, sortOrder) => ({ ...item, sortOrder })) },
+          items: { create: items },
         },
       });
       // Paid, part paid or money to give back, by the new total.

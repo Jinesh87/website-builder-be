@@ -187,6 +187,15 @@ export type InvoiceDetail = InvoiceRow & {
   terms: string | null;
   cancelReason: string | null;
   createdBy: string | null;
+  /** Earlier versions, kept each time the invoice was edited; oldest first. */
+  versions: InvoiceVersionRow[];
+};
+
+export type InvoiceVersionRow = { version: number; totalPaise: number; replacedAt: string; replacedBy: string | null };
+
+/** An earlier version of an invoice, read-only. */
+export type InvoiceSnapshot = Omit<InvoiceDetail, "payments" | "versions" | "items"> & {
+  items: Omit<InvoiceDetail["items"][number], "current">[];
 };
 
 export type InvoicePage = {

@@ -462,6 +462,7 @@ model ShopOrder {
   accountsParty    AccountsParty?         @relation(fields: [accountsPartyId], references: [id], onDelete: SetNull)
   accountsPayments AccountsPayment[]
   accountsQuotation AccountsQuotation?
+  accountsVersions AccountsInvoiceVersion[]
 
   @@index([accountsPartyId])
   @@unique([websiteId, number])

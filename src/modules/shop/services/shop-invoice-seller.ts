@@ -23,7 +23,7 @@ const sellerSelect = {
   client: { select: { businessName: true, shopFeatureEnabled: true } },
 } as const;
 
-type SellerPart = Pick<
+export type SellerPart = Pick<
   ShopInvoiceRenderInput,
   "layout" | "logoUrl" | "companyName" | "companyAddress" | "companyEmail" | "companyPhone" | "companyGstin"
 >;

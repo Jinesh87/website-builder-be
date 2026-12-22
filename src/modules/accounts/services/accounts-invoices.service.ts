@@ -4,7 +4,6 @@ import { prisma } from "../../../config/prisma.js";
 import { AccountsQuotationStatus, Prisma, ShopOrderChannel, ShopOrderStatus } from "../../../generated/prisma/client.js";
 import { purgeShopPages } from "../../shop/services/shop-cache.js";
 import { deductStockOnce, restoreStockOnce } from "../../shop/services/shop-checkout.service.js";
-import { saleDiscount, saleOrderItems } from "../../shop/services/shop-sale-lines.js";
 import { nextOrderNumber } from "../../shop/utils/shop-order-pricing.js";
 import { recordOrderStatusEvent } from "../../shop/utils/shop-order-timeline.js";
 import { PAYMENT_CURRENCY } from "../../wallet/services/wallet.service.js";
@@ -16,10 +15,11 @@ import type {
   InvoiceRow,
 } from "../types/accounts.types.js";
 import { addDays, invoiceDue, invoiceStatus, isOverdue } from "../utils/accounts-dues.js";
-import { priceAccountsLines } from "./accounts-sale-lines.js";
 import { lineBeforeDiscount } from "../../shop/utils/invoice-list-line.js";
-import { MAX_TOTAL_PAISE, quotationLabel, spreadDiscount } from "../utils/accounts-math.js";
+import { quotationLabel } from "../utils/accounts-math.js";
 import { invoiceBuyerJson, readInvoiceBuyer } from "../utils/invoice-buyer.js";
+import { invoiceVersionRows } from "../utils/invoice-version-rows.js";
+import { priceInvoice } from "./invoice-pricing.js";
 import { openAccounts } from "./accounts-access.js";
 import { partyForBill } from "./accounts-parties.service.js";
 import { addPayment, firstPayment, paymentInclude, toPaymentView } from "./accounts-payments.service.js";
@@ -119,13 +119,7 @@ export class AccountsInvoicesService {
     const settings = await ensureAccountsSettings(website);
     const today = shopToday();
     const dueOn = chosenDueOn(input.dueOn, addDays(today, settings.paymentTermsDays), today);
-    const lines = await priceAccountsLines(websiteId, input.items);
-    const listAmountPaise = lines.reduce((sum, line) => sum + line.pricing.lineTotal, 0);
-    if (listAmountPaise > MAX_TOTAL_PAISE) {
-      throw new AppError(400, "One invoice can be up to ₹2 crore. Split it into smaller ones.", "TOTAL_TOO_HIGH");
-    }
-    const discountPaise = saleDiscount(input.discount, listAmountPaise);
-    const totalPaise = listAmountPaise - discountPaise;
+    const { listAmountPaise, discountPaise, totalPaise, items } = await priceInvoice(websiteId, input, true);
     if (options.expectTotalPaise !== undefined && options.expectTotalPaise !== totalPaise) {
       throw new AppError(409, "GST on an item has changed since this quotation. Edit the quotation, check the total and save it again.", "QUOTATION_OUTDATED");
     }
@@ -145,7 +139,7 @@ export class AccountsInvoicesService {
       // Nothing to pay after a 100% discount.
       ...(totalPaise === 0 ? { paidAt: new Date() } : {}),
       ...discountFields(input.discount, listAmountPaise, discountPaise),
-      items: { create: spreadDiscount(saleOrderItems(lines), discountPaise).map((item, sortOrder) => ({ ...item, sortOrder })) },
+      items: { create: items },
     } satisfies Omit<Prisma.ShopOrderUncheckedCreateInput, "number">;
 
     const invoiceId = await this.saveNumbered(async (tx) => {
@@ -190,7 +184,7 @@ export class AccountsInvoicesService {
       }
       await restoreStockOnce(tx, invoiceId, actor.id);
       // A quotation it was made from can be used again.
-      await tx.accountsQuotation.updateMany({ where: { invoiceId }, data: { status: AccountsQuotationStatus.OPEN, invoiceId: null } });
+      await tx.accountsQuotation.updateMany({ where: { invoiceId }, data: { status: AccountsQuotationStatus.ACCEPTED, invoiceId: null } });
       await recordOrderStatusEvent(tx, {
         orderId: invoiceId,
         status: ShopOrderStatus.CANCELLED,
@@ -209,7 +203,8 @@ export class AccountsInvoicesService {
       include: {
         items: { orderBy: [{ sortOrder: "asc" }, { productName: "asc" }], include: { product: { include: itemInclude } } },
         accountsPayments: paymentInclude,
-        accountsQuotation: { select: { id: true, number: true } },
+        accountsQuotation: { select: { id: true, number: true, revision: true } },
+        accountsVersions: { orderBy: { version: "asc" }, select: { version: true, totalPaise: true, createdAt: true, replacedBy: true } },
       },
     });
     if (!order) throw NOT_FOUND();
@@ -239,11 +234,15 @@ export class AccountsInvoicesService {
       gstPaise: order.items.reduce((sum, item) => sum + item.gstPaise, 0),
       customerId: order.accountsPartyId,
       payments: order.accountsPayments.map(toPaymentView),
-      quotation: order.accountsQuotation && { id: order.accountsQuotation.id, number: quotationLabel(order.accountsQuotation.number) },
+      quotation: order.accountsQuotation && {
+        id: order.accountsQuotation.id,
+        number: quotationLabel(order.accountsQuotation.number, order.accountsQuotation.revision),
+      },
       note: order.invoiceNote,
       terms: order.accountsTerms,
       cancelReason: order.cancelReason,
       createdBy: maker?.fullName ?? null,
+      versions: invoiceVersionRows(order.accountsVersions),
     };
   }
 

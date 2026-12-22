@@ -1,3 +1,5 @@
+import { documentPreviewService } from "../services/document-preview.service.js";
+import { invoiceVersion } from "../services/invoice-versions.js";
 import type { Request, Response } from "express";
 import { accountsInvoiceEditService } from "../services/accounts-invoice-edit.service.js";
 import { accountsInvoicesService } from "../services/accounts-invoices.service.js";
@@ -56,6 +58,19 @@ export class AccountsController {
 
   invoice = async (req: Request<RecordParams>, res: Response) => {
     res.json({ invoice: await accountsInvoicesService.get(req.params.id, req.params.recordId, req.user!) });
+  };
+
+  invoiceVersion = async (req: Request<RecordParams & { version: string }>, res: Response) => {
+    const { id, recordId, version } = req.params;
+    res.json({ invoice: await invoiceVersion(id, recordId, Number(version), req.user!) });
+  };
+
+  previewNewInvoice = async (req: Request<SiteParams>, res: Response) => {
+    res.type("html").send(await documentPreviewService.newInvoice(req.params.id, req.body as InvoiceCreateInput, req.user!));
+  };
+
+  previewChangedInvoice = async (req: Request<RecordParams>, res: Response) => {
+    res.type("html").send(await documentPreviewService.changedInvoice(req.params.id, req.params.recordId, req.body as InvoiceUpdateInput, req.user!));
   };
 
   createInvoice = async (req: Request<SiteParams>, res: Response) => {

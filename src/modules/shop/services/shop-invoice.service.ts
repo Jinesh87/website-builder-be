@@ -2,12 +2,7 @@ import { AppError } from "../../../common/errors/AppError.js";
 import type { AuthUser } from "../../../common/middleware/authenticate.js";
 import { prisma } from "../../../config/prisma.js";
 import { ShopOrderChannel, type Prisma } from "../../../generated/prisma/client.js";
-import { invoiceStatus, isOverdue } from "../../accounts/utils/accounts-dues.js";
-import { dayText } from "../../accounts/utils/payment-methods.js";
-import { invoicePayTo } from "../../accounts/services/invoice-pay-to.js";
-import { shopToday } from "../utils/shop-day.js";
-import { invoiceBuyerLines } from "../../accounts/utils/invoice-buyer.js";
-import { accountsInvoiceNotes } from "../../accounts/utils/invoice-notes.js";
+import { accountsInvoiceHtml } from "../../accounts/services/accounts-invoice-render.js";
 import { orderBuyer } from "../utils/shop-order-buyer.js";
 import { openShopForAdmin } from "./shop-admin-access.js";
 import { renderShopInvoiceHtml, type ShopInvoiceItem } from "../utils/shop-invoice-layouts.js";
@@ -77,12 +72,12 @@ export class ShopInvoiceService {
     }
 
     const invoiceNumber = order.invoiceNumber ?? `INV-${order.number}`;
-    const dueOn = order.accountsDueOn ? dayText(order.accountsDueOn) : null;
-    const statusLabel = isAccounts
-      ? isOverdue({ ...order, dueOn }, shopToday())
-        ? "Overdue"
-        : { cancelled: "Cancelled", paid: "Paid", partial: "Partly paid", unpaid: "Unpaid" }[invoiceStatus(order)]
-      : order.status === "RETURNED"
+    // Prefixes may hold a slash (26-27/0001), which a file name can't.
+    const filename = `invoice-${(order.invoiceNumber ?? String(order.number)).replace(/[^A-Za-z0-9-]+/g, "-")}.pdf`;
+    if (isAccounts) return { html: await accountsInvoiceHtml(websiteId, from.seller, { ...order, invoiceNumber }), filename };
+
+    const statusLabel =
+      order.status === "RETURNED"
         ? "Returned"
         : order.status === "CANCELLED"
           ? "Cancelled"
@@ -103,7 +98,6 @@ export class ShopInvoiceService {
             : null;
 
     const buyer = orderBuyer(order);
-    const payTo = isAccounts ? await invoicePayTo(websiteId, { ...order, invoiceNumber }, from.seller.companyName) : null;
     const html = renderShopInvoiceHtml({
       ...from.seller,
       invoiceNumber,
@@ -113,16 +107,11 @@ export class ShopInvoiceService {
       refundLabel,
       customerName: buyer.fullName || "Customer",
       customerEmail: buyer.email ?? "",
-      shippingLines: isAccounts
-        ? invoiceBuyerLines(order.posCustomer)
-        : order.channel === "POS"
-          ? posLines(order, buyer.phone)
-          : addressLines(order.shippingAddress),
+      shippingLines: order.channel === "POS" ? posLines(order, buyer.phone) : addressLines(order.shippingAddress),
       items: [
         ...order.items.map((item) => ({
           productName: item.productName,
-          // One-size items made in Accounts have no variant worth printing.
-          variantName: isAccounts && item.variantName === "Standard" ? "" : item.variantName,
+          variantName: item.variantName,
           quantity: item.quantity,
           unitPricePaise: item.unitPricePaise,
           lineTotalPaise: item.lineTotalPaise,
@@ -134,20 +123,9 @@ export class ShopInvoiceService {
       ],
       totalPaise: order.totalPaise,
       currency: order.currency,
-      notes: isAccounts ? accountsInvoiceNotes(order) : undefined,
-      // Online coupons aren't spread over the items, so only Accounts invoices print a Discount row.
-      ...(isAccounts
-        ? {
-            discountPaise: order.discountPaise ?? 0,
-            dueDate: order.status === "CANCELLED" ? null : invoiceDate(order.accountsDueOn),
-            terms: order.accountsTerms,
-            payTo,
-          }
-        : {}),
+      // Online coupons aren't spread over the items, so shop invoices print no Discount row.
     });
-
-    // Prefixes may hold a slash (26-27/0001), which a file name can't.
-    return { html, filename: `invoice-${(order.invoiceNumber ?? String(order.number)).replace(/[^A-Za-z0-9-]+/g, "-")}.pdf` };
+    return { html, filename };
   }
 }
 

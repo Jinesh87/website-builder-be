@@ -1,3 +1,4 @@
+import { documentPreviewService } from "../services/document-preview.service.js";
 import type { Request, Response } from "express";
 import { accountsExpensesService } from "../services/accounts-expenses.service.js";
 import { accountsInvoicesService } from "../services/accounts-invoices.service.js";
@@ -8,6 +9,7 @@ import { accountsQuotationsService } from "../services/accounts-quotations.servi
 import { accountsReportExportService } from "../services/accounts-report-export.service.js";
 import { accountsReportsService } from "../services/accounts-reports.service.js";
 import { quotationDeliveryService } from "../services/quotation-delivery.service.js";
+import { quotationStatusService } from "../services/quotation-status.service.js";
 import type {
   ExpenseInput,
   PartyInput,
@@ -15,6 +17,7 @@ import type {
   PartyRef,
   PaymentInput,
   PaymentTarget,
+  QuotationAction,
   QuotationInput,
   QuotationInvoiceInput,
   QuotationStatus,
@@ -25,6 +28,7 @@ type RecordParams = SiteParams & { recordId: string };
 type PartiesParams = SiteParams & { kind: string };
 type PartyParams = PartiesParams & { recordId: string };
 type BillParams = RecordParams & { bill: string };
+type VersionParams = RecordParams & { revision: string };
 /** Queries are validated before they get here. */
 type PageQuery = { search?: string; page?: number };
 type RangeQuery = { from?: string; to?: string };
@@ -109,9 +113,30 @@ export class AccountsBooksController {
     res.json({ quotation: await accountsQuotationsService.update(id, recordId, req.body as QuotationInput, req.user!) });
   };
 
-  declineQuotation = async (req: Request<RecordParams>, res: Response) => {
-    const { declined } = req.body as { declined: boolean };
-    res.json({ quotation: await accountsQuotationsService.setDeclined(req.params.id, req.params.recordId, declined, req.user!) });
+  /** A new quotation (no record id) or changes to one, as it will print, before it is saved. */
+  previewQuotation = async (req: Request<SiteParams & { recordId?: string }>, res: Response) => {
+    const { id, recordId } = req.params;
+    res.type("html").send(await documentPreviewService.quotation(id, recordId ?? null, req.body as QuotationInput, req.user!));
+  };
+
+  quotationStatus = async (req: Request<RecordParams>, res: Response) => {
+    const { action, reason } = req.body as { action: QuotationAction; reason?: string | null };
+    res.json({ quotation: await quotationStatusService.change(req.params.id, req.params.recordId, action, reason ?? null, req.user!) });
+  };
+
+  quotationVersion = async (req: Request<VersionParams>, res: Response) => {
+    const { id, recordId, revision } = req.params;
+    res.json({ quotation: await quotationStatusService.version(id, recordId, Number(revision), req.user!) });
+  };
+
+  quotationVersionPage = async (req: Request<VersionParams>, res: Response) => {
+    const { id, recordId, revision } = req.params;
+    res.type("html").send((await quotationDeliveryService.html(id, recordId, req.user!, Number(revision))).html);
+  };
+
+  quotationVersionPdf = async (req: Request<VersionParams>, res: Response) => {
+    const { id, recordId, revision } = req.params;
+    sendFile(res, "pdf", await quotationDeliveryService.pdf(id, recordId, req.user!, Number(revision)));
   };
 
   invoiceQuotation = async (req: Request<RecordParams>, res: Response) => {

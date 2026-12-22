@@ -43,7 +43,7 @@ export const paymentSchema = Joi.object({
 export const quotationsQuerySchema = Joi.object({
   search,
   page,
-  status: Joi.string().valid("open", "expired", "declined", "invoiced").optional(),
+  status: Joi.string().valid("draft", "sent", "expired", "accepted", "declined", "invoiced").optional(),
 });
 
 export const quotationSchema = Joi.object({
@@ -57,7 +57,11 @@ export const quotationSchema = Joi.object({
   terms: optionalText(2000),
 });
 
-export const quotationDeclineSchema = Joi.object({ declined: Joi.boolean().required() });
+export const quotationStatusSchema = Joi.object({
+  action: Joi.string().valid("sent", "accepted", "declined", "reopen").required(),
+  reason: optionalText(300),
+});
+export const quotationVersionParamsSchema = Joi.object({ id, recordId: id, revision: Joi.number().integer().min(0).max(999).required() });
 export const quotationInvoiceSchema = Joi.object({ payment: payment.allow(null).optional() });
 export const quotationEmailSchema = Joi.object({ to: email });
 
