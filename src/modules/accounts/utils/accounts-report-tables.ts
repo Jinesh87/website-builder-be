@@ -12,13 +12,17 @@ export type ReportTable = {
 
 const money = (paise: number) => ({ paise });
 
-function dueTable(title: string, rows: DueRow[], totalPaise: number): ReportTable {
+/** Customers' bills can be overdue; purchases have no due date, so suppliers get no Overdue column. */
+function dueTable(title: string, rows: DueRow[], totalPaise: number, withOverdue: boolean): ReportTable {
+  const overdue = (paise: number) => (withOverdue ? [money(paise)] : []);
+  const bills = rows.reduce((sum, row) => sum + row.bills, 0);
+  const overduePaise = rows.reduce((sum, row) => sum + row.overduePaise, 0);
   return {
     title,
-    columns: ["Name", "Phone", "Bills", "Oldest bill", "Due"],
+    columns: ["Name", "Phone", "Bills", "Oldest bill", "Due", ...(withOverdue ? ["Overdue"] : [])],
     rows: [
-      ...rows.map((row) => ({ cells: [row.name, row.phone ?? "", row.bills, row.oldest, money(row.duePaise)] })),
-      { cells: ["Total", "", rows.reduce((sum, row) => sum + row.bills, 0), "", money(totalPaise)], strong: true },
+      ...rows.map((row) => ({ cells: [row.name, row.phone ?? "", row.bills, row.oldest, money(row.duePaise), ...overdue(row.overduePaise)] })),
+      { cells: ["Total", "", bills, "", money(totalPaise), ...overdue(overduePaise)], strong: true },
     ],
   };
 }
@@ -48,7 +52,7 @@ export function reportTables(report: AccountsReport, dues: AccountsDues): Report
         { cells: ["Sales without GST", money(sales.total.salesPaise)] },
         { cells: ["Cost of goods sold", money(-report.costPaise)] },
         { cells: ["Expenses", money(-report.expenses.totalPaise)] },
-        { cells: ["Profit", money(report.profitPaise)], strong: true },
+        { cells: [report.profitPaise < 0 ? "Loss" : "Profit", money(report.profitPaise)], strong: true },
       ],
       note: report.uncostedUnits > 0 ? `${report.uncostedUnits} unit(s) sold have no cost price, so the real profit is lower.` : undefined,
     },
@@ -76,8 +80,8 @@ export function reportTables(report: AccountsReport, dues: AccountsDues): Report
       ],
       note: "A guide only. Check with your accountant before filing.",
     },
-    dueTable("Customers who owe you (today)", dues.customers, dues.customersPaise),
-    dueTable("Suppliers you owe (today)", dues.suppliers, dues.suppliersPaise),
+    dueTable("Customers who owe you (today)", dues.customers, dues.customersPaise, true),
+    dueTable("Suppliers you owe (today)", dues.suppliers, dues.suppliersPaise, false),
   ];
 }
 
