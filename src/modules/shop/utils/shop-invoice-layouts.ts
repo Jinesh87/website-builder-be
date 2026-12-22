@@ -1,3 +1,8 @@
+import { escapeHtml, formatInr } from "./invoice-html-format.js";
+import { discountRowsHtml, listedItems } from "./shop-invoice-discount.js";
+import { paymentHtml, type InvoicePayTo } from "./invoice-payment-html.js";
+import { termsHtml } from "./invoice-terms-html.js";
+
 export const SHOP_INVOICE_LAYOUTS = ["classic", "minimal", "bold", "modern"] as const;
 export type ShopInvoiceLayout = (typeof SHOP_INVOICE_LAYOUTS)[number];
 
@@ -39,23 +44,17 @@ export type ShopInvoiceRenderInput = {
   currency: string;
   /** Extra lines printed under the totals (Accounts invoices). */
   notes?: string[];
+  /**
+   * Accounts only: a discount on the whole document, already spread over the items. Lines then print at their
+   * price before it, and the totals show Subtotal and Discount rows.
+   */
+  discountPaise?: number;
+  /** Accounts only: the day payment is due, printed with the status, and the terms printed at the foot. */
+  dueDate?: string | null;
+  terms?: string | null;
+  /** Accounts only: how to pay, while money is due. */
+  payTo?: InvoicePayTo | null;
 };
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
-function formatInr(paise: number): string {
-  return `₹${(paise / 100).toLocaleString("en-IN", {
-    minimumFractionDigits: paise % 100 ? 2 : 0,
-    maximumFractionDigits: 2,
-  })}`;
-}
 
 function logoHtml(logoUrl: string | null, companyName: string, onDark = false): string {
   if (logoUrl) {
@@ -64,10 +63,11 @@ function logoHtml(logoUrl: string | null, companyName: string, onDark = false): 
   return `<div style="font-size:18px;font-weight:700;color:${onDark ? "#fff" : "#1a1d23"};">${escapeHtml(companyName)}</div>`;
 }
 
-function itemLabel(item: ShopInvoiceItem): string {
-  const name = item.productName.trim() || "Item";
-  const variant = item.variantName.trim();
-  return variant ? `${name} (${variant})` : name;
+/** The item's name, with its variant or a typed line's detail as smaller text under it. */
+function itemCellHtml(item: ShopInvoiceItem): string {
+  const name = escapeHtml(item.productName.trim() || "Item");
+  const detail = item.variantName.trim();
+  return detail ? `${name}<div style="margin-top:2px;font-size:11px;color:#7a8090;">${escapeHtml(detail)}</div>` : name;
 }
 
 function unitTaxablePaise(item: ShopInvoiceItem): number {
@@ -82,7 +82,7 @@ function rowsHtml(items: ShopInvoiceItem[], style: "bordered" | "open" | "stripe
       const border = style === "bordered" ? "border:1px solid #d7dbe3;" : style === "open" ? "border-bottom:1px solid #e8eaef;" : "";
       const gstLabel = item.gstPercent > 0 ? `${item.gstPercent}%` : "—";
       return `<tr>
-        <td style="padding:10px 12px;${border}${bg}">${escapeHtml(itemLabel(item))}</td>
+        <td style="padding:10px 12px;${border}${bg}">${itemCellHtml(item)}</td>
         <td style="padding:10px 12px;text-align:center;${border}${bg}">${item.quantity}</td>
         <td style="padding:10px 12px;text-align:right;${border}${bg}">${escapeHtml(formatInr(unitTaxablePaise(item)))}</td>
         <td style="padding:10px 12px;text-align:center;${border}${bg}">${escapeHtml(gstLabel)}</td>
@@ -130,6 +130,7 @@ function totalsHtml(
   totalPaise: number,
   paidLine: string,
   variant: "plain" | "card" | "right",
+  discountPaise = 0,
 ): string {
   const { taxablePaise, gstPaise, gstByRate } = totalsBreakdown(items, totalPaise);
   const total = formatInr(totalPaise);
@@ -150,6 +151,7 @@ function totalsHtml(
         </div>`;
 
   const body = `
+    ${discountRowsHtml(items, discountPaise)}
     <div style="display:flex;justify-content:space-between;gap:24px;font-size:13px;color:#4b5160;">
       <span>Taxable value</span>
       <span>${escapeHtml(formatInr(taxablePaise))}</span>
@@ -272,6 +274,7 @@ export function renderShopInvoiceHtml(input: ShopInvoiceRenderInput): string {
   const statusBits = [
     `Status: ${input.statusLabel}`,
     input.paidAt ? `Paid ${input.paidAt}` : null,
+    !input.paidAt && input.dueDate ? `Due ${input.dueDate}` : null,
     input.refundLabel,
   ].filter(Boolean);
   const paidLine = statusBits.join(" · ");
@@ -293,9 +296,9 @@ export function renderShopInvoiceHtml(input: ShopInvoiceRenderInput): string {
         </div>
         <table style="width:100%;border-collapse:collapse;font-size:13px;">
           <thead>${thead("minimal")}</thead>
-          <tbody>${rowsHtml(input.items, "open")}</tbody>
+          <tbody>${rowsHtml(listedItems(input), "open")}</tbody>
         </table>
-        ${totalsHtml(input.items, input.totalPaise, paidLine, "plain")}${notesHtml(input.notes)}
+        ${totalsHtml(input.items, input.totalPaise, paidLine, "plain", input.discountPaise)}${notesHtml(input.notes)}${paymentHtml(input.payTo)}${termsHtml(input.terms)}
       </div>`,
       "#ffffff",
     );
@@ -320,9 +323,9 @@ export function renderShopInvoiceHtml(input: ShopInvoiceRenderInput): string {
         <div style="padding:18px 22px 26px;">
           <table style="width:100%;border-collapse:collapse;font-size:13px;">
             <thead>${thead("bold")}</thead>
-            <tbody>${rowsHtml(input.items, "striped")}</tbody>
+            <tbody>${rowsHtml(listedItems(input), "striped")}</tbody>
           </table>
-          ${totalsHtml(input.items, input.totalPaise, paidLine, "right")}${notesHtml(input.notes)}
+          ${totalsHtml(input.items, input.totalPaise, paidLine, "right", input.discountPaise)}${notesHtml(input.notes)}${paymentHtml(input.payTo)}${termsHtml(input.terms)}
         </div>
       </div>`,
       "#eef1f5",
@@ -350,10 +353,10 @@ export function renderShopInvoiceHtml(input: ShopInvoiceRenderInput): string {
           <div style="background:#fff;border:1px solid #e3e5ea;border-radius:12px;overflow:hidden;">
             <table style="width:100%;border-collapse:collapse;font-size:13px;">
               <thead>${thead("modern")}</thead>
-              <tbody>${rowsHtml(input.items, "open")}</tbody>
+              <tbody>${rowsHtml(listedItems(input), "open")}</tbody>
             </table>
           </div>
-          ${totalsHtml(input.items, input.totalPaise, paidLine, "card")}${notesHtml(input.notes)}
+          ${totalsHtml(input.items, input.totalPaise, paidLine, "card", input.discountPaise)}${notesHtml(input.notes)}${paymentHtml(input.payTo)}${termsHtml(input.terms)}
         </div>
       </div>`,
       "#eef1f5",
@@ -377,9 +380,9 @@ export function renderShopInvoiceHtml(input: ShopInvoiceRenderInput): string {
       </div>
       <table style="width:100%;border-collapse:collapse;font-size:13px;">
         <thead>${thead("classic")}</thead>
-        <tbody>${rowsHtml(input.items, "bordered")}</tbody>
+        <tbody>${rowsHtml(listedItems(input), "bordered")}</tbody>
       </table>
-      ${totalsHtml(input.items, input.totalPaise, paidLine, "right")}${notesHtml(input.notes)}
+      ${totalsHtml(input.items, input.totalPaise, paidLine, "right", input.discountPaise)}${notesHtml(input.notes)}${paymentHtml(input.payTo)}${termsHtml(input.terms)}
     </div>`,
     "#eef1f5",
   );

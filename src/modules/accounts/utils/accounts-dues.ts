@@ -14,6 +14,18 @@ export function purchaseDue(purchase: PurchaseMoney): number {
   return purchase.totalPaise - purchase.returnedPaise - purchase.paidPaise;
 }
 
+/** Not paid in full and its due date (YYYY-MM-DD) is before `today`. Invoices without a due date never are. */
+export function isOverdue(invoice: InvoiceMoney & { dueOn: string | null }, today: string): boolean {
+  return invoice.status !== "CANCELLED" && invoice.dueOn !== null && invoice.dueOn < today && invoiceDue(invoice) > 0;
+}
+
+/** The day `days` after `day`, both YYYY-MM-DD. */
+export function addDays(day: string, days: number): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
 export function invoiceStatus(invoice: InvoiceMoney): "paid" | "partial" | "unpaid" | "cancelled" {
   if (invoice.status === "CANCELLED") return "cancelled";
   if (invoiceDue(invoice) <= 0) return "paid";

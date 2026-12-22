@@ -389,6 +389,11 @@ model ShopOrder {
   /// Accounts invoices only: the saved customer, and what has been paid so far. paidAt is set once nothing is due.
   accountsPartyId   String?          @db.Uuid
   accountsPaidPaise Int              @default(0)
+  /// Accounts invoices only: the discount's percent when it was given as one, so editing keeps it a percent.
+  accountsDiscountPercent Float?
+  /// Accounts invoices only: the day payment is due (null on invoices made before due dates), and the printed terms.
+  accountsDueOn     DateTime?        @db.Date
+  accountsTerms     String?          @db.VarChar(2000)
   /// Browser session that placed a guest checkout order, so the guest's account page can list it.
   guestSessionId    String?          @db.Uuid
   /// Per-website sequence shown as Order #1001.
@@ -457,6 +462,7 @@ model ShopOrder {
   accountsParty    AccountsParty?         @relation(fields: [accountsPartyId], references: [id], onDelete: SetNull)
   accountsPayments AccountsPayment[]
   accountsQuotation AccountsQuotation?
+  accountsVersions AccountsInvoiceVersion[]
 
   @@index([accountsPartyId])
   @@unique([websiteId, number])
@@ -573,6 +579,8 @@ model ShopOrderItem {
   unitCostPaise  Int?
   /// Buyer's note copied from the cart line (e.g. pooja booking details).
   note           String? @db.VarChar(500)
+  /// Position on the invoice: Accounts invoices keep the order the lines were entered in. 0 for shop orders.
+  sortOrder      Int     @default(0)
 
   order   ShopOrder       @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product Product?        @relation(fields: [productId], references: [id], onDelete: SetNull)

@@ -7,7 +7,8 @@ const pad = (value: number) => String(value).padStart(4, "0");
 
 export const invoiceLabel = (prefix: string, number: number) => `${prefix}${pad(number)}`;
 export const purchaseLabel = (number: number) => `PUR-${pad(number)}`;
-export const quotationLabel = (number: number) => `QUO-${pad(number)}`;
+/** QUO-0001 for the first version, then QUO-0001-R1, QUO-0001-R2… */
+export const quotationLabel = (number: number, revision = 0) => `QUO-${pad(number)}${revision > 0 ? `-R${revision}` : ""}`;
 
 /** The shop prints its orders as INV-1001, so an Accounts prefix must never be able to make the same number. */
 export function prefixClashesWithShop(prefix: string): boolean {

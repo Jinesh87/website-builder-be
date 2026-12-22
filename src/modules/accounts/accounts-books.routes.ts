@@ -14,10 +14,11 @@ import {
   partyParamsSchema,
   partySchema,
   paymentSchema,
-  quotationDeclineSchema,
   quotationEmailSchema,
   quotationInvoiceSchema,
   quotationSchema,
+  quotationStatusSchema,
+  quotationVersionParamsSchema,
   quotationsQuerySchema,
   reportFileParamsSchema,
   reportQuerySchema,
@@ -37,9 +38,15 @@ export const accountsBooksRouter = Router({ mergeParams: true });
 
 accountsBooksRouter.get("/quotations", bySite, validate(quotationsQuerySchema, "query"), books.quotations);
 accountsBooksRouter.post("/quotations", bySite, validate(quotationSchema), books.createQuotation);
+accountsBooksRouter.post("/quotations/preview", bySite, validate(quotationSchema), books.previewQuotation);
+accountsBooksRouter.post("/quotations/:recordId/preview", byRecord, validate(quotationSchema), books.previewQuotation);
 accountsBooksRouter.get("/quotations/:recordId", byRecord, books.quotation);
 accountsBooksRouter.put("/quotations/:recordId", byRecord, validate(quotationSchema), books.updateQuotation);
-accountsBooksRouter.put("/quotations/:recordId/declined", byRecord, validate(quotationDeclineSchema), books.declineQuotation);
+accountsBooksRouter.put("/quotations/:recordId/status", byRecord, validate(quotationStatusSchema), books.quotationStatus);
+const byVersion = validate(quotationVersionParamsSchema, "params");
+accountsBooksRouter.get("/quotations/:recordId/versions/:revision", byVersion, books.quotationVersion);
+accountsBooksRouter.get("/quotations/:recordId/versions/:revision/print", byVersion, books.quotationVersionPage);
+accountsBooksRouter.get("/quotations/:recordId/versions/:revision/pdf", byVersion, fileLimit, books.quotationVersionPdf);
 accountsBooksRouter.post("/quotations/:recordId/invoice", byRecord, validate(quotationInvoiceSchema), books.invoiceQuotation);
 accountsBooksRouter.get("/quotations/:recordId/print", byRecord, books.quotationPage);
 accountsBooksRouter.get("/quotations/:recordId/pdf", byRecord, fileLimit, books.quotationPdf);

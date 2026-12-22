@@ -62,11 +62,25 @@ export const customerDetails = Joi.object({
   address: optionalText(500),
 }).required();
 
+/** A line typed on the bill: not an item from the list, so it has no stock. */
+const typedLine = Joi.object({
+  description: Joi.string().trim().min(1).max(160).required().messages({ "string.empty": "Describe the line" }),
+  detail: optionalText(120),
+  quantity,
+  pricePaise: money.required(),
+  gstPercent,
+  priceIncludesGst: Joi.boolean().required(),
+});
+
 export const saleItems = Joi.array()
-  .items(Joi.object({ variantId: id, quantity, pricePaise: money.allow(null).optional() }))
+  .items(Joi.alternatives().conditional(Joi.object({ variantId: Joi.exist() }).unknown(), {
+    then: Joi.object({ variantId: id, quantity, pricePaise: money.allow(null).optional() }),
+    otherwise: typedLine,
+  }))
   .min(1)
   .max(MAX_LINES)
-  .unique("variantId")
+  // Only items from the list can't repeat; typed lines may say the same thing twice.
+  .unique((a: { variantId?: string }, b: { variantId?: string }) => Boolean(a.variantId) && a.variantId === b.variantId)
   .required()
   .messages({ "array.min": "Add at least one item", "array.unique": "The same item is listed twice" });
 

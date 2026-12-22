@@ -8,10 +8,12 @@ import { accountsBooksRouter } from "./accounts-books.routes.js";
 import { accountsController as accounts } from "./controllers/accounts.controller.js";
 import {
   accountsRecordParamsSchema,
+  invoiceVersionParamsSchema,
   accountsSettingsSchema,
   accountsSiteParamsSchema,
   invoiceCancelSchema,
   invoiceCreateSchema,
+  invoiceUpdateSchema,
   invoiceEmailSchema,
   invoicesQuerySchema,
   itemCreateSchema,
@@ -47,9 +49,14 @@ accountsRouter.delete("/items/:recordId", byRecord, accounts.removeItem);
 
 accountsRouter.get("/invoices", bySite, validate(invoicesQuerySchema, "query"), accounts.invoices);
 accountsRouter.post("/invoices", bySite, validate(invoiceCreateSchema), accounts.createInvoice);
+// The invoice as it will print, before it is saved.
+accountsRouter.post("/invoices/preview", bySite, validate(invoiceCreateSchema), accounts.previewNewInvoice);
+accountsRouter.post("/invoices/:recordId/preview", byRecord, validate(invoiceUpdateSchema), accounts.previewChangedInvoice);
 accountsRouter.get("/invoices/:recordId", byRecord, accounts.invoice);
+accountsRouter.put("/invoices/:recordId", byRecord, validate(invoiceUpdateSchema), accounts.updateInvoice);
 accountsRouter.post("/invoices/:recordId/cancel", byRecord, validate(invoiceCancelSchema), accounts.cancelInvoice);
 accountsRouter.get("/invoices/:recordId/print", byRecord, accounts.invoicePage);
+accountsRouter.get("/invoices/:recordId/versions/:version", validate(invoiceVersionParamsSchema, "params"), accounts.invoiceVersion);
 accountsRouter.get("/invoices/:recordId/pdf", byRecord, pdfLimit, accounts.invoicePdf);
 accountsRouter.post("/invoices/:recordId/email", byRecord, emailLimit, validate(invoiceEmailSchema), accounts.emailInvoice);
 

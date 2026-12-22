@@ -33,6 +33,12 @@ export function firstPayment(payment: InvoicePaymentInput | null | undefined, to
   return { amountPaise: payment.amountPaise ?? totalPaise, method: payment.method, reference: payment.reference, paidOn: shopToday() };
 }
 
+/** When an invoice counts as paid: now if the last payment is today, else midday of its day; null while money is due. */
+export function settledAt(settled: boolean, last: { paidOn: Date } | undefined): Date | null {
+  if (!settled) return null;
+  return !last || dayText(last.paidOn) === shopToday() ? new Date() : new Date(`${dayText(last.paidOn)}T12:00:00+05:30`);
+}
+
 /** Locks the bill, so two payments at once can't together take more than is due. */
 async function lockBill(tx: Prisma.TransactionClient, websiteId: string, target: PaymentTarget) {
   if (target.kind === "invoice") {
@@ -51,7 +57,7 @@ async function lockBill(tx: Prisma.TransactionClient, websiteId: string, target:
 const targetWhere = (target: PaymentTarget) => (target.kind === "invoice" ? { orderId: target.id } : { purchaseId: target.id });
 
 /** Brings the bill's paid amount in line with its payments. An invoice counts as paid for the shop once nothing is due. */
-async function syncBill(tx: Prisma.TransactionClient, target: PaymentTarget): Promise<void> {
+export async function syncBill(tx: Prisma.TransactionClient, target: PaymentTarget): Promise<void> {
   const payments = await tx.accountsPayment.findMany({ where: targetWhere(target), orderBy: [{ paidOn: "asc" }, { createdAt: "asc" }] });
   const paidPaise = payments.reduce((sum, payment) => sum + payment.amountPaise, 0);
   if (paidPaise < 0) throw new AppError(400, "Remove the money given back first.", "REFUND_RECORDED");
@@ -69,7 +75,7 @@ async function syncBill(tx: Prisma.TransactionClient, target: PaymentTarget): Pr
       // A cancelled invoice keeps the day it was paid.
       ...(order.status === ShopOrderStatus.DELIVERED
         ? {
-            paidAt: !settled ? null : !last || dayText(last.paidOn) === shopToday() ? new Date() : new Date(`${dayText(last.paidOn)}T12:00:00+05:30`),
+            paidAt: settledAt(settled, last),
             posPaymentMethod: settled && last ? last.method : null,
             posPaymentReference: settled && last ? last.reference : null,
           }

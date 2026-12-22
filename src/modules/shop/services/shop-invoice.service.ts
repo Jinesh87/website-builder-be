@@ -2,9 +2,7 @@ import { AppError } from "../../../common/errors/AppError.js";
 import type { AuthUser } from "../../../common/middleware/authenticate.js";
 import { prisma } from "../../../config/prisma.js";
 import { ShopOrderChannel, type Prisma } from "../../../generated/prisma/client.js";
-import { invoiceStatus } from "../../accounts/utils/accounts-dues.js";
-import { invoiceBuyerLines } from "../../accounts/utils/invoice-buyer.js";
-import { accountsInvoiceNotes } from "../../accounts/utils/invoice-notes.js";
+import { accountsInvoiceHtml } from "../../accounts/services/accounts-invoice-render.js";
 import { orderBuyer } from "../utils/shop-order-buyer.js";
 import { openShopForAdmin } from "./shop-admin-access.js";
 import { renderShopInvoiceHtml, type ShopInvoiceItem } from "../utils/shop-invoice-layouts.js";
@@ -56,7 +54,8 @@ export class ShopInvoiceService {
       prisma.shopOrder.findFirst({
         where,
         include: {
-          items: { orderBy: { productName: "asc" } },
+          // Accounts invoices in the order they were entered; shop orders (all 0) by name, as before.
+          items: { orderBy: [{ sortOrder: "asc" }, { productName: "asc" }] },
           customer: { select: { fullName: true, email: true } },
           accountsPayments: { orderBy: [{ paidOn: "asc" }, { createdAt: "asc" }] },
         },
@@ -73,9 +72,12 @@ export class ShopInvoiceService {
     }
 
     const invoiceNumber = order.invoiceNumber ?? `INV-${order.number}`;
-    const statusLabel = isAccounts
-      ? { cancelled: "Cancelled", paid: "Paid", partial: "Partly paid", unpaid: "Unpaid" }[invoiceStatus(order)]
-      : order.status === "RETURNED"
+    // Prefixes may hold a slash (26-27/0001), which a file name can't.
+    const filename = `invoice-${(order.invoiceNumber ?? String(order.number)).replace(/[^A-Za-z0-9-]+/g, "-")}.pdf`;
+    if (isAccounts) return { html: await accountsInvoiceHtml(websiteId, from.seller, { ...order, invoiceNumber }), filename };
+
+    const statusLabel =
+      order.status === "RETURNED"
         ? "Returned"
         : order.status === "CANCELLED"
           ? "Cancelled"
@@ -105,16 +107,11 @@ export class ShopInvoiceService {
       refundLabel,
       customerName: buyer.fullName || "Customer",
       customerEmail: buyer.email ?? "",
-      shippingLines: isAccounts
-        ? invoiceBuyerLines(order.posCustomer)
-        : order.channel === "POS"
-          ? posLines(order, buyer.phone)
-          : addressLines(order.shippingAddress),
+      shippingLines: order.channel === "POS" ? posLines(order, buyer.phone) : addressLines(order.shippingAddress),
       items: [
         ...order.items.map((item) => ({
           productName: item.productName,
-          // One-size items made in Accounts have no variant worth printing.
-          variantName: isAccounts && item.variantName === "Standard" ? "" : item.variantName,
+          variantName: item.variantName,
           quantity: item.quantity,
           unitPricePaise: item.unitPricePaise,
           lineTotalPaise: item.lineTotalPaise,
@@ -126,11 +123,9 @@ export class ShopInvoiceService {
       ],
       totalPaise: order.totalPaise,
       currency: order.currency,
-      notes: isAccounts ? accountsInvoiceNotes(order) : undefined,
+      // Online coupons aren't spread over the items, so shop invoices print no Discount row.
     });
-
-    // Prefixes may hold a slash (26-27/0001), which a file name can't.
-    return { html, filename: `invoice-${(order.invoiceNumber ?? String(order.number)).replace(/[^A-Za-z0-9-]+/g, "-")}.pdf` };
+    return { html, filename };
   }
 }
 

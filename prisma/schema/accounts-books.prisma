@@ -63,7 +63,12 @@ model AccountsPayment {
 }
 
 enum AccountsQuotationStatus {
-  OPEN
+  /// Being prepared: changed freely, printed marked "Draft".
+  DRAFT
+  /// Given to the customer. Locked: a change makes a new version.
+  SENT
+  /// The customer said yes.
+  ACCEPTED
   /// The customer said no.
   DECLINED
   /// An invoice was made from it (see `invoice`).
@@ -77,12 +82,20 @@ model AccountsQuotation {
   clientId      String                  @db.Uuid
   /// Per-website sequence shown as QUO-0001.
   number        Int
-  status        AccountsQuotationStatus @default(OPEN)
+  /// 0 for the first version; 1 is printed QUO-0001-R1, and so on. Earlier ones are in `versions`.
+  revision      Int                     @default(0)
+  status        AccountsQuotationStatus @default(DRAFT)
+  /// When this version was last sent, and when the customer said yes or no to it.
+  sentAt        DateTime?               @db.Timestamptz(6)
+  decidedAt     DateTime?               @db.Timestamptz(6)
+  declineReason String?                 @db.VarChar(300)
   partyId       String?                 @db.Uuid
   /// Snapshot of the customer: `{ name, phone, email, gstin, address }`.
   customer      Json
   validUntil    DateTime?               @db.Date
   note          String?                 @db.VarChar(500)
+  /// Printed at the bottom of the quotation.
+  terms         String?                 @db.VarChar(2000)
   /// The discount as typed ("amount" in paise, or "percent"), so the quotation can be edited again.
   discountType  String?                 @db.VarChar(10)
   discountValue Float?
@@ -99,6 +112,7 @@ model AccountsQuotation {
   invoice   ShopOrder?              @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
   createdBy User?                   @relation(fields: [createdById], references: [id], onDelete: SetNull)
   items     AccountsQuotationItem[]
+  versions  AccountsQuotationVersion[]
 
   @@unique([websiteId, number])
   @@index([websiteId, createdAt])
@@ -124,6 +138,10 @@ model AccountsQuotationItem {
   taxablePaise   Int
   gstPaise       Int
   sortOrder      Int     @default(0)
+  /// Typed on the quotation, not an item from the list: no product, no stock.
+  typed          Boolean @default(false)
+  /// Typed lines only: whether `pricePaise` includes GST. Listed items follow the item's own setting.
+  priceIncludesGst Boolean @default(true)
 
   quotation AccountsQuotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
   product   Product?          @relation(fields: [productId], references: [id], onDelete: SetNull)
@@ -159,4 +177,43 @@ model AccountsExpense {
   @@index([websiteId, spentOn])
   @@index([clientId])
   @@map("accounts_expenses")
+}
+
+/// An earlier version of a quotation, kept read-only when a sent one was changed.
+model AccountsQuotationVersion {
+  id          String   @id @default(uuid()) @db.Uuid
+  quotationId String   @db.Uuid
+  revision    Int
+  /// Its status when it was replaced, e.g. "sent" or "declined".
+  status      String   @db.VarChar(12)
+  totalPaise  Int
+  /// The quotation as it was: customer, lines, totals, note, terms and dates.
+  snapshot    Json
+  /// When it was replaced, and by whom.
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  replacedBy  String?  @db.VarChar(120)
+
+  quotation AccountsQuotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+
+  @@unique([quotationId, revision])
+  @@map("accounts_quotation_versions")
+}
+
+/// An earlier version of an Accounts invoice, kept read-only each time it is edited. The number stays the same.
+model AccountsInvoiceVersion {
+  id         String   @id @default(uuid()) @db.Uuid
+  orderId    String   @db.Uuid
+  /// 1 for the invoice as first made, then 2, and so on.
+  version    Int
+  totalPaise Int
+  /// The invoice as it was: customer, lines, totals, note, terms and due date.
+  snapshot   Json
+  /// When it was replaced, and by whom.
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
+  replacedBy String?  @db.VarChar(120)
+
+  order ShopOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@unique([orderId, version])
+  @@map("accounts_invoice_versions")
 }
