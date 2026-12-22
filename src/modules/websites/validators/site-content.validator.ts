@@ -52,6 +52,9 @@ import {
   SUPPORT_PORTAL_VARIANTS,
   SUPPORT_TICKETS_VARIANTS,
   SUPPORT_TRACK_VARIANTS,
+  LANGUAGE_BUTTON_POSITIONS,
+  LANGUAGE_LABEL_STYLES,
+  LANGUAGE_SWITCHER_VARIANTS,
   BOOKING_VARIANTS,
   SPACING_SIZES,
   type SectionType,
@@ -756,6 +759,13 @@ export const headerSchema = Joi.object({
   showSearch: Joi.boolean().optional(),
   showAccount: Joi.boolean().optional(),
   showCart: Joi.boolean().optional(),
+  languageButton: Joi.object({
+    position: Joi.string().valid(...LANGUAGE_BUTTON_POSITIONS).optional(),
+    label: Joi.string().valid(...LANGUAGE_LABEL_STYLES).optional(),
+    icon: Joi.boolean().optional(),
+  })
+    .optional()
+    .description("Multi-language sites: where the language button shows and how it looks"),
   shopHref: Joi.string().trim().max(200).allow("").optional().description('"boutique" design: page the search icon opens; default "/shop"'),
   cartCount: Joi.number().integer().min(0).max(999).optional(),
   currency: optionalText(10),
@@ -1916,6 +1926,13 @@ const SECTION_DATA: Record<SectionType, Joi.ObjectSchema> = {
     heading: optionalText(160),
     text: optionalText(300),
     myLinkLabel: optionalText(40),
+  }),
+  language_switcher: Joi.object({
+    variant: Joi.string().valid(...LANGUAGE_SWITCHER_VARIANTS).optional(),
+    align: Joi.string().valid("left", "center", "right").optional(),
+    label: Joi.string().valid(...LANGUAGE_LABEL_STYLES).optional(),
+    icon: Joi.boolean().optional(),
+    heading: optionalText(60),
   }),
 };
 

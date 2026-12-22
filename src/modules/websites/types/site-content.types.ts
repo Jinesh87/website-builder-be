@@ -217,6 +217,7 @@ export const SECTION_TYPES = [
   "support_track",
   "support_portal",
   "booking",
+  "language_switcher",
 ] as const;
 
 /** Mirrors frontend/src/site-kit/types.ts. Stored in site data, so values are only ever appended. */
@@ -522,6 +523,8 @@ export type HeaderData = {
   showSearch?: boolean;
   showAccount?: boolean;
   showCart?: boolean;
+  /** Where a multi-language site shows its language button, and how it looks. */
+  languageButton?: LanguageButtonSettings;
   /** Page the boutique header's search icon opens. Unset is "/shop". */
   shopHref?: string;
   cartCount?: number;
@@ -1316,10 +1319,33 @@ export type SectionDataMap = {
   support_track: SupportTrackData;
   support_portal: SupportPortalData;
   booking: BookingData;
+  language_switcher: LanguageSwitcherData;
 };
 
 /** Mirrors frontend support-tickets-types.ts; values are only ever appended. */
 export const SUPPORT_TICKETS_VARIANTS = ["card", "split", "help-centre", "compact", "banner"] as const;
+export const LANGUAGE_BUTTON_POSITIONS = ["auto", "header", "floating-left", "floating-right", "footer", "manual"] as const;
+export const LANGUAGE_LABEL_STYLES = ["name", "code"] as const;
+export const LANGUAGE_SWITCHER_VARIANTS = ["dropdown", "inline"] as const;
+
+/** Site-wide language button, kept on the site header. Mirrors frontend language-switcher-types.ts. */
+export type LanguageButtonSettings = {
+  /** Unset is "auto". "manual" shows it only in Language switcher blocks. */
+  position?: (typeof LANGUAGE_BUTTON_POSITIONS)[number];
+  label?: (typeof LANGUAGE_LABEL_STYLES)[number];
+  /** Globe icon; unset is on. */
+  icon?: boolean;
+};
+
+/** "Language switcher" block: the language menu wherever the owner places it. */
+export type LanguageSwitcherData = {
+  variant?: (typeof LANGUAGE_SWITCHER_VARIANTS)[number];
+  align?: "left" | "center" | "right";
+  label?: (typeof LANGUAGE_LABEL_STYLES)[number];
+  icon?: boolean;
+  heading?: string;
+};
+
 export const SUPPORT_TRACK_VARIANTS = ["light", "brand"] as const;
 
 /** The live "Raise a ticket" form section. */
