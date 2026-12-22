@@ -389,6 +389,8 @@ model ShopOrder {
   /// Accounts invoices only: the saved customer, and what has been paid so far. paidAt is set once nothing is due.
   accountsPartyId   String?          @db.Uuid
   accountsPaidPaise Int              @default(0)
+  /// Accounts invoices only: the discount's percent when it was given as one, so editing keeps it a percent.
+  accountsDiscountPercent Float?
   /// Browser session that placed a guest checkout order, so the guest's account page can list it.
   guestSessionId    String?          @db.Uuid
   /// Per-website sequence shown as Order #1001.

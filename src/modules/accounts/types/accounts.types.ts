@@ -113,6 +113,9 @@ export type InvoiceCreateInput = {
   payment?: InvoicePaymentInput | null;
 };
 
+/** Changes to an invoice in force. Payments are recorded on their own, so they aren't part of it. */
+export type InvoiceUpdateInput = Omit<InvoiceCreateInput, "payment">;
+
 export type InvoiceRow = {
   id: string;
   number: string;
@@ -137,10 +140,19 @@ export type InvoiceDetail = InvoiceRow & {
     totalPaise: number;
     /** The line at its own price, before the discount, as it is shown. */
     beforeDiscount: LineAmounts;
+    /** The price per unit as it was typed, before the discount; with GST or before it, as `priceIncludesGst` says. */
+    pricePaise: number;
+    priceIncludesGst: boolean;
+    /** Not from the item list: typed on the invoice, or its item has been deleted since. */
+    typed: boolean;
+    /** The item it is in the list now, for editing; null for typed lines. */
+    current: { item: AccountsItem; variantId: string } | null;
   }[];
   /** All lines before the discount. */
   subtotalPaise: number;
   discountPaise: number;
+  /** The discount as it was given, for editing. */
+  discount: { type: "amount" | "percent"; value: number } | null;
   taxablePaise: number;
   gstPaise: number;
   customerId: string | null;

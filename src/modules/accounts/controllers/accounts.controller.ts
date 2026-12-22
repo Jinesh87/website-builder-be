@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { accountsInvoiceEditService } from "../services/accounts-invoice-edit.service.js";
 import { accountsInvoicesService } from "../services/accounts-invoices.service.js";
 import { accountsItemsService } from "../services/accounts-items.service.js";
 import { accountsPurchasesService } from "../services/accounts-purchases.service.js";
@@ -7,6 +8,7 @@ import { invoiceDeliveryService } from "../services/invoice-delivery.service.js"
 import type {
   AccountsSettingsInput,
   InvoiceCreateInput,
+  InvoiceUpdateInput,
   InvoiceFilter,
   ItemCreateInput,
   ItemType,
@@ -58,6 +60,10 @@ export class AccountsController {
 
   createInvoice = async (req: Request<SiteParams>, res: Response) => {
     res.status(201).json({ invoice: await accountsInvoicesService.create(req.params.id, req.body as InvoiceCreateInput, req.user!) });
+  };
+
+  updateInvoice = async (req: Request<RecordParams>, res: Response) => {
+    res.json({ invoice: await accountsInvoiceEditService.update(req.params.id, req.params.recordId, req.body as InvoiceUpdateInput, req.user!) });
   };
 
   cancelInvoice = async (req: Request<RecordParams>, res: Response) => {

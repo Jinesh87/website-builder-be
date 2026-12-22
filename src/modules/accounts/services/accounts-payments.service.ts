@@ -51,7 +51,7 @@ async function lockBill(tx: Prisma.TransactionClient, websiteId: string, target:
 const targetWhere = (target: PaymentTarget) => (target.kind === "invoice" ? { orderId: target.id } : { purchaseId: target.id });
 
 /** Brings the bill's paid amount in line with its payments. An invoice counts as paid for the shop once nothing is due. */
-async function syncBill(tx: Prisma.TransactionClient, target: PaymentTarget): Promise<void> {
+export async function syncBill(tx: Prisma.TransactionClient, target: PaymentTarget): Promise<void> {
   const payments = await tx.accountsPayment.findMany({ where: targetWhere(target), orderBy: [{ paidOn: "asc" }, { createdAt: "asc" }] });
   const paidPaise = payments.reduce((sum, payment) => sum + payment.amountPaise, 0);
   if (paidPaise < 0) throw new AppError(400, "Remove the money given back first.", "REFUND_RECORDED");

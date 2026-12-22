@@ -12,6 +12,7 @@ import {
   accountsSiteParamsSchema,
   invoiceCancelSchema,
   invoiceCreateSchema,
+  invoiceUpdateSchema,
   invoiceEmailSchema,
   invoicesQuerySchema,
   itemCreateSchema,
@@ -48,6 +49,7 @@ accountsRouter.delete("/items/:recordId", byRecord, accounts.removeItem);
 accountsRouter.get("/invoices", bySite, validate(invoicesQuerySchema, "query"), accounts.invoices);
 accountsRouter.post("/invoices", bySite, validate(invoiceCreateSchema), accounts.createInvoice);
 accountsRouter.get("/invoices/:recordId", byRecord, accounts.invoice);
+accountsRouter.put("/invoices/:recordId", byRecord, validate(invoiceUpdateSchema), accounts.updateInvoice);
 accountsRouter.post("/invoices/:recordId/cancel", byRecord, validate(invoiceCancelSchema), accounts.cancelInvoice);
 accountsRouter.get("/invoices/:recordId/print", byRecord, accounts.invoicePage);
 accountsRouter.get("/invoices/:recordId/pdf", byRecord, pdfLimit, accounts.invoicePdf);

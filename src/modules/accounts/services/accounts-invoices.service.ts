@@ -25,6 +25,10 @@ import { partyForBill } from "./accounts-parties.service.js";
 import { addPayment, firstPayment, paymentInclude, toPaymentView } from "./accounts-payments.service.js";
 import { ensureAccountsSettings, takeInvoiceNumber } from "./accounts-settings.service.js";
 import { currentVariant } from "./stock-movements.js";
+import type { ShopGstDefaults } from "../../shop/utils/shop-gst.js";
+import { itemInclude } from "./accounts-items.service.js";
+import { discountFields, givenDiscount, typedUnitPrice } from "../utils/invoice-edit-math.js";
+import { editableLine } from "./invoice-edit-lines.js";
 
 const PAGE_SIZE = 20;
 
@@ -99,8 +103,7 @@ export class AccountsInvoicesService {
   }
 
   async get(websiteId: string, invoiceId: string, actor: AuthUser): Promise<InvoiceDetail> {
-    await openAccounts(websiteId, actor);
-    return this.load(websiteId, invoiceId);
+    return this.detail(await openAccounts(websiteId, actor), invoiceId);
   }
 
   /** Makes the invoice and takes its goods out of stock, together or not at all. */
@@ -130,7 +133,7 @@ export class AccountsInvoicesService {
       totalPaise,
       // Nothing to pay after a 100% discount.
       ...(totalPaise === 0 ? { paidAt: new Date() } : {}),
-      ...(discountPaise > 0 ? { listAmountPaise, discountPaise } : {}),
+      ...discountFields(input.discount, listAmountPaise, discountPaise),
       items: { create: spreadDiscount(saleOrderItems(lines), discountPaise).map((item, sortOrder) => ({ ...item, sortOrder })) },
     } satisfies Omit<Prisma.ShopOrderUncheckedCreateInput, "number">;
 
@@ -157,12 +160,12 @@ export class AccountsInvoicesService {
       return order.id;
     });
     purgeShopPages(websiteId);
-    return this.load(websiteId, invoiceId);
+    return this.detail(website, invoiceId);
   }
 
   /** Cancels it and puts the goods back into stock. The number stays used, as GST rules expect. */
   async cancel(websiteId: string, invoiceId: string, reason: string | null, actor: AuthUser): Promise<InvoiceDetail> {
-    await openAccounts(websiteId, actor);
+    const website = await openAccounts(websiteId, actor);
     await prisma.$transaction(async (tx) => {
       const cancelled = await tx.shopOrder.updateMany({
         where: { id: invoiceId, websiteId, channel: ShopOrderChannel.ACCOUNTS, status: ShopOrderStatus.DELIVERED },
@@ -186,14 +189,14 @@ export class AccountsInvoicesService {
       });
     });
     purgeShopPages(websiteId);
-    return this.load(websiteId, invoiceId);
+    return this.detail(website, invoiceId);
   }
 
-  private async load(websiteId: string, invoiceId: string): Promise<InvoiceDetail> {
+  async detail(website: { id: string } & ShopGstDefaults, invoiceId: string): Promise<InvoiceDetail> {
     const order = await prisma.shopOrder.findFirst({
-      where: { id: invoiceId, websiteId, channel: ShopOrderChannel.ACCOUNTS },
+      where: { id: invoiceId, websiteId: website.id, channel: ShopOrderChannel.ACCOUNTS },
       include: {
-        items: { orderBy: [{ sortOrder: "asc" }, { productName: "asc" }] },
+        items: { orderBy: [{ sortOrder: "asc" }, { productName: "asc" }], include: { product: { include: itemInclude } } },
         accountsPayments: paymentInclude,
         accountsQuotation: { select: { id: true, number: true } },
       },
@@ -214,9 +217,13 @@ export class AccountsInvoicesService {
         gstPaise: item.gstPaise,
         totalPaise: item.lineTotalPaise,
         beforeDiscount: lineBeforeDiscount(item),
+        pricePaise: typedUnitPrice(item),
+        priceIncludesGst: item.priceIncludesGst,
+        ...editableLine(item, website),
       })),
       subtotalPaise: order.items.reduce((sum, item) => sum + lineBeforeDiscount(item).totalPaise, 0),
       discountPaise: order.discountPaise ?? 0,
+      discount: givenDiscount(order),
       taxablePaise: order.items.reduce((sum, item) => sum + item.taxablePaise, 0),
       gstPaise: order.items.reduce((sum, item) => sum + item.gstPaise, 0),
       customerId: order.accountsPartyId,

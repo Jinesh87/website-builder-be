@@ -60,6 +60,9 @@ export const invoiceCreateSchema = Joi.object({
   payment: payment.allow(null).optional(),
 });
 
+/** The same fields as a new invoice, but payments are recorded on their own. */
+export const invoiceUpdateSchema = invoiceCreateSchema.fork(["payment"], (field) => field.forbidden());
+
 export const invoiceCancelSchema = Joi.object({ reason: optionalText(300) });
 export const invoiceEmailSchema = Joi.object({ to: Joi.string().trim().lowercase().email().max(255).allow("", null).optional() });
 
