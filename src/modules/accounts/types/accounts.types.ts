@@ -1,4 +1,5 @@
 import type { LineAmounts } from "../../shop/utils/invoice-list-line.js";
+import type { PaymentDetails } from "../utils/payment-details.js";
 import type { PaymentView } from "./accounts-books.types.js";
 
 export type AccountsBusiness = {
@@ -20,6 +21,8 @@ export type AccountsSettingsView = {
   /** Terms a new invoice or quotation starts with. */
   invoiceTerms: string | null;
   quotationTerms: string | null;
+  /** How customers can pay, printed on invoices with money due. */
+  payment: PaymentDetails;
   business: AccountsBusiness;
   /** GST a new item starts with (the shop's default). */
   defaultGstPercent: number;
@@ -35,6 +38,7 @@ export type AccountsSettingsInput = {
   paymentTermsDays?: number;
   invoiceTerms?: string | null;
   quotationTerms?: string | null;
+  payment?: Partial<Record<keyof PaymentDetails, string | null>>;
 };
 
 export type ItemType = "product" | "service";

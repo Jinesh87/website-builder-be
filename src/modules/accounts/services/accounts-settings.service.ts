@@ -4,6 +4,7 @@ import { prisma } from "../../../config/prisma.js";
 import type { AccountsSettings, Prisma } from "../../../generated/prisma/client.js";
 import type { AccountsSettingsInput, AccountsSettingsView } from "../types/accounts.types.js";
 import { invoiceLabel, prefixClashesWithShop, purchaseLabel } from "../utils/accounts-math.js";
+import { paymentDetailsData, readPaymentDetails } from "../utils/payment-details.js";
 import { openAccounts, type AccountsWebsite } from "./accounts-access.js";
 
 /** The settings row, made with its defaults the first time. */
@@ -63,6 +64,7 @@ function toView(website: AccountsWebsite, row: AccountsSettings): AccountsSettin
     paymentTermsDays: row.paymentTermsDays,
     invoiceTerms: row.invoiceTerms,
     quotationTerms: row.quotationTerms,
+    payment: readPaymentDetails(row),
     business: {
       businessName: website.businessName ?? website.client.businessName,
       gstin: website.gstin,
@@ -104,6 +106,7 @@ export class AccountsSettingsService {
         // Left alone when not sent; cleared when sent empty.
         ...(input.invoiceTerms !== undefined ? { invoiceTerms: input.invoiceTerms?.trim() || null } : {}),
         ...(input.quotationTerms !== undefined ? { quotationTerms: input.quotationTerms?.trim() || null } : {}),
+        ...paymentDetailsData(input.payment ?? {}),
       },
     });
     return toView(website, row);

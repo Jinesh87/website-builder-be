@@ -1,5 +1,6 @@
 import { escapeHtml, formatInr } from "./invoice-html-format.js";
 import { discountRowsHtml, listedItems } from "./shop-invoice-discount.js";
+import { paymentHtml, type InvoicePayTo } from "./invoice-payment-html.js";
 import { termsHtml } from "./invoice-terms-html.js";
 
 export const SHOP_INVOICE_LAYOUTS = ["classic", "minimal", "bold", "modern"] as const;
@@ -51,6 +52,8 @@ export type ShopInvoiceRenderInput = {
   /** Accounts only: the day payment is due, printed with the status, and the terms printed at the foot. */
   dueDate?: string | null;
   terms?: string | null;
+  /** Accounts only: how to pay, while money is due. */
+  payTo?: InvoicePayTo | null;
 };
 
 function logoHtml(logoUrl: string | null, companyName: string, onDark = false): string {
@@ -294,7 +297,7 @@ export function renderShopInvoiceHtml(input: ShopInvoiceRenderInput): string {
           <thead>${thead("minimal")}</thead>
           <tbody>${rowsHtml(listedItems(input), "open")}</tbody>
         </table>
-        ${totalsHtml(input.items, input.totalPaise, paidLine, "plain", input.discountPaise)}${notesHtml(input.notes)}${termsHtml(input.terms)}
+        ${totalsHtml(input.items, input.totalPaise, paidLine, "plain", input.discountPaise)}${notesHtml(input.notes)}${paymentHtml(input.payTo)}${termsHtml(input.terms)}
       </div>`,
       "#ffffff",
     );
@@ -321,7 +324,7 @@ export function renderShopInvoiceHtml(input: ShopInvoiceRenderInput): string {
             <thead>${thead("bold")}</thead>
             <tbody>${rowsHtml(listedItems(input), "striped")}</tbody>
           </table>
-          ${totalsHtml(input.items, input.totalPaise, paidLine, "right", input.discountPaise)}${notesHtml(input.notes)}${termsHtml(input.terms)}
+          ${totalsHtml(input.items, input.totalPaise, paidLine, "right", input.discountPaise)}${notesHtml(input.notes)}${paymentHtml(input.payTo)}${termsHtml(input.terms)}
         </div>
       </div>`,
       "#eef1f5",
@@ -352,7 +355,7 @@ export function renderShopInvoiceHtml(input: ShopInvoiceRenderInput): string {
               <tbody>${rowsHtml(listedItems(input), "open")}</tbody>
             </table>
           </div>
-          ${totalsHtml(input.items, input.totalPaise, paidLine, "card", input.discountPaise)}${notesHtml(input.notes)}${termsHtml(input.terms)}
+          ${totalsHtml(input.items, input.totalPaise, paidLine, "card", input.discountPaise)}${notesHtml(input.notes)}${paymentHtml(input.payTo)}${termsHtml(input.terms)}
         </div>
       </div>`,
       "#eef1f5",
@@ -378,7 +381,7 @@ export function renderShopInvoiceHtml(input: ShopInvoiceRenderInput): string {
         <thead>${thead("classic")}</thead>
         <tbody>${rowsHtml(listedItems(input), "bordered")}</tbody>
       </table>
-      ${totalsHtml(input.items, input.totalPaise, paidLine, "right", input.discountPaise)}${notesHtml(input.notes)}${termsHtml(input.terms)}
+      ${totalsHtml(input.items, input.totalPaise, paidLine, "right", input.discountPaise)}${notesHtml(input.notes)}${paymentHtml(input.payTo)}${termsHtml(input.terms)}
     </div>`,
     "#eef1f5",
   );

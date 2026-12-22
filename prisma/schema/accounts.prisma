@@ -17,6 +17,13 @@ model AccountsSettings {
   /// Terms printed at the bottom of new invoices and quotations, changeable on each one.
   invoiceTerms       String?  @db.VarChar(2000)
   quotationTerms     String?  @db.VarChar(2000)
+  /// How customers can pay, printed on invoices that still have money due. All optional.
+  payAccountName     String?  @db.VarChar(120)
+  payBankName        String?  @db.VarChar(120)
+  payAccountNumber   String?  @db.VarChar(20)
+  payIfsc            String?  @db.VarChar(11)
+  payBranch          String?  @db.VarChar(120)
+  payUpiId           String?  @db.VarChar(100)
   createdAt          DateTime @default(now()) @db.Timestamptz(6)
   updatedAt          DateTime @updatedAt @db.Timestamptz(6)
 

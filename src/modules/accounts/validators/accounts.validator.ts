@@ -17,6 +17,31 @@ export const accountsSettingsSchema = Joi.object({
   paymentTermsDays: Joi.number().integer().min(0).max(365),
   invoiceTerms: optionalText(2000),
   quotationTerms: optionalText(2000),
+  payment: Joi.object({
+    accountName: optionalText(120),
+    bankName: optionalText(120),
+    accountNumber: Joi.string()
+      .trim()
+      .pattern(/^\d{6,20}$/)
+      .allow("", null)
+      .optional()
+      .messages({ "string.pattern.base": "Use 6 to 20 digits, without spaces" }),
+    ifsc: Joi.string()
+      .trim()
+      .uppercase()
+      .pattern(/^[A-Z]{4}0[A-Z0-9]{6}$/)
+      .allow("", null)
+      .optional()
+      .messages({ "string.pattern.base": "An IFSC has 11 characters, like SBIN0001234" }),
+    branch: optionalText(120),
+    upiId: Joi.string()
+      .trim()
+      .max(100)
+      .pattern(/^[A-Za-z0-9._-]{2,}@[A-Za-z][A-Za-z0-9]{1,63}$/)
+      .allow("", null)
+      .optional()
+      .messages({ "string.pattern.base": "A UPI ID looks like name@bank" }),
+  }),
 }).min(1);
 
 export const itemsQuerySchema = Joi.object({ search, page, type: Joi.string().valid("product", "service").optional() });

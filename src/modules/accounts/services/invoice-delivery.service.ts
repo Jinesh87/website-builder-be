@@ -4,6 +4,7 @@ import { shopInvoiceService, type RenderedInvoice } from "../../shop/services/sh
 import { htmlToPdf } from "../../shop/utils/html-to-pdf.js";
 import { invoiceDate } from "../../shop/services/shop-invoice-seller.js";
 import { dayDate, rupees } from "../utils/payment-methods.js";
+import { paymentDetailLines, readPaymentDetails } from "../utils/payment-details.js";
 import { openAccounts } from "./accounts-access.js";
 import { accountsInvoicesService } from "./accounts-invoices.service.js";
 import { emailDocument, sellerName } from "./document-email.js";
@@ -31,11 +32,14 @@ export class InvoiceDeliveryService {
         : invoice.duePaise > 0
           ? `Amount to pay: ${rupees(invoice.duePaise)}${invoice.dueOn ? `, due by ${invoiceDate(dayDate(invoice.dueOn))}` : ""}.`
           : "It is paid. Thank you.";
+    const settings = await prisma.accountsSettings.findUnique({ where: { websiteId } });
+    const howToPay = settings && invoice.status !== "cancelled" && invoice.duePaise > 0 ? paymentDetailLines(readPaymentDetails(settings)) : [];
+    const payLine = howToPay.length > 0 ? `How to pay, ${howToPay.some((line) => line.label === "UPI ID") ? "with a UPI QR code, " : ""}is on the invoice.` : "";
     const recipient = await emailDocument(website, {
       to,
       saved: invoice.customer.email,
       subject: `Invoice ${invoice.number} from ${from}`,
-      lines: [`Hello ${invoice.customer.name},`, `Your invoice ${invoice.number} for ${total} from ${from} is attached.`, state],
+      lines: [`Hello ${invoice.customer.name},`, `Your invoice ${invoice.number} for ${total} from ${from} is attached.`, state, payLine].filter(Boolean),
       pdf: () => this.pdf(websiteId, invoiceId, actor),
     });
 

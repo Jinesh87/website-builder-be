@@ -4,6 +4,7 @@ import { prisma } from "../../../config/prisma.js";
 import { ShopOrderChannel, type Prisma } from "../../../generated/prisma/client.js";
 import { invoiceStatus, isOverdue } from "../../accounts/utils/accounts-dues.js";
 import { dayText } from "../../accounts/utils/payment-methods.js";
+import { invoicePayTo } from "../../accounts/services/invoice-pay-to.js";
 import { shopToday } from "../utils/shop-day.js";
 import { invoiceBuyerLines } from "../../accounts/utils/invoice-buyer.js";
 import { accountsInvoiceNotes } from "../../accounts/utils/invoice-notes.js";
@@ -102,6 +103,7 @@ export class ShopInvoiceService {
             : null;
 
     const buyer = orderBuyer(order);
+    const payTo = isAccounts ? await invoicePayTo(websiteId, { ...order, invoiceNumber }, from.seller.companyName) : null;
     const html = renderShopInvoiceHtml({
       ...from.seller,
       invoiceNumber,
@@ -135,7 +137,12 @@ export class ShopInvoiceService {
       notes: isAccounts ? accountsInvoiceNotes(order) : undefined,
       // Online coupons aren't spread over the items, so only Accounts invoices print a Discount row.
       ...(isAccounts
-        ? { discountPaise: order.discountPaise ?? 0, dueDate: order.status === "CANCELLED" ? null : invoiceDate(order.accountsDueOn), terms: order.accountsTerms }
+        ? {
+            discountPaise: order.discountPaise ?? 0,
+            dueDate: order.status === "CANCELLED" ? null : invoiceDate(order.accountsDueOn),
+            terms: order.accountsTerms,
+            payTo,
+          }
         : {}),
     });
 
