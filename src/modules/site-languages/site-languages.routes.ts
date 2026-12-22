@@ -17,10 +17,16 @@ const textParams = validate(
   Joi.object({ id: Joi.string().guid().required(), language: code.required(), hash: Joi.string().hex().length(64).required() }),
   "params",
 );
+/** A page id, or "header-footer". */
+const pageKey = Joi.string().max(64);
 const settingsSchema = Joi.object({
   mainLanguage: code.required(),
   languages: Joi.array().items(code).max(MAX_EXTRA_LANGUAGES).required(),
+  autoTranslate: Joi.boolean().default(true),
+  translateAll: Joi.boolean().default(true),
+  translatePages: Joi.array().items(pageKey).max(500).default([]),
 });
+const translateSchema = Joi.object({ pages: Joi.array().items(pageKey).max(500) });
 const websiteId = (req: Request) => String(req.params.id);
 
 /** Website owner: /api/websites/:id/languages — chosen languages, AI translation and the owner's fixes. */
@@ -47,9 +53,11 @@ siteLanguagesRouter.put(
 siteLanguagesRouter.post(
   "/translate",
   websiteParams,
-  rateLimit({ name: "site-translate", max: 10, windowSeconds: 60 * 60, perUser: true }),
+  rateLimit({ name: "site-translate", max: 30, windowSeconds: 60 * 60, perUser: true }),
+  validate(translateSchema),
   handle(async (req, res) => {
-    res.json(await siteLanguagesService.translate(websiteId(req), req.user!));
+    const { pages } = (req.body ?? {}) as { pages?: string[] };
+    res.json(await siteLanguagesService.translate(websiteId(req), req.user!, pages));
   }),
 );
 

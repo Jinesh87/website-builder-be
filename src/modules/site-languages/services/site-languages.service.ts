@@ -6,19 +6,41 @@ import { purgeWebsitePages } from "../../websites/services/purge-website-pages.j
 import { scopeFor } from "../../websites/services/website.service.js";
 import type { PublishSnapshot } from "../../websites/types/website.types.js";
 import type {
+  PageProgress,
   SiteLanguageSettings,
   SiteLanguagesOverview,
   SiteTranslationRow,
   TranslationStatus,
 } from "../site-languages.types.js";
-import { collectTranslatable, textHash } from "./translatable-text.js";
+import { savedScope, textsInScope, type TranslateScope } from "./translate-scope.js";
+import { collectTranslatableGroups, textHash, type TextGroup } from "./translatable-text.js";
 import { translationSyncService } from "./translation-sync.service.js";
 
-const DEFAULT_SETTINGS: SiteLanguageSettings = { mainLanguage: "en", languages: [] };
+const DEFAULT_SETTINGS: SiteLanguageSettings = {
+  mainLanguage: "en",
+  languages: [],
+  autoTranslate: true,
+  translateAll: true,
+  translatePages: [],
+};
 
-/** The live site's text, or [] before the first publish. */
-function liveTexts(snapshot: unknown): string[] {
-  return snapshot ? collectTranslatable(snapshot as PublishSnapshot) : [];
+/** The live site's text by page, or [] before the first publish. */
+function liveGroups(snapshot: unknown): TextGroup[] {
+  return snapshot ? collectTranslatableGroups(snapshot as PublishSnapshot) : [];
+}
+
+function settingsOf(config: SiteLanguageSettings | null): SiteLanguageSettings {
+  if (!config) return DEFAULT_SETTINGS;
+  const { mainLanguage, languages, autoTranslate, translateAll, translatePages } = config;
+  return { mainLanguage, languages, autoTranslate, translateAll, translatePages };
+}
+
+function pageProgress(groups: TextGroup[], done: Set<string>): PageProgress[] {
+  return groups.map((group) => ({
+    key: group.key,
+    translated: group.texts.filter((text) => done.has(textHash(text))).length,
+    total: group.texts.length,
+  }));
 }
 
 /** Website → Languages: which languages the site is shown in, translating it, and fixing translations. */
@@ -45,15 +67,16 @@ class SiteLanguagesService {
   async overview(websiteId: string, actor: AuthUser): Promise<SiteLanguagesOverview> {
     const website = await this.openForOwner(websiteId, actor);
     const config = website.languageConfig;
-    const settings = config ? { mainLanguage: config.mainLanguage, languages: config.languages } : DEFAULT_SETTINGS;
-    const hashes = liveTexts(website.liveVersion?.snapshot).map(textHash);
-    const counts = settings.languages.length
-      ? await prisma.siteTranslation.groupBy({
-          by: ["language"],
+    const settings = settingsOf(config);
+    const groups = liveGroups(website.liveVersion?.snapshot);
+    const hashes = textsInScope(groups, "all").map(textHash);
+    const rows = settings.languages.length
+      ? await prisma.siteTranslation.findMany({
           where: { websiteId, language: { in: settings.languages }, sourceHash: { in: hashes } },
-          _count: { _all: true },
+          select: { language: true, sourceHash: true },
         })
       : [];
+    const doneIn = (code: string) => new Set(rows.filter((row) => row.language === code).map((row) => row.sourceHash));
     const status = (translationSyncService.isRunning(websiteId) ? "RUNNING" : (config?.status ?? "IDLE")) as TranslationStatus;
     return {
       settings,
@@ -62,11 +85,11 @@ class SiteLanguagesService {
       status: status === "RUNNING" && !translationSyncService.isRunning(websiteId) ? "FAILED" : status,
       error: config?.error ?? null,
       syncedAt: config?.syncedAt?.toISOString() ?? null,
-      progress: settings.languages.map((code) => ({
-        code,
-        translated: counts.find((row) => row.language === code)?._count._all ?? 0,
-        total: hashes.length,
-      })),
+      progress: settings.languages.map((code) => {
+        const done = doneIn(code);
+        return { code, translated: done.size, total: hashes.length, pages: pageProgress(groups, done) };
+      }),
+      pages: groups.map((group) => ({ key: group.key, name: group.name })),
     };
   }
 
@@ -75,29 +98,42 @@ class SiteLanguagesService {
     const languages = [...new Set(input.languages)].filter((code) => code !== input.mainLanguage);
     const before = website.languageConfig?.languages ?? [];
     const changedMain = website.languageConfig ? website.languageConfig.mainLanguage !== input.mainLanguage : false;
+    const data = {
+      mainLanguage: input.mainLanguage,
+      languages,
+      autoTranslate: input.autoTranslate,
+      translateAll: input.translateAll,
+      translatePages: [...new Set(input.translatePages)],
+    };
     await prisma.siteLanguageConfig.upsert({
       where: { websiteId },
-      create: { websiteId, clientId: website.clientId, mainLanguage: input.mainLanguage, languages },
-      update: { mainLanguage: input.mainLanguage, languages },
+      create: { websiteId, clientId: website.clientId, ...data },
+      update: data,
     });
+    // A new language gets the chosen pages translated straight away, even with publish-time translating off.
     const added = languages.some((code) => !before.includes(code));
-    if (added || changedMain) await translationSyncService.scheduleIfEnabled(websiteId, actor.id);
+    if ((added || changedMain) && languages.length && website.liveVersion) {
+      translationSyncService.schedule(websiteId, actor.id, savedScope(data));
+    }
     purgeWebsitePages(websiteId, "languages");
     return this.overview(websiteId, actor);
   }
 
-  async translate(websiteId: string, actor: AuthUser): Promise<SiteLanguagesOverview> {
+  /** Translates the given pages now, or the owner's saved choice of pages. */
+  async translate(websiteId: string, actor: AuthUser, pages?: string[]): Promise<SiteLanguagesOverview> {
     const website = await this.openForOwner(websiteId, actor);
     if (!website.liveVersion) throw new AppError(409, "Publish your website first, then translate it.", "NOT_PUBLISHED");
     if (!website.languageConfig?.languages.length) throw new AppError(400, "Choose at least one language first.", "NO_LANGUAGES");
-    translationSyncService.schedule(websiteId, actor.id);
+    const scope: TranslateScope = pages?.length ? pages : savedScope(settingsOf(website.languageConfig));
+    translationSyncService.schedule(websiteId, actor.id, scope);
     return this.overview(websiteId, actor);
   }
 
   /** Every piece of live text with its translation in one language, for the owner to check and fix. */
   async texts(websiteId: string, language: string, actor: AuthUser): Promise<SiteTranslationRow[]> {
     const website = await this.openForOwner(websiteId, actor);
-    const texts = liveTexts(website.liveVersion?.snapshot);
+    const groups = liveGroups(website.liveVersion?.snapshot);
+    const texts = textsInScope(groups, "all");
     const rows = await prisma.siteTranslation.findMany({
       where: { websiteId, language, sourceHash: { in: texts.map(textHash) } },
       select: { sourceHash: true, text: true, manual: true },
@@ -106,23 +142,26 @@ class SiteLanguagesService {
     return texts.map((source) => {
       const hash = textHash(source);
       const row = byHash.get(hash);
-      return { hash, source, text: row?.text ?? "", manual: row?.manual ?? false };
+      const pages = groups.filter((group) => group.texts.includes(source)).map((group) => group.key);
+      return { hash, source, text: row?.text ?? "", manual: row?.manual ?? false, pages };
     });
   }
 
   /** Saves the owner's own translation; an empty text hands the line back to the AI on the next run. */
   async saveText(websiteId: string, language: string, hash: string, text: string, actor: AuthUser): Promise<SiteTranslationRow> {
     const website = await this.openForOwner(websiteId, actor);
-    const source = liveTexts(website.liveVersion?.snapshot).find((candidate) => textHash(candidate) === hash);
+    const groups = liveGroups(website.liveVersion?.snapshot);
+    const source = textsInScope(groups, "all").find((candidate) => textHash(candidate) === hash);
     if (!source) throw new AppError(404, "That text isn't on your live website any more.", "TEXT_NOT_FOUND");
+    const pages = groups.filter((group) => group.texts.includes(source)).map((group) => group.key);
     const key = { websiteId_language_sourceHash: { websiteId, language, sourceHash: hash } };
     const value = text.trim();
     if (!value) {
       await prisma.siteTranslation.deleteMany({ where: { websiteId, language, sourceHash: hash } });
-      // Translate the line again now rather than at the next publish.
-      translationSyncService.schedule(websiteId, actor.id);
+      // Translate the line again now (only the pages it's on) rather than at the next publish.
+      translationSyncService.schedule(websiteId, actor.id, pages);
       purgeWebsitePages(websiteId, "translation reset");
-      return { hash, source, text: "", manual: false };
+      return { hash, source, text: "", manual: false, pages };
     }
     await prisma.siteTranslation.upsert({
       where: key,
@@ -130,7 +169,7 @@ class SiteLanguagesService {
       update: { text: value, manual: true },
     });
     purgeWebsitePages(websiteId, "translation edited");
-    return { hash, source, text: value, manual: true };
+    return { hash, source, text: value, manual: true, pages };
   }
 }
 

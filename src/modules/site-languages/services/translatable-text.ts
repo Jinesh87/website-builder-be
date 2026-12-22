@@ -101,6 +101,34 @@ export function collectTranslatable(snapshot: PublishSnapshot): string[] {
   return [...found];
 }
 
+/** Key of the header and footer in page choices; pages use their ids. */
+export const HEADER_FOOTER_KEY = "header-footer";
+
+export type TextGroup = { key: string; name: string; texts: string[] };
+
+/**
+ * The same strings as `collectTranslatable`, grouped by where they appear: each page, then the
+ * header and footer. A string on two pages is listed under both.
+ */
+export function collectTranslatableGroups(snapshot: PublishSnapshot): TextGroup[] {
+  const allowed = new Set(collectTranslatable(snapshot));
+  const group = (key: string, name: string, collect: (visit: (text: string) => string) => void): TextGroup => {
+    const found = new Set<string>();
+    collect((text) => {
+      if (allowed.has(text)) found.add(text);
+      return text;
+    });
+    return { key, name, texts: [...found] };
+  };
+  return [
+    ...snapshot.pages.map((page) => group(page.id, page.name, (visit) => mapPage(page, visit))),
+    group(HEADER_FOOTER_KEY, "Header & footer", (visit) => {
+      mapText(snapshot.header, visit);
+      mapText(snapshot.footer, visit);
+    }),
+  ];
+}
+
 /** The snapshot with every string that has a translation replaced; the rest stays in the main language. */
 export function applyTranslations(snapshot: PublishSnapshot, translations: Map<string, string>): PublishSnapshot {
   if (!translations.size) return snapshot;

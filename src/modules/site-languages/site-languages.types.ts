@@ -24,7 +24,22 @@ export const MAX_EXTRA_LANGUAGES = 5;
 
 export type TranslationStatus = "IDLE" | "RUNNING" | "READY" | "FAILED";
 
-export type SiteLanguageSettings = { mainLanguage: string; languages: string[] };
+export type SiteLanguageSettings = {
+  mainLanguage: string;
+  languages: string[];
+  /** Translate new or changed text by itself after every publish. */
+  autoTranslate: boolean;
+  /** Which pages "Translate now" and publishing translate: every page, or only `translatePages`. */
+  translateAll: boolean;
+  /** Page ids, plus "header-footer". */
+  translatePages: string[];
+};
+
+/** A page (or the header and footer) whose text can be translated. */
+export type TranslatablePage = { key: string; name: string };
+
+/** How much of one page has a translation in one language. */
+export type PageProgress = { key: string; translated: number; total: number };
 
 /** What the dashboard's Languages tab shows. */
 export type SiteLanguagesOverview = {
@@ -34,7 +49,9 @@ export type SiteLanguagesOverview = {
   error: string | null;
   syncedAt: string | null;
   /** Per extra language: how much of the live site's text has a translation. */
-  progress: { code: string; translated: number; total: number }[];
+  progress: { code: string; translated: number; total: number; pages: PageProgress[] }[];
+  /** The live site's pages in order, then the header and footer. */
+  pages: TranslatablePage[];
 };
 
 export type SiteTranslationRow = {
@@ -43,4 +60,6 @@ export type SiteTranslationRow = {
   /** "" = not translated yet. */
   text: string;
   manual: boolean;
+  /** Keys of the pages the text appears on (see TranslatablePage). */
+  pages: string[];
 };

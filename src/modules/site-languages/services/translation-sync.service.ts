@@ -6,47 +6,60 @@ import { purgeWebsitePages } from "../../websites/services/purge-website-pages.j
 import type { PublishSnapshot } from "../../websites/types/website.types.js";
 import { siteLanguage } from "../site-languages.types.js";
 import { translateTexts } from "./openai-translate.js";
-import { collectTranslatable, textHash } from "./translatable-text.js";
+import { mergeScopes, savedScope, textsInScope, type TranslateScope } from "./translate-scope.js";
+import { collectTranslatableGroups, textHash } from "./translatable-text.js";
 
 /**
- * Translates a website's live text into each of its extra languages. Only text without a
+ * Translates a website's live text (every page, or the pages asked for) into each of its extra
+ * languages. Only text without a
  * translation is sent to the AI, so a re-publish pays just for what changed; the owner's own
  * fixes are never overwritten. Runs in the background, one run per website at a time.
  */
 class TranslationSyncService {
   private readonly running = new Map<string, Promise<void>>();
-  private readonly queued = new Map<string, string | null>();
+  private readonly queued = new Map<string, { userId: string | null; scope: TranslateScope }>();
 
-  schedule(websiteId: string, userId: string | null): void {
+  schedule(websiteId: string, userId: string | null, scope: TranslateScope): void {
     if (this.running.has(websiteId)) {
-      this.queued.set(websiteId, userId);
+      const waiting = this.queued.get(websiteId);
+      this.queued.set(websiteId, { userId, scope: waiting ? mergeScopes(waiting.scope, scope) : scope });
       return;
     }
-    const run = this.run(websiteId, userId).finally(() => {
+    const run = this.run(websiteId, userId, scope).finally(() => {
       this.running.delete(websiteId);
-      if (this.queued.has(websiteId)) {
-        const next = this.queued.get(websiteId) ?? null;
+      const next = this.queued.get(websiteId);
+      if (next) {
         this.queued.delete(websiteId);
-        this.schedule(websiteId, next);
+        this.schedule(websiteId, next.userId, next.scope);
       }
     });
     this.running.set(websiteId, run);
   }
 
-  /** After a publish or restore: only for sites that have extra languages, so others cost nothing. */
+  /**
+   * After a publish or restore: only when the owner turned on translating on publish and the
+   * site has extra languages, so others cost nothing. Covers the owner's chosen pages.
+   */
   async scheduleIfEnabled(websiteId: string, userId: string | null): Promise<void> {
     const config = await prisma.siteLanguageConfig.findUnique({
       where: { websiteId },
-      select: { languages: true, website: { select: { client: { select: { languagesFeatureEnabled: true } } } } },
+      select: {
+        languages: true,
+        autoTranslate: true,
+        translateAll: true,
+        translatePages: true,
+        website: { select: { client: { select: { languagesFeatureEnabled: true } } } },
+      },
     });
-    if (config?.languages.length && config.website.client.languagesFeatureEnabled) this.schedule(websiteId, userId);
+    if (!config?.autoTranslate || !config.languages.length || !config.website.client.languagesFeatureEnabled) return;
+    this.schedule(websiteId, userId, savedScope(config));
   }
 
   isRunning(websiteId: string): boolean {
     return this.running.has(websiteId);
   }
 
-  private async run(websiteId: string, userId: string | null): Promise<void> {
+  private async run(websiteId: string, userId: string | null, scope: TranslateScope): Promise<void> {
     const website = await prisma.website.findUnique({
       where: { id: websiteId },
       select: {
@@ -64,7 +77,8 @@ class TranslationSyncService {
     await prisma.siteLanguageConfig.update({ where: { websiteId }, data: { status: "RUNNING", error: null } });
     let translatedCount = 0;
     try {
-      const texts = collectTranslatable(website.liveVersion.snapshot as unknown as PublishSnapshot);
+      const groups = collectTranslatableGroups(website.liveVersion.snapshot as unknown as PublishSnapshot);
+      const texts = textsInScope(groups, scope);
       const hashes = new Map(texts.map((text) => [text, textHash(text)]));
       for (const code of config.languages) {
         const existing = await prisma.siteTranslation.findMany({

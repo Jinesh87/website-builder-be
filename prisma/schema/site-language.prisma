@@ -1,18 +1,24 @@
 /// The extra languages a website is shown in, and how far their AI translation has got.
 model SiteLanguageConfig {
-  websiteId    String    @id @db.Uuid
-  clientId     String    @db.Uuid
+  websiteId      String    @id @db.Uuid
+  clientId       String    @db.Uuid
   /// Language the site is written in (a code from SITE_LANGUAGES, e.g. "en").
-  mainLanguage String    @default("en") @db.VarChar(10)
+  mainLanguage   String    @default("en") @db.VarChar(10)
   /// Extra languages visitors can switch to, in the order the switcher lists them.
-  languages    String[]  @default([])
+  languages      String[]  @default([])
+  /// Translate again by itself after every publish.
+  autoTranslate  Boolean   @default(true)
+  /// Translate every page; when false only `translatePages`.
+  translateAll   Boolean   @default(true)
+  /// Page ids to translate, plus "header-footer" for the site's header and footer.
+  translatePages String[]  @default([])
   /// IDLE | RUNNING | READY | FAILED
-  status       String    @default("IDLE") @db.VarChar(16)
-  error        String?   @db.VarChar(300)
+  status         String    @default("IDLE") @db.VarChar(16)
+  error          String?   @db.VarChar(300)
   /// Last time a translation run finished.
-  syncedAt     DateTime? @db.Timestamptz(6)
-  createdAt    DateTime  @default(now()) @db.Timestamptz(6)
-  updatedAt    DateTime  @updatedAt @db.Timestamptz(6)
+  syncedAt       DateTime? @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @db.Timestamptz(6)
 
   website Website @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
 
