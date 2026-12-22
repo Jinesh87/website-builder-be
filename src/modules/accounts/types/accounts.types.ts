@@ -84,6 +84,19 @@ export type InvoiceBuyer = {
   address: string | null;
 };
 
+/** A line of an invoice or quotation: an item from the list, at its own price or one agreed with the customer. */
+export type ListedLineInput = { variantId: string; quantity: number; pricePaise?: number | null };
+/** A line typed on the bill (labour, a one-off charge): not in the item list, no stock. */
+export type TypedLineInput = {
+  description: string;
+  detail?: string | null;
+  quantity: number;
+  pricePaise: number;
+  gstPercent: number;
+  priceIncludesGst: boolean;
+};
+export type SaleItemInput = ListedLineInput | TypedLineInput;
+
 /** Money handed over with a new bill. Left without an amount, it is the whole total. */
 export type InvoicePaymentInput = { method: InvoicePaymentMethod; reference?: string | null; amountPaise?: number | null };
 
@@ -93,7 +106,7 @@ export type InvoiceCreateInput = {
   /** Without `customerId`: also keeps these details in the customer list. */
   saveCustomer?: boolean;
   customer: { name: string; phone?: string | null; email?: string | null; gstin?: string | null; address?: string | null };
-  items: { variantId: string; quantity: number; pricePaise?: number | null }[];
+  items: SaleItemInput[];
   discount?: { type: "amount" | "percent"; value: number } | null;
   note?: string | null;
   /** Left out when the customer pays later. */

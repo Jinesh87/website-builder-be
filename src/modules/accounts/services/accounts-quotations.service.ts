@@ -1,9 +1,9 @@
-import { lineBeforeDiscount } from "../../shop/utils/invoice-list-line.js";
 import { AppError } from "../../../common/errors/AppError.js";
 import type { AuthUser } from "../../../common/middleware/authenticate.js";
 import { prisma } from "../../../config/prisma.js";
 import { AccountsQuotationStatus, Prisma } from "../../../generated/prisma/client.js";
-import { priceSaleLines, saleDiscount, saleOrderItems } from "../../shop/services/shop-sale-lines.js";
+import { saleDiscount, saleOrderItems } from "../../shop/services/shop-sale-lines.js";
+import { lineBeforeDiscount } from "../../shop/utils/invoice-list-line.js";
 import { shopToday } from "../../shop/utils/shop-day.js";
 import type { ShopGstDefaults } from "../../shop/utils/shop-gst.js";
 import type {
@@ -13,7 +13,7 @@ import type {
   QuotationPage,
   QuotationStatus,
 } from "../types/accounts-books.types.js";
-import type { InvoiceDetail } from "../types/accounts.types.js";
+import type { InvoiceDetail, SaleItemInput } from "../types/accounts.types.js";
 import { MAX_TOTAL_PAISE, spreadDiscount } from "../utils/accounts-math.js";
 import { invoiceBuyerJson } from "../utils/invoice-buyer.js";
 import { dayDate } from "../utils/payment-methods.js";
@@ -22,6 +22,7 @@ import { openAccounts } from "./accounts-access.js";
 import { accountsInvoicesService } from "./accounts-invoices.service.js";
 import { itemInclude, toItem } from "./accounts-items.service.js";
 import { partyForBill } from "./accounts-parties.service.js";
+import { priceAccountsLines } from "./accounts-sale-lines.js";
 import { ensureAccountsSettings, takeQuotationNumber } from "./accounts-settings.service.js";
 import { currentVariant } from "./stock-movements.js";
 
@@ -43,15 +44,14 @@ const readDiscount = (type: string | null, value: number | null): QuotationDetai
 
 /** The lines priced and the discount taken off, as they will be saved. Stock isn't checked: nothing is sold yet. */
 async function priceQuotation(websiteId: string, input: QuotationInput) {
-  const priced = await priceSaleLines(websiteId, input.items, { allowServices: true, checkStock: false });
-  const lines = input.items.map((item) => priced.find((line) => line.variantId === item.variantId)!);
+  const lines = await priceAccountsLines(websiteId, input.items, { checkStock: false });
   const listAmountPaise = lines.reduce((sum, line) => sum + line.pricing.lineTotal, 0);
   if (listAmountPaise > MAX_TOTAL_PAISE) {
     throw new AppError(400, "One quotation can be up to ₹2 crore. Split it into smaller ones.", "TOTAL_TOO_HIGH");
   }
   const discountPaise = saleDiscount(input.discount, listAmountPaise);
   const variants = await prisma.productVariant.findMany({
-    where: { id: { in: lines.map((line) => line.variantId) } },
+    where: { id: { in: lines.flatMap((line) => (line.variantId ? [line.variantId] : [])) } },
     select: { id: true, pricePaise: true },
   });
   const ownPrice = new Map(variants.map((variant) => [variant.id, variant.pricePaise]));
@@ -62,7 +62,9 @@ async function priceQuotation(websiteId: string, input: QuotationInput) {
     variantName: item.variantName,
     quantity: item.quantity,
     // Fixed now, so a later price change doesn't alter the offer.
-    pricePaise: input.items[index]!.pricePaise ?? ownPrice.get(item.variantId) ?? 0,
+    pricePaise: input.items[index]!.pricePaise ?? (item.variantId ? ownPrice.get(item.variantId) : undefined) ?? 0,
+    typed: lines[index]!.typed,
+    priceIncludesGst: item.priceIncludesGst,
     unitPricePaise: item.unitPricePaise,
     lineTotalPaise: item.lineTotalPaise,
     gstPercent: item.gstPercent,
@@ -165,8 +167,19 @@ export class AccountsQuotationsService {
     });
     if (!quotation) throw new AppError(404, "Quotation not found.", "QUOTATION_NOT_FOUND");
     if (quotation.status !== AccountsQuotationStatus.OPEN) throw CHANGED();
-    const items = [];
+    const items: SaleItemInput[] = [];
     for (const item of quotation.items) {
+      if (item.typed) {
+        items.push({
+          description: item.productName,
+          detail: item.variantName,
+          quantity: item.quantity,
+          pricePaise: item.pricePaise,
+          gstPercent: item.gstPercent,
+          priceIncludesGst: item.priceIncludesGst,
+        });
+        continue;
+      }
       const variant = await currentVariant(prisma, websiteId, item);
       if (!variant) {
         throw new AppError(400, `${item.productName} is no longer in your items. Edit the quotation and take it off.`, "VARIANT_NOT_FOUND");
@@ -229,7 +242,9 @@ export class AccountsQuotationsService {
           totalPaise: item.lineTotalPaise,
           unitPricePaise: item.unitPricePaise,
           beforeDiscount: lineBeforeDiscount(item),
-          current: item.product && variant ? { item: toItem(item.product, website), variantId: variant.id } : null,
+          typed: item.typed,
+          priceIncludesGst: item.priceIncludesGst,
+          current: item.typed ? null : item.product && variant ? { item: toItem(item.product, website), variantId: variant.id } : null,
         };
       }),
       discount: readDiscount(quotation.discountType, quotation.discountValue),

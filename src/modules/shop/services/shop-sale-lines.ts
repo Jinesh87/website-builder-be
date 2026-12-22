@@ -89,8 +89,14 @@ export async function priceSaleLines(
   return lines;
 }
 
+/** What turning a line into an order item needs. Accounts lines typed on the bill have no product or variant. */
+export type OrderableLine = Omit<SaleLine, "productId" | "variantId" | "isService" | "onHand"> & {
+  productId: string | null;
+  variantId: string | null;
+};
+
 /** The lines as order items to create. */
-export function saleOrderItems(lines: SaleLine[]) {
+export function saleOrderItems(lines: OrderableLine[]) {
   return lines.map((line) => ({
     productId: line.productId,
     variantId: line.variantId,

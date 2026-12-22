@@ -124,6 +124,10 @@ model AccountsQuotationItem {
   taxablePaise   Int
   gstPaise       Int
   sortOrder      Int     @default(0)
+  /// Typed on the quotation, not an item from the list: no product, no stock.
+  typed          Boolean @default(false)
+  /// Typed lines only: whether `pricePaise` includes GST. Listed items follow the item's own setting.
+  priceIncludesGst Boolean @default(true)
 
   quotation AccountsQuotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
   product   Product?          @relation(fields: [productId], references: [id], onDelete: SetNull)

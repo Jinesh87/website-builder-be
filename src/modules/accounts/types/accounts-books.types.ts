@@ -124,6 +124,10 @@ export type QuotationDetail = QuotationRow & {
     unitPricePaise: number;
     /** The line at its own price, before the discount, as it is shown. */
     beforeDiscount: LineAmounts;
+    /** Typed on the quotation rather than picked from the items: `productName` is its description, `variantName` its detail. */
+    typed: boolean;
+    /** Typed lines: whether `pricePaise` includes GST. */
+    priceIncludesGst: boolean;
     /** The item as it is now, for editing the quotation. Null once deleted. */
     current: { item: AccountsItem; variantId: string } | null;
   }[];

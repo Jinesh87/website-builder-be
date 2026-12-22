@@ -4,7 +4,7 @@ import { prisma } from "../../../config/prisma.js";
 import { AccountsQuotationStatus, Prisma, ShopOrderChannel, ShopOrderStatus } from "../../../generated/prisma/client.js";
 import { purgeShopPages } from "../../shop/services/shop-cache.js";
 import { deductStockOnce, restoreStockOnce } from "../../shop/services/shop-checkout.service.js";
-import { priceSaleLines, saleDiscount, saleOrderItems } from "../../shop/services/shop-sale-lines.js";
+import { saleDiscount, saleOrderItems } from "../../shop/services/shop-sale-lines.js";
 import { nextOrderNumber } from "../../shop/utils/shop-order-pricing.js";
 import { recordOrderStatusEvent } from "../../shop/utils/shop-order-timeline.js";
 import { PAYMENT_CURRENCY } from "../../wallet/services/wallet.service.js";
@@ -16,6 +16,7 @@ import type {
   InvoiceRow,
 } from "../types/accounts.types.js";
 import { invoiceDue, invoiceStatus } from "../utils/accounts-dues.js";
+import { priceAccountsLines } from "./accounts-sale-lines.js";
 import { lineBeforeDiscount } from "../../shop/utils/invoice-list-line.js";
 import { MAX_TOTAL_PAISE, quotationLabel, spreadDiscount } from "../utils/accounts-math.js";
 import { invoiceBuyerJson, readInvoiceBuyer } from "../utils/invoice-buyer.js";
@@ -106,9 +107,7 @@ export class AccountsInvoicesService {
   async create(websiteId: string, input: InvoiceCreateInput, actor: AuthUser, options: CreateOptions = {}): Promise<InvoiceDetail> {
     const website = await openAccounts(websiteId, actor);
     await ensureAccountsSettings(website);
-    const priced = await priceSaleLines(websiteId, input.items, { allowServices: true });
-    // Back in the order they were entered: the prices come from the database in any order.
-    const lines = input.items.map((item) => priced.find((line) => line.variantId === item.variantId)!);
+    const lines = await priceAccountsLines(websiteId, input.items);
     const listAmountPaise = lines.reduce((sum, line) => sum + line.pricing.lineTotal, 0);
     if (listAmountPaise > MAX_TOTAL_PAISE) {
       throw new AppError(400, "One invoice can be up to ₹2 crore. Split it into smaller ones.", "TOTAL_TOO_HIGH");
