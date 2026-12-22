@@ -21,6 +21,7 @@ import {
   quotationVersionParamsSchema,
   quotationsQuerySchema,
   reportFileParamsSchema,
+  reportFileQuerySchema,
   reportQuerySchema,
   websiteCustomerParamsSchema,
 } from "./validators/accounts-books.validator.js";
@@ -59,7 +60,7 @@ accountsBooksRouter.delete("/expenses/:recordId", byRecord, books.removeExpense)
 
 accountsBooksRouter.get("/report", bySite, validate(reportQuerySchema, "query"), books.report);
 accountsBooksRouter.get("/report/dues", bySite, books.dues);
-accountsBooksRouter.get("/report/file/:format", validate(reportFileParamsSchema, "params"), validate(reportQuerySchema, "query"), fileLimit, books.reportFile);
+accountsBooksRouter.get("/report/file/:format", validate(reportFileParamsSchema, "params"), validate(reportFileQuerySchema, "query"), fileLimit, books.reportFile);
 
 accountsBooksRouter.post("/website-customers/:shopCustomerId", validate(websiteCustomerParamsSchema, "params"), books.websiteCustomer);
 

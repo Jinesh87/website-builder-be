@@ -5,8 +5,10 @@ import { accountsReportHtml, reportTables, type ReportTable } from "../utils/acc
 import { openAccounts } from "./accounts-access.js";
 import { accountsReportsService } from "./accounts-reports.service.js";
 import { sellerName } from "./document-email.js";
+import { REPORT_PART_FILE_NAMES, REPORT_PARTS, type ReportPart } from "../utils/report-parts.js";
 
-type Query = { from?: string; to?: string };
+/** `parts` already checked and put in report order by the validator. */
+type Query = { from?: string; to?: string; parts?: ReportPart[] };
 
 /** The Accounts report as a file: the same tables in a spreadsheet or on paper. */
 export class AccountsReportExportService {
@@ -17,7 +19,10 @@ export class AccountsReportExportService {
       accountsReportsService.dues(websiteId, actor),
     ]);
     const period = report.from === report.to ? report.from : `${report.from} to ${report.to}`;
-    return { business: sellerName(website), period, tables: reportTables(report, dues), filename: `accounts-${period.replace(/ /g, "-")}` };
+    const parts = query.parts ?? REPORT_PARTS;
+    // One part: the name says which. Several: the whole report's name.
+    const name = parts.length === 1 ? REPORT_PART_FILE_NAMES[parts[0]!] : "accounts";
+    return { business: sellerName(website), period, tables: reportTables(report, dues, parts), filename: `${name}-${period.replace(/ /g, "-")}` };
   }
 
   async csv(websiteId: string, query: Query, actor: AuthUser): Promise<{ content: string; filename: string }> {

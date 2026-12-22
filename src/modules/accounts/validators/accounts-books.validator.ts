@@ -1,5 +1,6 @@
 import Joi from "joi";
 import { EXPENSE_CATEGORIES } from "../utils/expense-categories.js";
+import { parseReportParts, REPORT_PARTS } from "../utils/report-parts.js";
 import { amount, customerDetails, day, discount, email, gstin, id, method, optionalText, page, payment, phone, saleItems, search } from "./accounts-fields.js";
 
 const kind = Joi.string().valid("customers", "suppliers").required();
@@ -79,4 +80,13 @@ export const expenseSchema = Joi.object({
 });
 
 export const reportQuerySchema = Joi.object(range);
+/** `parts` is a comma list such as "sales,gst"; left out, the file has every part. */
+export const reportFileQuerySchema = Joi.object({
+  ...range,
+  parts: Joi.string()
+    .max(200)
+    .custom((text: string, helpers) => parseReportParts(text) ?? helpers.error("any.invalid"))
+    .messages({ "any.invalid": `Choose what to download: ${REPORT_PARTS.join(", ")}` })
+    .optional(),
+});
 export const reportFileParamsSchema = Joi.object({ id, format: Joi.string().valid("csv", "pdf").required() });

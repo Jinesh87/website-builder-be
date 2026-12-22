@@ -1,6 +1,7 @@
 import type { AccountsDues, AccountsReport, DueRow, ReportChannel } from "../types/accounts-books.types.js";
 import { expenseCategoryLabel } from "./expense-categories.js";
 import { rupees } from "./payment-methods.js";
+import { REPORT_PARTS, type ReportPart } from "./report-parts.js";
 
 type Cell = string | number | { paise: number };
 export type ReportTable = {
@@ -27,12 +28,12 @@ function dueTable(title: string, rows: DueRow[], totalPaise: number, withOverdue
   };
 }
 
-/** The report's figures as tables, for the CSV and the PDF. */
-export function reportTables(report: AccountsReport, dues: AccountsDues): ReportTable[] {
+/** The report's figures as tables, for the CSV and the PDF: the chosen parts only, in report order. */
+export function reportTables(report: AccountsReport, dues: AccountsDues, parts: readonly ReportPart[] = REPORT_PARTS): ReportTable[] {
   const { sales, gst } = report;
   const channel = (label: string, row: ReportChannel, strong = false) => ({ cells: [label, row.count, money(row.salesPaise), money(row.gstPaise)], strong });
-  return [
-    {
+  const tables: Record<ReportPart, ReportTable[]> = {
+    sales: [{
       title: "Sales",
       columns: ["Where", "Bills", "Sales without GST", "GST"],
       rows: [
@@ -44,19 +45,8 @@ export function reportTables(report: AccountsReport, dues: AccountsDues): Report
         report.unpaidInvoices.count > 0
           ? `Includes ${report.unpaidInvoices.count} invoice(s) not fully paid yet, with ${rupees(report.unpaidInvoices.duePaise)} still due.`
           : undefined,
-    },
-    {
-      title: "Profit",
-      columns: ["", "Amount"],
-      rows: [
-        { cells: ["Sales without GST", money(sales.total.salesPaise)] },
-        { cells: ["Cost of goods sold", money(-report.costPaise)] },
-        { cells: ["Expenses", money(-report.expenses.totalPaise)] },
-        { cells: [report.profitPaise < 0 ? "Loss" : "Profit", money(report.profitPaise)], strong: true },
-      ],
-      note: report.uncostedUnits > 0 ? `${report.uncostedUnits} unit(s) sold have no cost price, so the real profit is lower.` : undefined,
-    },
-    {
+    }],
+    expenses: [{
       title: "Expenses without GST",
       columns: ["For", "Amount"],
       rows: [
@@ -68,8 +58,8 @@ export function reportTables(report: AccountsReport, dues: AccountsDues): Report
       title: "Purchases",
       columns: ["", "Amount"],
       rows: [{ cells: [`${report.purchases.count} purchase(s), without GST, less goods returned`, money(report.purchases.costPaise)] }],
-    },
-    {
+    }],
+    gst: [{
       title: "GST",
       columns: ["", "Amount"],
       rows: [
@@ -79,10 +69,11 @@ export function reportTables(report: AccountsReport, dues: AccountsDues): Report
         { cells: ["Difference", money(gst.balancePaise)], strong: true },
       ],
       note: "A guide only. Check with your accountant before filing.",
-    },
-    dueTable("Customers who owe you (today)", dues.customers, dues.customersPaise, true),
-    dueTable("Suppliers you owe (today)", dues.suppliers, dues.suppliersPaise, false),
-  ];
+    }],
+    customers: [dueTable("Customers who owe you (today)", dues.customers, dues.customersPaise, true)],
+    suppliers: [dueTable("Suppliers you owe (today)", dues.suppliers, dues.suppliersPaise, false)],
+  };
+  return REPORT_PARTS.filter((part) => parts.includes(part)).flatMap((part) => tables[part]);
 }
 
 const esc = (value: string | number) =>

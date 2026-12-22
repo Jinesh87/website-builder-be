@@ -10,6 +10,7 @@ import { accountsReportExportService } from "../services/accounts-report-export.
 import { accountsReportsService } from "../services/accounts-reports.service.js";
 import { quotationDeliveryService } from "../services/quotation-delivery.service.js";
 import { quotationStatusService } from "../services/quotation-status.service.js";
+import type { ReportPart } from "../utils/report-parts.js";
 import type {
   ExpenseInput,
   PartyInput,
@@ -186,7 +187,8 @@ export class AccountsBooksController {
 
   reportFile = async (req: Request<SiteParams & { format: string }>, res: Response) => {
     const { id, format } = req.params;
-    const query = req.query as RangeQuery;
+    // The validator has turned `parts` into a list.
+    const query = req.query as RangeQuery & { parts?: ReportPart[] };
     if (format === "pdf") sendFile(res, "pdf", await accountsReportExportService.pdf(id, query, req.user!));
     else {
       const file = await accountsReportExportService.csv(id, query, req.user!);
