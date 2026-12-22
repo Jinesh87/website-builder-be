@@ -15,6 +15,7 @@ const festival = {
   greeting: "Merry <b>Christmas</b>",
   message: "Season's greetings",
   showGreeting: true,
+  ribbon: "classic",
   effect: "snow",
   decoration: "lights",
   color: "#b91c1c",
@@ -89,7 +90,7 @@ describe("createFestivalSchema", () => {
     const ok = createFestivalSchema.validate({ ...base, effect: "petals", decoration: "marigold" });
     assert.equal(ok.error, undefined);
     assert.equal(ok.value.showGreeting, true);
-    assert.ok(createFestivalSchema.validate({ ...base, effect: "fireworks" }).error);
+    assert.ok(createFestivalSchema.validate({ ...base, effect: "volcano" }).error);
     assert.ok(createFestivalSchema.validate({ ...base, color: "orange" }).error);
   });
 });

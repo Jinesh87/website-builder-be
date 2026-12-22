@@ -15,6 +15,7 @@ export type LiveFestival = {
   greeting: string;
   message: string | null;
   showGreeting: boolean;
+  ribbon: string;
   effect: string;
   decoration: string;
   color: string;
@@ -64,6 +65,22 @@ export function decorationLayers(kind: string, color: string, accent: string): s
     const flags = [color, accent, "#ffffff"].map((c, i) => `<path d="M${i * 22 + 1} 4 L${i * 22 + 21} 4 L${i * 22 + 11} 24 Z" fill="${c}" stroke="rgba(15,23,42,.18)" stroke-width=".8"/>`);
     return [svgUrl(66, `<path d="M0 4 H66" stroke="#334155" stroke-width="1.2"/>${flags.join("")}`)];
   }
+  if (kind === "stars") {
+    const star = (x: number, len: number, r: number, c: string) => {
+      const pts = Array.from({ length: 10 }, (_, i) => {
+        const rr = i % 2 ? r * 0.45 : r;
+        const a = (i * Math.PI) / 5 - Math.PI / 2;
+        return `${(x + Math.cos(a) * rr).toFixed(1)},${(len + r + Math.sin(a) * rr).toFixed(1)}`;
+      });
+      return `<path d="M${x} 0 V${len}" stroke="#94a3b8" stroke-width=".8"/><polygon points="${pts.join(" ")}" fill="${c}" stroke="rgba(15,23,42,.2)" stroke-width=".6"/>`;
+    };
+    return [svgUrl(80, star(14, 6, 6.5, accent) + star(42, 13, 5, "#fde68a") + star(66, 3, 5.5, "#ffffff"))];
+  }
+  if (kind === "lanterns") {
+    const lamp = (x: number, len: number, c: string) =>
+      `<path d="M${x} 0 V${len}" stroke="#78350f" stroke-width=".9"/><rect x="${x - 3}" y="${len}" width="6" height="2" fill="#78350f"/><rect x="${x - 5}" y="${len + 2}" width="10" height="11" rx="3.5" fill="${c}"/><rect x="${x - 2}" y="${len + 5}" width="4" height="5" rx="1" fill="#ffe7a3"/><rect x="${x - 3}" y="${len + 13}" width="6" height="1.6" fill="#78350f"/>`;
+    return [svgUrl(72, lamp(16, 3, color) + lamp(52, 9, accent)), svgUrl(72, `<circle cx="16" cy="11" r="9" fill="#ffd27a" opacity=".35"/><circle cx="52" cy="17" r="9" fill="#ffd27a" opacity=".35"/>`)];
+  }
   return [];
 }
 
@@ -75,7 +92,7 @@ function festivalMarkup(festival: LiveFestival): string {
     .map((layer, i) => `<div class="wbf-deco${i ? " wbf-deco-b" : ""}" aria-hidden="true" style="background-image:${layer}"></div>`)
     .join("");
   const ribbon = festival.showGreeting
-    ? `<div class="wbf-ribbon${layers.length ? " wbf-with-deco" : ""}" role="note"><span class="wbf-greet">${esc(festival.greeting)}</span>${festival.message ? `<span class="wbf-msg">${esc(festival.message)}</span>` : ""}<button type="button" class="wbf-x" data-wbf-close aria-label="Close greeting">&times;</button></div>`
+    ? `<div class="wbf-ribbon wbf-r-${/^[a-z]{2,12}$/.test(festival.ribbon) ? festival.ribbon : "classic"}${layers.length ? " wbf-with-deco" : ""}" role="note"><span class="wbf-greet">${esc(festival.greeting)}</span>${festival.message ? `<span class="wbf-msg">${esc(festival.message)}</span>` : ""}<button type="button" class="wbf-x" data-wbf-close aria-label="Close greeting">&times;</button></div>`
     : "";
   const fall = festival.effect !== "none" ? `<canvas class="wbf-fall" data-effect="${esc(festival.effect)}" aria-hidden="true"></canvas>` : "";
   return `<div data-wbf data-wbf-id="${esc(festival.id)}" data-start="${festival.startsAt.getTime()}" data-end="${festival.endsAt.getTime()}" data-c="${color}" data-a="${accent}" style="--wbf-c:${color};--wbf-a:${accent};--wbf-ink:${inkFor(color)}" hidden>${ribbon}${deco}${fall}</div>`;
@@ -96,7 +113,7 @@ export async function festivalBodyTags(websiteId: string, now = new Date()): Pro
     where: { websiteId, paused: false, endsAt: { gt: now }, startsAt: { lte: new Date(now.getTime() + LOOKAHEAD_MS) } },
     orderBy: { startsAt: "asc" },
     take: MAX_ON_PAGE,
-    select: { id: true, greeting: true, message: true, showGreeting: true, effect: true, decoration: true, color: true, accent: true, startsAt: true, endsAt: true },
+    select: { id: true, greeting: true, message: true, showGreeting: true, ribbon: true, effect: true, decoration: true, color: true, accent: true, startsAt: true, endsAt: true },
   });
   return festivalTagsFor(festivals);
 }

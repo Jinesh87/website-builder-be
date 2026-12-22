@@ -12,6 +12,7 @@ export type FestivalInput = {
   greeting: string;
   message: string | null;
   showGreeting: boolean;
+  ribbon: string;
   effect: string;
   decoration: string;
   color: string;
@@ -39,6 +40,7 @@ const festivalSelect = {
   greeting: true,
   message: true,
   showGreeting: true,
+  ribbon: true,
   effect: true,
   decoration: true,
   color: true,

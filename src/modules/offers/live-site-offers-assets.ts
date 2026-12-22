@@ -7,7 +7,7 @@ export const OFFERS_CSS = `
 .wbo-item{--c:var(--wbo-c,var(--wbo-primary));--fg:var(--wbo-t,var(--wbo-on,#fff));--bb:var(--wbo-b,#fff);--bf:var(--wbo-bt,var(--c));--k:1;--r:14px;--rb:9px;font-family:var(--wb-font-body,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif);line-height:1.4;-webkit-font-smoothing:antialiased}
 .wbo-item *{box-sizing:border-box}
 .wbo-root [hidden],.wbo-item[hidden]{display:none!important}
-.wbo-light{--fg:var(--wbo-t,#0f172a);--bb:var(--wbo-b,var(--c));--bf:var(--wbo-bt,var(--wbo-on,#fff))}
+.wbo-light,.wbo-outline,.wbo-glass{--fg:var(--wbo-t,#0f172a);--bb:var(--wbo-b,var(--c));--bf:var(--wbo-bt,var(--wbo-on,#fff))}
 .wbo-square{--r:0px;--rb:0px}
 .wbo-round{--r:26px;--rb:999px}
 .wbo-s-small{--k:.88}
@@ -15,6 +15,13 @@ export const OFFERS_CSS = `
 .wbo-face{background:var(--c);color:var(--fg)}
 .wbo-gradient .wbo-face{background:linear-gradient(120deg,var(--c),color-mix(in srgb,var(--c) 58%,#000))}
 .wbo-light .wbo-face{background:#fff}
+.wbo-dark{--fg:var(--wbo-t,#f8fafc);--bb:var(--wbo-b,#fff);--bf:var(--wbo-bt,#0f172a)}
+.wbo-dark .wbo-face{background:radial-gradient(circle at 0 0,color-mix(in srgb,var(--c) 55%,transparent),transparent 65%),radial-gradient(circle at 100% 100%,color-mix(in srgb,var(--c) 35%,transparent),transparent 55%),#0b1120;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.wbo-outline .wbo-face{background:#fff;border:2px solid var(--c)}
+.wbo-glass .wbo-face{background:rgba(255,255,255,.72);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);border:1px solid rgba(255,255,255,.7)}
+.wbo-outline .wbo-tag,.wbo-glass .wbo-tag{color:var(--c)}
+.wbo-pattern .wbo-face{background:var(--c) repeating-linear-gradient(135deg,rgba(255,255,255,.13) 0 12px,transparent 12px 24px)}
+.wbo-cover.wbo-face{border:0}
 .wbo-ticket .wbo-face:not(.wbo-cover){outline:2px dashed color-mix(in srgb,var(--fg) 55%,transparent);outline-offset:-7px}
 .wbo-bar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:2147482000;width:min(calc(760px*var(--k)),calc(100% - 24px));animation:wbo-up .35s ease-out;--wbo-x:-50%}
 .wbo-strip{position:relative;display:flex;align-items:center;gap:14px;padding:calc(12px*var(--k)) 44px calc(12px*var(--k)) 18px;border-radius:var(--r);box-shadow:0 18px 40px -12px rgba(15,23,42,.45)}
@@ -56,6 +63,17 @@ export const OFFERS_CSS = `
 .wbo-cover .wbo-tag{color:inherit}
 @keyframes wbo-up{from{opacity:0;transform:translate(var(--wbo-x,0),12px)}to{opacity:1;transform:translate(var(--wbo-x,0),0)}}
 @keyframes wbo-fade{from{opacity:0}to{opacity:1}}
+.wbo-a-fade:not(.wbo-pop),.wbo-a-fade .wbo-card{animation:wbo-fade .6s ease-out}
+.wbo-a-zoom:not(.wbo-pop),.wbo-a-zoom .wbo-card{animation:wbo-zoom .45s cubic-bezier(.2,.9,.3,1.25)}
+.wbo-a-bounce:not(.wbo-pop),.wbo-a-bounce .wbo-card{animation:wbo-bounce .8s ease-out}
+.wbo-a-none,.wbo-a-none .wbo-card{animation:none}
+@keyframes wbo-zoom{from{opacity:0;transform:translate(var(--wbo-x,0),0) scale(.82)}to{opacity:1;transform:translate(var(--wbo-x,0),0) scale(1)}}
+@keyframes wbo-bounce{0%{opacity:0;transform:translate(var(--wbo-x,0),48px)}55%{opacity:1;transform:translate(var(--wbo-x,0),-10px)}78%{transform:translate(var(--wbo-x,0),4px)}100%{transform:translate(var(--wbo-x,0),0)}}
+.wbo-be-pulse .wbo-btn{animation:wbo-pulse 1.8s ease-in-out infinite}
+@keyframes wbo-pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--bb) 60%,transparent)}70%,100%{box-shadow:0 0 0 10px transparent}}
+.wbo-be-shine .wbo-btn{position:relative;overflow:hidden}
+.wbo-be-shine .wbo-btn:after{content:"";position:absolute;top:0;bottom:0;left:-60%;width:40%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.6),transparent);animation:wbo-shine 2.8s ease-in-out infinite}
+@keyframes wbo-shine{0%{left:-60%}55%,100%{left:130%}}
 body.wbo-has-bar{padding-bottom:96px}
 @media (max-width:640px){
   .wbo-bar{bottom:10px}
@@ -75,5 +93,5 @@ body.wbo-has-bar{padding-bottom:96px}
   .wbo-side .wbo-img{min-height:0;height:180px}
   body.wbo-has-bar{padding-bottom:150px}
 }
-@media (prefers-reduced-motion:reduce){.wbo-bar,.wbo-pop,.wbo-card{animation:none}}
+@media (prefers-reduced-motion:reduce){.wbo-item,.wbo-item .wbo-card,.wbo-item .wbo-btn,.wbo-item .wbo-btn:after{animation:none!important}}
 `;

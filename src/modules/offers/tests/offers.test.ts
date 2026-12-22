@@ -59,9 +59,9 @@ describe("offerTagsFor", () => {
   it("uses the offer's own design and ignores broken ones", () => {
     const design = { look: "gradient", position: "corner", shape: "round", size: "large", imagePlace: "top", color: "#ffd54a", textColor: null, buttonColor: null, countdown: true };
     const html = offerTagsFor([{ ...offer, design }], { primary: "#123456" });
-    assert.match(html, /class="wbo-item wbo-bar wbo-corner wbo-gradient wbo-round wbo-s-large" style="--wbo-c:#ffd54a;--wbo-on:#111827;--wbo-b:#111827;--wbo-bt:#ffffff"/);
+    assert.match(html, /class="wbo-item wbo-bar wbo-corner wbo-gradient wbo-round wbo-s-large wbo-a-slide wbo-be-none" style="--wbo-c:#ffd54a;--wbo-on:#111827;--wbo-b:#111827;--wbo-bt:#ffffff"/);
     assert.match(html, /data-wbo-left/);
-    assert.match(offerTagsFor([{ ...offer, design: { ...design, color: "red;}" } }], { primary: "#123456" }), /class="wbo-item wbo-bar wbo-solid wbo-rounded wbo-s-medium" style=""/);
+    assert.match(offerTagsFor([{ ...offer, design: { ...design, color: "red;}" } }], { primary: "#123456" }), /class="wbo-item wbo-bar wbo-solid wbo-rounded wbo-s-medium wbo-a-slide wbo-be-none" style=""/);
   });
 
   it("previews without a script and already open", () => {
