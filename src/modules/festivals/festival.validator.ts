@@ -1,7 +1,8 @@
 import Joi from "joi";
 
-export const FESTIVAL_EFFECTS = ["none", "petals", "konna", "snow", "confetti", "stars", "diyas", "lanterns"] as const;
-export const FESTIVAL_DECORATIONS = ["none", "lights", "marigold", "bunting"] as const;
+export const FESTIVAL_EFFECTS = ["none", "petals", "konna", "snow", "confetti", "stars", "diyas", "lanterns", "hearts", "balloons", "fireworks"] as const;
+export const FESTIVAL_DECORATIONS = ["none", "lights", "marigold", "bunting", "stars", "lanterns"] as const;
+export const FESTIVAL_RIBBONS = ["classic", "gradient", "soft", "dark", "floating"] as const;
 
 const hex = Joi.string()
   .trim()
@@ -17,6 +18,7 @@ export const createFestivalSchema = Joi.object({
   }),
   message: Joi.string().trim().max(200).allow("", null).empty(["", null]).default(null).messages({ "string.max": "Keep the message under 200 characters" }),
   showGreeting: Joi.boolean().default(true),
+  ribbon: Joi.string().valid(...FESTIVAL_RIBBONS).default("classic"),
   effect: Joi.string().valid(...FESTIVAL_EFFECTS).default("none"),
   decoration: Joi.string().valid(...FESTIVAL_DECORATIONS).default("none"),
   color: hex.required(),

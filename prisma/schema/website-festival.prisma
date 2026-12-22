@@ -9,9 +9,11 @@ model WebsiteFestival {
   message     String?  @db.VarChar(200)
   /// Show the greeting ribbon at the top of the page.
   showGreeting Boolean @default(true)
-  /// Falling effect: "none", "petals", "konna", "snow", "confetti", "stars", "diyas", "lanterns".
+  /// Greeting banner style: "classic", "gradient", "soft", "dark", "floating".
+  ribbon      String   @default("classic") @db.VarChar(12)
+  /// Falling effect: "none", "petals", "konna", "snow", "confetti", "stars", "diyas", "lanterns", "hearts", "balloons", "fireworks".
   effect      String   @default("none") @db.VarChar(12)
-  /// Decoration along the top edge: "none", "lights", "marigold", "bunting".
+  /// Decoration along the top edge: "none", "lights", "marigold", "bunting", "stars", "lanterns".
   decoration  String   @default("none") @db.VarChar(12)
   /// Main and second colour of the festival look (#rrggbb).
   color       String   @db.VarChar(7)

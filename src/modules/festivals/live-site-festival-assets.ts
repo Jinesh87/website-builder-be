@@ -4,6 +4,13 @@ export const FESTIVAL_CSS = `
 .wbf-ribbon{position:relative;z-index:2147481000;display:flex;align-items:center;justify-content:center;gap:6px 14px;flex-wrap:wrap;padding:9px 48px;background:var(--wbf-c);background-image:linear-gradient(90deg,transparent,rgba(255,255,255,.14),transparent);color:var(--wbf-ink);font-family:var(--wb-font-body,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif);text-align:center;line-height:1.35;box-shadow:inset 0 -3px 0 var(--wbf-a)}
 .wbf-greet{font-family:var(--wb-font-heading,inherit);font-size:16px;font-weight:800;letter-spacing:.01em}
 .wbf-greet:before,.wbf-greet:after{content:"\\2726";margin:0 .5em;color:var(--wbf-a);font-size:.8em;vertical-align:.1em}
+.wbf-r-gradient{background:linear-gradient(90deg,var(--wbf-c),color-mix(in srgb,var(--wbf-c) 60%,var(--wbf-a)),var(--wbf-c))}
+.wbf-r-soft{background:color-mix(in srgb,var(--wbf-c) 13%,#fff);color:#111827;box-shadow:inset 0 -2px 0 var(--wbf-c)}
+.wbf-r-soft .wbf-greet:before,.wbf-r-soft .wbf-greet:after{color:var(--wbf-c)}
+.wbf-r-dark{background:#0f172a;background-image:radial-gradient(circle at 20% 50%,color-mix(in srgb,var(--wbf-c) 35%,transparent),transparent 45%),radial-gradient(circle at 80% 50%,color-mix(in srgb,var(--wbf-a) 30%,transparent),transparent 45%);color:#fff}
+.wbf-r-floating{width:fit-content;max-width:calc(100% - 24px);margin:10px auto;border-radius:999px;box-shadow:0 12px 30px -12px rgba(15,23,42,.45),inset 0 0 0 2px var(--wbf-a)}
+.wbf-ribbon.wbf-r-floating.wbf-with-deco{padding-top:9px;margin-top:36px}
+.wbf-ribbon.wbf-r-floating.wbf-with-deco .wbf-x{top:50%;bottom:auto;margin-top:-15px}
 .wbf-msg{font-size:14px;opacity:.92}
 .wbf-x{position:absolute;top:50%;right:10px;width:30px;height:30px;margin-top:-15px;display:grid;place-items:center;border:0;border-radius:50%;background:transparent;color:inherit;font-size:22px;line-height:1;cursor:pointer;opacity:.8}
 .wbf-x:hover{opacity:1;background:rgba(255,255,255,.18)}
@@ -13,7 +20,14 @@ export const FESTIVAL_CSS = `
 .wbf-deco-b{animation:wbf-blink 1.6s steps(2,jump-none) infinite}
 .wbf-fall{position:fixed;inset:0;width:100%;height:100%;z-index:2147481200;pointer-events:none}
 @keyframes wbf-blink{0%{opacity:1}100%{opacity:0}}
-@media (max-width:640px){.wbf-ribbon{padding:8px 42px 8px 12px}.wbf-greet{font-size:15px}.wbf-msg{font-size:13px;flex-basis:100%}}
+@media (max-width:640px){.wbf-ribbon{padding:8px 42px 8px 12px}.wbf-greet{font-size:15px}.wbf-r-gradient{background:linear-gradient(90deg,var(--wbf-c),color-mix(in srgb,var(--wbf-c) 60%,var(--wbf-a)),var(--wbf-c))}
+.wbf-r-soft{background:color-mix(in srgb,var(--wbf-c) 13%,#fff);color:#111827;box-shadow:inset 0 -2px 0 var(--wbf-c)}
+.wbf-r-soft .wbf-greet:before,.wbf-r-soft .wbf-greet:after{color:var(--wbf-c)}
+.wbf-r-dark{background:#0f172a;background-image:radial-gradient(circle at 20% 50%,color-mix(in srgb,var(--wbf-c) 35%,transparent),transparent 45%),radial-gradient(circle at 80% 50%,color-mix(in srgb,var(--wbf-a) 30%,transparent),transparent 45%);color:#fff}
+.wbf-r-floating{width:fit-content;max-width:calc(100% - 24px);margin:10px auto;border-radius:999px;box-shadow:0 12px 30px -12px rgba(15,23,42,.45),inset 0 0 0 2px var(--wbf-a)}
+.wbf-ribbon.wbf-r-floating.wbf-with-deco{padding-top:9px;margin-top:36px}
+.wbf-ribbon.wbf-r-floating.wbf-with-deco .wbf-x{top:50%;bottom:auto;margin-top:-15px}
+.wbf-msg{font-size:13px;flex-basis:100%}.wbf-r-floating{border-radius:18px}}
 @media (prefers-reduced-motion:reduce){.wbf-deco-b{animation:none}.wbf-fall{display:none}}
 `;
 
@@ -47,7 +61,7 @@ export const FESTIVAL_SCRIPT = `(function(){
   // The greeting sits at the top of the page and scrolls away; a fixed header is moved below it until it has.
   function place(){
     var ribbon=current&&current.querySelector(".wbf-ribbon");
-    var gap=ribbon&&!ribbon.hidden?Math.max(0,ribbon.offsetHeight-(window.scrollY||window.pageYOffset||0)):0;
+    var gap=ribbon&&!ribbon.hidden?Math.max(0,Math.round(ribbon.getBoundingClientRect().bottom)):0;
     shifted.forEach(function(el){el.style.top=gap?gap+"px":""});
   }
   function layout(){
