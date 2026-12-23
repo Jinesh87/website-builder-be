@@ -46,6 +46,7 @@ import websiteEnquiriesRouter, { websiteEnquiriesSummaryRouter } from "./modules
 import appointmentSlotsRouter from "./modules/appointments/appointment-slot.routes.js";
 import { adminAppointmentsRouter, siteAppointmentsRouter } from "./modules/appointments/appointment-booking.routes.js";
 import appointmentWhatsAppRouter from "./modules/appointments/appointment-whatsapp.routes.js";
+import shopOrderAlertsRouter from "./modules/shop-whatsapp/shop-order-alerts.routes.js";
 import offersRouter from "./modules/offers/offer.routes.js";
 import festivalsRouter from "./modules/festivals/festival.routes.js";
 import chatbotRouter, { chatbotStatusRouter } from "./modules/chatbot/chatbot.routes.js";
@@ -207,6 +208,7 @@ app.use("/api/website-enquiries", websiteEnquiriesSummaryRouter);
 app.use("/api/shop/:websiteId/auth/whatsapp-offers", shopperWhatsAppOffersRouter);
 app.use("/api/shop/:websiteId/auth/school", schoolPortalRouter);
 app.use("/api/shop/:websiteId/auth", shopAuthRouter);
+app.use("/api/websites/:id/shop/whatsapp/order-alerts", shopOrderAlertsRouter);
 app.use("/api/websites/:id/shop/whatsapp", shopWhatsAppAdminRouter);
 app.use("/api/websites/:id/shop", shopRouter);
 app.use("/api/websites", websitesRouter);

@@ -115,7 +115,7 @@ export const MODULES: ModuleDef[] = [
   },
   {
     key: "production",
-    name: "Production QR",
+    name: "SketchUp QR",
     summary: "Upload SketchUp production releases and get a secret link for each, so installers can scan the panel QR labels.",
     category: "business",
     onLiveSite: false,

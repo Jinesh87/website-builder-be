@@ -6,6 +6,9 @@ model SiteLanguageConfig {
   mainLanguage   String    @default("en") @db.VarChar(10)
   /// Extra languages visitors can switch to, in the order the switcher lists them.
   languages      String[]  @default([])
+  /// Language visitors see at the plain address ("/about"): mainLanguage or one of `languages`.
+  /// The others, the main language included, get a prefix ("/en/about").
+  defaultLanguage String?  @db.VarChar(10)
   /// Translate again by itself after every publish.
   autoTranslate  Boolean   @default(true)
   /// Translate every page; when false only `translatePages`.

@@ -1,13 +1,15 @@
 /**
  * A shop's WhatsApp webhook (/api/shop/whatsapp/webhook/:websiteId): delivery statuses for its offers, and
  * Stop offers / STOP replies, which turn offers off for that shopper. Booking websites share the same webhook:
- * their appointment updates get statuses here too, and STOP turns those updates off.
+ * their appointment updates get statuses here too, and STOP turns those updates off. New-order alerts to the
+ * shop's own numbers get their statuses here as well.
  */
 import { prisma } from "../../../config/prisma.js";
 import { isStatusAdvance, webhookStatus } from "../../whatsapp/services/whatsapp-message-log.js";
 import { toWhatsAppNumber } from "../../whatsapp/services/whatsapp-phone.js";
 import { parseWebhook } from "../../whatsapp/services/whatsapp-webhook.js";
 import { applyBookingMessageStatus, stopBookingUpdates } from "../../appointments/appointment-whatsapp.js";
+import { shopOrderAlertsService } from "./shop-order-alerts.service.js";
 
 async function applyStatus(websiteId: string, waMessageId: string, status: string, error: string | null): Promise<void> {
   const next = webhookStatus(status);
@@ -38,6 +40,7 @@ export async function applyShopWebhook(websiteId: string, payload: unknown): Pro
   await prisma.shopWhatsAppConfig.updateMany({ where: { websiteId }, data: { webhookSeenAt: new Date() } });
   for (const update of statuses) {
     if (await applyBookingMessageStatus(websiteId, update.waMessageId, update.status, update.error)) continue;
+    if (await shopOrderAlertsService.applyStatus(websiteId, update.waMessageId, update.status, update.error)) continue;
     await applyStatus(websiteId, update.waMessageId, update.status, update.error);
   }
   for (const number of optOuts) {

@@ -19,6 +19,11 @@ export function siteLanguage(code: string) {
   return SITE_LANGUAGES.find((language) => language.code === code);
 }
 
+/** The language a site opens in: the chosen one while the site still has it, else the main language. */
+export function defaultLanguageOf(main: string, languages: readonly string[], chosen: string | null | undefined): string {
+  return chosen && languages.includes(chosen) ? chosen : main;
+}
+
 /** Extra languages one website may have. */
 export const MAX_EXTRA_LANGUAGES = 5;
 
@@ -27,6 +32,8 @@ export type TranslationStatus = "IDLE" | "RUNNING" | "READY" | "FAILED";
 export type SiteLanguageSettings = {
   mainLanguage: string;
   languages: string[];
+  /** Language visitors see first, at the plain address: mainLanguage or one of `languages`. */
+  defaultLanguage: string;
   /** Translate new or changed text by itself after every publish. */
   autoTranslate: boolean;
   /** Which pages "Translate now" and publishing translate: every page, or only `translatePages`. */
