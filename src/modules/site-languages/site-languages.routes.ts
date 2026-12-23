@@ -22,6 +22,7 @@ const pageKey = Joi.string().max(64);
 const settingsSchema = Joi.object({
   mainLanguage: code.required(),
   languages: Joi.array().items(code).max(MAX_EXTRA_LANGUAGES).required(),
+  defaultLanguage: code,
   autoTranslate: Joi.boolean().default(true),
   translateAll: Joi.boolean().default(true),
   translatePages: Joi.array().items(pageKey).max(500).default([]),

@@ -12,6 +12,7 @@ import type {
   SiteTranslationRow,
   TranslationStatus,
 } from "../site-languages.types.js";
+import { defaultLanguageOf } from "../site-languages.types.js";
 import { savedScope, textsInScope, type TranslateScope } from "./translate-scope.js";
 import { collectTranslatableGroups, textHash, type TextGroup } from "./translatable-text.js";
 import { translationSyncService } from "./translation-sync.service.js";
@@ -19,6 +20,7 @@ import { translationSyncService } from "./translation-sync.service.js";
 const DEFAULT_SETTINGS: SiteLanguageSettings = {
   mainLanguage: "en",
   languages: [],
+  defaultLanguage: "en",
   autoTranslate: true,
   translateAll: true,
   translatePages: [],
@@ -29,10 +31,13 @@ function liveGroups(snapshot: unknown): TextGroup[] {
   return snapshot ? collectTranslatableGroups(snapshot as PublishSnapshot) : [];
 }
 
-function settingsOf(config: SiteLanguageSettings | null): SiteLanguageSettings {
+type StoredSettings = Omit<SiteLanguageSettings, "defaultLanguage"> & { defaultLanguage: string | null };
+
+function settingsOf(config: StoredSettings | null): SiteLanguageSettings {
   if (!config) return DEFAULT_SETTINGS;
   const { mainLanguage, languages, autoTranslate, translateAll, translatePages } = config;
-  return { mainLanguage, languages, autoTranslate, translateAll, translatePages };
+  const defaultLanguage = defaultLanguageOf(mainLanguage, languages, config.defaultLanguage);
+  return { mainLanguage, languages, defaultLanguage, autoTranslate, translateAll, translatePages };
 }
 
 function pageProgress(groups: TextGroup[], done: Set<string>): PageProgress[] {
@@ -101,6 +106,7 @@ class SiteLanguagesService {
     const data = {
       mainLanguage: input.mainLanguage,
       languages,
+      defaultLanguage: defaultLanguageOf(input.mainLanguage, languages, input.defaultLanguage),
       autoTranslate: input.autoTranslate,
       translateAll: input.translateAll,
       translatePages: [...new Set(input.translatePages)],

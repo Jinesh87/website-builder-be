@@ -1,5 +1,6 @@
 import { prisma } from "../../../config/prisma.js";
 import { applyTranslations } from "../../site-languages/services/translatable-text.js";
+import { defaultLanguageOf } from "../../site-languages/site-languages.types.js";
 import type { PublishSnapshot } from "../types/website.types.js";
 import { languageSwitcher } from "./live-language-switcher.js";
 
@@ -7,8 +8,10 @@ import { languageSwitcher } from "./live-language-switcher.js";
 export type LiveLanguage = {
   /** html lang, e.g. "hi". */
   code: string;
-  /** URL prefix of this language: "" for the main language, "/hi" otherwise. */
+  /** URL prefix of this language: "" for the default language, "/hi" otherwise. */
   prefix: string;
+  /** True when the page is shown in another language than the one it's written in. */
+  translated: boolean;
   /** The page path without the language prefix. */
   slug: string;
   /** The published content, translated into this language where translations exist. */
@@ -23,19 +26,32 @@ function escapeHtml(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-/** "/about" in a language: "/hi/about"; the home page is "/hi", or "" for the main language (like the canonical URL). */
+/** "/about" in a language: "/hi/about"; the home page is "/hi", or "" for the default language (like the canonical URL). */
 function pathIn(prefix: string, pagePath: string): string {
   return pagePath === "/" ? prefix : `${prefix}${pagePath}`;
 }
 
-/** URL prefixes of every language a live site is shown in: "" for the main language, then "/hi" and so on. */
-export async function liveLanguagePrefixes(websiteId: string): Promise<string[]> {
+/** The site's languages: the one it's written in, the extra ones, and the one visitors see first. */
+async function liveLanguages(websiteId: string) {
   const config = await prisma.siteLanguageConfig.findUnique({
     where: { websiteId },
-    select: { languages: true, website: { select: { client: { select: { languagesFeatureEnabled: true } } } } },
+    select: {
+      mainLanguage: true,
+      languages: true,
+      defaultLanguage: true,
+      website: { select: { client: { select: { languagesFeatureEnabled: true } } } },
+    },
   });
   const languages = config?.website.client.languagesFeatureEnabled ? config.languages : [];
-  return ["", ...languages.map((code) => `/${code}`)];
+  const main = config?.mainLanguage;
+  return { main, languages, first: main ? defaultLanguageOf(main, languages, config.defaultLanguage) : undefined };
+}
+
+/** URL prefixes of every language a live site is shown in: "" for the default language, then "/hi" and so on. */
+export async function liveLanguagePrefixes(websiteId: string): Promise<string[]> {
+  const { main, languages, first } = await liveLanguages(websiteId);
+  if (!main || !languages.length) return [""];
+  return ["", ...[main, ...languages].filter((code) => code !== first).map((code) => `/${code}`)];
 }
 
 /**
@@ -43,32 +59,33 @@ export async function liveLanguagePrefixes(websiteId: string): Promise<string[]>
  * that language, and translates the snapshot. Sites without extra languages are returned unchanged.
  */
 export async function resolveLiveLanguage(websiteId: string, path: string, snapshot: PublishSnapshot): Promise<LiveLanguage> {
-  const config = await prisma.siteLanguageConfig.findUnique({
-    where: { websiteId },
-    select: { mainLanguage: true, languages: true, website: { select: { client: { select: { languagesFeatureEnabled: true } } } } },
-  });
-  const languages = config?.website.client.languagesFeatureEnabled ? config.languages : [];
-  const main = config?.mainLanguage ?? snapshot.site?.language ?? "en";
+  const site = await liveLanguages(websiteId);
+  const main = site.main ?? snapshot.site?.language ?? "en";
+  const languages = site.languages;
   if (!languages.length) {
-    return { code: main, prefix: "", slug: path, snapshot, headTags: () => "", switcher: () => "" };
+    return { code: main, prefix: "", translated: false, slug: path, snapshot, headTags: () => "", switcher: () => "" };
   }
 
-  const [, first = "", ...rest] = path.split("/");
-  const code = languages.includes(first) ? first : main;
-  const prefix = code === main ? "" : `/${code}`;
-  const slug = prefix ? `/${rest.join("/")}`.replace(/\/+$/, "") || "/" : path;
+  const all = [main, ...languages];
+  const opening = site.first ?? main;
+  // Any language's prefix opens that language; "/ml/about" while Malayalam is the default still works.
+  const [, segment = "", ...rest] = path.split("/");
+  const prefixed = all.includes(segment);
+  const code = prefixed ? segment : opening;
+  const prefix = code === opening ? "" : `/${code}`;
+  const slug = prefixed ? `/${rest.join("/")}`.replace(/\/+$/, "") || "/" : path;
 
   let translated = snapshot;
-  if (prefix) {
+  if (code !== main) {
     const rows = await prisma.siteTranslation.findMany({ where: { websiteId, language: code }, select: { source: true, text: true } });
     translated = applyTranslations(snapshot, new Map(rows.map((row) => [row.source, row.text])));
   }
 
-  const all = [main, ...languages];
-  const prefixOf = (language: string) => (language === main ? "" : `/${language}`);
+  const prefixOf = (language: string) => (language === opening ? "" : `/${language}`);
   return {
     code,
     prefix,
+    translated: code !== main,
     slug,
     snapshot: translated,
     headTags: (origin, pagePath) =>

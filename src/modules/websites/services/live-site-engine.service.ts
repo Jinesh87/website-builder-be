@@ -1044,7 +1044,7 @@ Sitemap: ${domain}/sitemap.xml
     <!-- JSON-LD Structured Data for Google Rich Snippets -->
     ${schemaScripts}`;
 
-    const htmlLang = escapeHtml(language.prefix ? language.code : String(siteLang));
+    const htmlLang = escapeHtml(language.translated ? language.code : String(siteLang));
 
     const siteKitPage = await this.renderWithSiteKit({ ...snapshot, pages, shop }, targetPage.slug, identifier);
     if (siteKitPage) {
