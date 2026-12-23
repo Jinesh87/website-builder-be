@@ -3,12 +3,25 @@ import { describe, it } from "node:test";
 
 import { activeModules, changeModule, featureColumns, moduleActive, moduleKeys, moduleViews } from "./module-state.js";
 
-const none = { installedModules: [], blockedModules: [] };
+const none = { installedModules: [], blockedModules: [], grantedModules: [] };
 
 describe("client modules", () => {
   it("allows everything and installs nothing for a new client", () => {
     assert.deepEqual(activeModules(none), []);
-    assert.ok(moduleViews(none).every((module) => module.allowed && !module.installed));
+    assert.ok(moduleViews(none).every((module) => module.allowed === !module.adminOnly && !module.installed));
+  });
+
+  it("keeps a Super Admin only module off until the Super Admin allows it", () => {
+    const installed = changeModule(none, "production", { installed: true });
+    assert.equal(moduleActive(installed, "production"), false);
+    const allowed = changeModule(installed, "production", { allowed: true });
+    assert.deepEqual(allowed.grantedModules, ["production"]);
+    assert.equal(moduleActive(allowed, "production"), true);
+    assert.equal(moduleViews(allowed).find((module) => module.key === "production")?.allowed, true);
+    const blocked = changeModule(allowed, "production", { allowed: false });
+    assert.equal(moduleActive(blocked, "production"), false);
+    assert.deepEqual([blocked.grantedModules, blocked.blockedModules], [[], []]);
+    assert.equal(moduleActive(changeModule(blocked, "production", { allowed: true }), "production"), true);
   });
 
   it("turns on the usual submodules at the first install only", () => {

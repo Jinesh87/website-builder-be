@@ -139,6 +139,7 @@ model Website {
   newsletterCampaigns     NewsletterCampaign[]
   newsletterTemplates     NewsletterTemplate[]
   qrCodes                 QrCode[]
+  productionJobs          ProductionJob[]
   shopStockAlerts         ShopStockAlert[]
   shopStockAlertTemplates ShopStockAlertTemplate[]
   shopStockAlertEmail     ShopStockAlertEmail?
