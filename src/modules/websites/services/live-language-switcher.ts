@@ -75,7 +75,7 @@ const SWITCHER_CSS = [
 
 /**
  * Builds the menu from the page's language data. Positions: "auto" sits in the header's button area on
- * wide screens (in an imported header: after its last link or button) and floats bottom-left on phones; "header" also goes into the phone menu; "footer" is a
+ * wide screens (in an imported header: after its last link or button, when it fits there) and floats bottom-left on phones; "header" also goes into the phone menu; "footer" is a
  * row of languages at the foot of the page; "manual" only fills Language switcher blocks.
  */
 const SWITCHER_SCRIPT = `(function(){
@@ -89,12 +89,16 @@ var cur=c.items.filter(function(it){return it.code===c.current;})[0]||c.items[0]
 function dropdown(label,icon,cls){var d=document.createElement("details");d.className="wb-lang "+cls;d.innerHTML='<summary aria-label="Change language">'+(icon?GLOBE:"")+'<span>'+esc(text(cur,label))+'</span></summary><ul>'+c.items.map(function(it){return "<li>"+link(it,label)+"</li>";}).join("")+'</ul>';return d;}
 function inline(label,icon,cls){var n=document.createElement("nav");n.className="wb-lang-inline "+(cls||"");n.setAttribute("aria-label","Language");n.innerHTML=(icon?GLOBE:"")+c.items.map(function(it){return link(it,label);}).join('<span class="wb-lang-sep" aria-hidden="true">|</span>');return n;}
 function visible(n){return n.getClientRects().length>0&&getComputedStyle(n).visibility!=="hidden";}
+function fits(n){var r=n.getBoundingClientRect();if(!r.width||r.left<-1||r.right>window.innerWidth+1)return false;for(var p=n.parentElement;p&&p!==document.body;p=p.parentElement){var cs=getComputedStyle(p);if(cs.overflowX!=="visible"||cs.overflowY!=="visible"){var b=p.getBoundingClientRect();if(r.left<b.left-1||r.right>b.right+1||r.top<b.top-1||r.bottom>b.bottom+1)return false;}}return true;}
+function siteFooter(){var f=document.querySelector("footer.wb-footer");if(f)return f;var imp=document.querySelector(".wb-imported-html--footer");if(imp){var inner=imp.querySelectorAll("footer");return inner.length?inner[inner.length-1]:imp;}var all=document.querySelectorAll("footer");for(var i=all.length-1;i>=0;i--)if(!all[i].closest("blockquote,figure,article"))return all[i];return null;}
 var spots=["header .wb-header-actions","header .wb-actions-right","header .wb-header-dock-actions","header .wb-stacked-actions","header .wb-side-actions","header .wb-header-cta","header .wb-ch-centered-end"];
 function headerSpot(anyWidth){if(!anyWidth&&window.innerWidth<768)return null;for(var i=0;i<spots.length;i++){var list=document.querySelectorAll(spots[i]);for(var j=0;j<list.length;j++)if(visible(list[j]))return list[j];}return null;}
-function importedSpot(anyWidth){if(!anyWidth&&window.innerWidth<768)return null;var root=document.querySelector(".wb-imported-html--header");if(!root)return null;var items=root.querySelectorAll("a,button");var last=null;for(var i=items.length-1;i>=0&&!last;i--)if(visible(items[i]))last=items[i];if(!last)return null;var li=last.closest("li");return li&&root.contains(li)?li:last;}
+var impRoot=document.querySelector(".wb-imported-html--header");
+function importedSpots(anyWidth){if(!impRoot||(!anyWidth&&window.innerWidth<768))return [];var items=impRoot.querySelectorAll("a,button"),out=[];for(var i=items.length-1;i>=0&&out.length<30;i--){if(!visible(items[i])||items[i].closest(".wb-lang"))continue;var li=items[i].closest("li");var spot=li&&impRoot.contains(li)?li:items[i];if(out.indexOf(spot)<0)out.push(spot);}return out;}
+function othersFit(){var items=impRoot.querySelectorAll("a,button");for(var i=0;i<items.length;i++){var n=items[i];if(n.closest(".wb-lang")||!visible(n))continue;var r=n.getBoundingClientRect();if(r.width&&r.right>window.innerWidth+1)return false;}return true;}
 function floating(el,right){el.classList.add("is-floating");if(right){el.classList.add("is-right");if(document.getElementById("wb-chat-config"))el.classList.add("above-chat");}if(font)el.style.fontFamily=font;document.body.appendChild(el);}
 var pos=c.position;
-if(pos==="footer"){var foot=document.querySelector(".wb-site footer")||document.querySelector(".wb-imported-html--footer")||document.querySelector("footer");if(foot){var row=document.createElement("div");row.className="wb-lang-footer";row.appendChild(inline(c.label,c.icon));foot.appendChild(row);}else floating(dropdown(c.label,c.icon,""),false);}
+if(pos==="footer"){var foot=siteFooter();if(foot){var row=document.createElement("div");row.className="wb-lang-footer";row.appendChild(inline(c.label,c.icon));foot.appendChild(row);}else floating(dropdown(c.label,c.icon,""),false);}
 else if(pos==="floating-left"||pos==="floating-right"){floating(dropdown(c.label,c.icon,""),pos==="floating-right");}
 else if(pos==="auto"||pos==="header"){
 var el=dropdown(c.label,c.icon,"");var any=pos==="header";
@@ -102,7 +106,10 @@ var inMenu=false;if(any){var menu=document.querySelector("[data-wb-menu] [role=d
 var holder=null;
 var place=function(){if(holder&&holder.parentNode)holder.parentNode.removeChild(holder);holder=null;el.style.fontFamily="";
 var spot=headerSpot(any);if(spot){el.className="wb-lang in-header";spot.insertBefore(el,spot.firstChild);holder=el;return;}
-var after=importedSpot(any);if(after){el.className="wb-lang in-header in-imported";if(after.tagName==="LI"){holder=document.createElement("li");holder.className="wb-lang-li";holder.appendChild(el);}else holder=el;after.parentNode.insertBefore(holder,after.nextSibling);return;}
+// An imported header has no button area: after its last link or button, else after an earlier one with room
+// (say a top bar). When it is full everywhere, the menu floats instead of being cut off.
+var cands=importedSpots(any);el.className="wb-lang in-header in-imported";for(var ci=0;ci<cands.length;ci++){var after=cands[ci];if(after.tagName==="LI"){holder=document.createElement("li");holder.className="wb-lang-li";holder.appendChild(el);}else holder=el;after.parentNode.insertBefore(holder,after.nextSibling);
+if(fits(el)&&othersFit())return;holder.parentNode.removeChild(holder);if(holder!==el)holder.removeChild(el);holder=null;}
 if(inMenu)return;el.className="wb-lang";floating(el,false);holder=el;};
 place();var t;window.addEventListener("resize",function(){clearTimeout(t);t=setTimeout(place,150);});}
 var slots=document.querySelectorAll("[data-wb-lang-slot]");for(var k=0;k<slots.length;k++){var s=slots[k];var label=s.getAttribute("data-label")==="code"?"code":"name";var icon=s.getAttribute("data-icon")!=="0";s.innerHTML="";s.appendChild(s.getAttribute("data-variant")==="inline"?inline(label,icon):dropdown(label,icon,"in-slot"));}
