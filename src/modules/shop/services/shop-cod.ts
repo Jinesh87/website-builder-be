@@ -8,6 +8,7 @@ import { purgeShopPages } from "./shop-cache.js";
 import { deductStockOnce } from "./shop-checkout.service.js";
 import { shopOrderEmailsService } from "./shop-order-emails.service.js";
 import { syncOrder as syncGiftCard } from "../../shop-gift-cards/services/gift-card-ledger.js";
+import { shopOrderAlertsService } from "../../shop-whatsapp/services/shop-order-alerts.service.js";
 
 function isStockFailure(error: unknown): error is AppError {
   return error instanceof AppError && (error.code === "INSUFFICIENT_STOCK" || error.code === "VARIANT_NOT_FOUND");
@@ -92,4 +93,5 @@ async function placeWithoutGateway(orderId: string, mode: "cod" | "giftcard"): P
   purgeShopPages(order.websiteId);
   logger.info({ websiteId: order.websiteId, orderId: order.id, number: order.number, mode }, "Shop order placed without online payment");
   void shopOrderEmailsService.notifyStatusChange(order.id, nextStatus);
+  void shopOrderAlertsService.notifyNewOrder(order.id);
 }

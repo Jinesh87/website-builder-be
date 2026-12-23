@@ -52,6 +52,7 @@ import { newOrderAccessToken, orderTrackUrl } from "../utils/shop-order-access.j
 import { shopOrderEmailsService } from "./shop-order-emails.service.js";
 import { env } from "../../../config/env.js";
 import { assertPricesShown } from "../utils/shop-price-request.js";
+import { shopOrderAlertsService } from "../../shop-whatsapp/services/shop-order-alerts.service.js";
 
 function siteUrl(subdomain: string, customDomain: string | null): string {
   if (customDomain) return `https://${customDomain}`;
@@ -988,6 +989,7 @@ export class ShopCheckoutService {
       if (!result.alreadyPaid) {
         logger.info({ websiteId: result.order.websiteId, orderId: result.order.id, number: result.order.number }, "Shop order paid");
         void shopOrderEmailsService.notifyStatusChange(result.order.id, ShopOrderStatus.PAID);
+        void shopOrderAlertsService.notifyNewOrder(result.order.id);
       }
       return result.order;
     } catch (error) {

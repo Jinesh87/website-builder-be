@@ -17,6 +17,10 @@ model ShopWhatsAppConfig {
   enabled            Boolean   @default(true)
   /// Last time Meta called the webhook; shows the owner the webhook is connected.
   webhookSeenAt      DateTime? @db.Timestamptz(6)
+  /// Message the shop's own numbers about every new website order.
+  orderAlerts        Boolean   @default(false)
+  /// Up to 3 numbers (digits with country code) that get the order alerts.
+  orderAlertNumbers  String[]  @default([])
   createdAt          DateTime  @default(now()) @db.Timestamptz(6)
   updatedAt          DateTime  @updatedAt @db.Timestamptz(6)
 
@@ -119,4 +123,23 @@ model ShopWhatsAppMessage {
   @@index([campaignId])
   @@index([customerId])
   @@map("shop_whatsapp_messages")
+}
+
+/// One new-order alert to one of the shop's own numbers, with its delivery status from the shop's webhook.
+model ShopOrderWhatsAppAlert {
+  id          String                @id @default(uuid()) @db.Uuid
+  websiteId   String                @db.Uuid
+  /// Null for a test message.
+  orderId     String?               @db.Uuid
+  orderNumber Int?
+  toPhone     String                @db.VarChar(20)
+  status      WhatsAppMessageStatus
+  waMessageId String?               @db.VarChar(128)
+  error       String?               @db.VarChar(300)
+  createdAt   DateTime              @default(now()) @db.Timestamptz(6)
+
+  @@index([websiteId, createdAt])
+  @@index([orderId])
+  @@index([waMessageId])
+  @@map("shop_order_whatsapp_alerts")
 }
