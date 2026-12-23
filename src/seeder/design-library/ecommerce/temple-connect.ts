@@ -4,9 +4,13 @@ import type { ThemeSettings } from "../../../modules/websites/types/site-content
 import type { TemplatePage, TemplateSection } from "../../../modules/websites/types/template.types.js";
 import type { ThemeSeed } from "../themes.js";
 import type { WebsiteTemplateSeed } from "../templates.js";
+import { env } from "../../../config/env.js";
 import { PREMIUM_BOUTIQUE } from "./premium-boutique.js";
 import { TEMPLE_DESIGN } from "./temple-connect.design.js";
 import { TEMPLE_SHOP_DEFAULTS } from "./temple-connect.products.js";
+import { withHeroSlides } from "./temple-connect.hero-slides.js";
+
+const TEMPLE_ASSETS = `${env.FRONTEND_URL}/template-assets/temple-connect`;
 
 /**
  * "Temple Connect": a temple website in the Temple Connect demo's own design (header, hero, festivals, gallery,
@@ -94,7 +98,9 @@ function page(name: string, slug: string, pageType: TemplatePage["pageType"], se
 
 // The demo's own pooja cards, pooja list + booking form, store grid (search, sort, categories) and donation form are
 // kept; the live page fills them from the shop's products (frontend site-kit/shop-design-hooks).
-const home = page("Home", "/", "HOME", blocks.home);
+// The banner is a picture slider: temple, Devi and festivals, each with its own words (one picture = plain banner).
+const [banner, ...homeRest] = blocks.home;
+const home = page("Home", "/", "HOME", banner ? [withHeroSlides(banner, TEMPLE_ASSETS), ...homeRest] : blocks.home);
 const poojas = page("Poojas & Seva", "/poojas", "CUSTOM", blocks.poojas);
 const shop = page("Shop", "/shop", "CUSTOM", blocks.shop);
 

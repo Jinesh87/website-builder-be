@@ -7,6 +7,7 @@ import { connectRedis, redis } from "./config/redis.js";
 import { seedDesignLibrary } from "./seeder/seed-design-library.js";
 import { seedSuperAdmin } from "./seeder/seed-super-admin.js";
 import { refreshTempleLivePages } from "./seeder/refresh-temple-live-pages.js";
+import { upgradeTempleCopies } from "./seeder/upgrade-temple-copies.js";
 import { upgradeInstituteSites } from "./modules/institute/institute-upgrade.js";
 import { ensureAiUsageTable } from "./modules/admin-ai-usage/services/ai-usage.service.js";
 import { domainChecker } from "./modules/domains/services/domain-checker.js";
@@ -33,6 +34,7 @@ async function bootstrap() {
   await seedSuperAdmin();
   await seedDesignLibrary();
   await ensureTemplateStudio();
+  await upgradeTempleCopies();
   await refreshTempleLivePages();
   await upgradeInstituteSites();
 
