@@ -25,6 +25,7 @@ function releaseView(release: ProductionRelease, names: Map<string, string>): Pr
     panelCount: release.panelCount,
     sizeBytes: release.sizeBytes,
     live: release.live,
+    page: release.page === "viewer" ? "viewer" : "installer",
     path: releasePath(release),
     uploadedBy: release.uploadedById ? (names.get(release.uploadedById) ?? null) : null,
     createdAt: release.createdAt.toISOString(),
@@ -89,6 +90,8 @@ class ProductionService {
             token: randomBytes(24).toString("base64url"),
             folder: release.folder,
             panelCount: release.panelCount,
+            panels: release.panels,
+            page: input.page ?? "installer",
             files,
             sizeBytes: files.reduce((sum, file) => sum + file.size, 0),
             uploadedById: actorId,
@@ -114,6 +117,7 @@ class ProductionService {
     const data: Prisma.ProductionReleaseUpdateManyMutationInput = {};
     if (input.note !== undefined) data.note = clean(input.note);
     if (input.live !== undefined) data.live = input.live;
+    if (input.page !== undefined) data.page = input.page;
     const changed = await prisma.productionRelease.updateMany({ where: { id: releaseId, websiteId }, data });
     if (!changed.count) throw new AppError(404, "Release not found", "PRODUCTION_RELEASE_NOT_FOUND");
     return this.list(websiteId);

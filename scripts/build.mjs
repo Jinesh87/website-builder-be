@@ -27,4 +27,15 @@ await build({
   sourcemap: true,
   logLevel: "warning",
 });
+// Browser code served by the API: the Production QR installer page's 3D view (three.js bundled in).
+await build({
+  entryPoints: ["browser/installer-3d.ts"],
+  outfile: "dist/public/installer-3d.js",
+  bundle: true,
+  minify: true,
+  platform: "browser",
+  format: "iife",
+  target: "es2020",
+  logLevel: "warning",
+});
 console.log(`Built ${entryPoints.length} files into dist/ in ${Date.now() - started} ms`);

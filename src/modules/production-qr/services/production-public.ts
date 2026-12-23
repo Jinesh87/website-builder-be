@@ -10,9 +10,12 @@ import { moduleActive, moduleStateSelect } from "../../client-modules/utils/modu
 import { publishedWebsiteWhere } from "../../websites/services/live-site-engine.service.js";
 import type { ReleaseFile } from "../types/production.types.js";
 import { cleanPath } from "../utils/release-zip.js";
+import { installer3dScript } from "./installer-assets.js";
+import { sendInstallerPage } from "./installer-response.js";
 import { releaseFileKey } from "./production.service.js";
 
 const PREFIX = "/production/";
+const SCRIPT_PATH = `${PREFIX}_assets/installer-3d.js`;
 
 export function isProductionRequest(req: Request): boolean {
   return (req.method === "GET" || req.method === "HEAD") && req.path.startsWith(PREFIX);
@@ -41,15 +44,38 @@ function notAvailable(res: Response): void {
   );
 }
 
+/** The installer page's 3D script: the same for every release, so browsers keep it (the page asks for it by version). */
+async function sendScript(res: Response): Promise<void> {
+  const script = await installer3dScript();
+  if (!script) return notAvailable(res);
+  res.setHeader("Content-Type", "text/javascript; charset=utf-8");
+  res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.send(script.body);
+}
+
 export async function handleProductionFile(identifier: string, req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
+    if (req.path === SCRIPT_PATH) return void (await sendScript(res));
     const wanted = releaseRequest(req.path);
     if (!wanted || !identifier) return notAvailable(res);
     // The bare folder: send the browser to the folder itself, so the viewer's relative files resolve.
     if (wanted.file === null) return res.redirect(301, `${req.originalUrl.split("?")[0]}/`);
     const release = await prisma.productionRelease.findUnique({
       where: { token: wanted.token },
-      select: { id: true, folder: true, live: true, files: true, job: { select: { website: { select: { id: true, client: { select: moduleStateSelect } } } } } },
+      select: {
+        id: true,
+        jobId: true,
+        revision: true,
+        createdAt: true,
+        panels: true,
+        page: true,
+        folder: true,
+        live: true,
+        files: true,
+        job: { select: { website: { select: { id: true, client: { select: moduleStateSelect } } } } },
+      },
     });
     const website = release
       ? await prisma.website.findFirst({ where: { ...publishedWebsiteWhere(identifier), id: release.job.website.id }, select: { id: true } })
@@ -59,6 +85,10 @@ export async function handleProductionFile(identifier: string, req: Request, res
     }
     const file = (release.files as ReleaseFile[]).find((item) => item.path === wanted.file);
     if (!file) return notAvailable(res);
+    // A scanned label opens our installer page when the release uses it; "?view=3d" opens the extension's viewer.
+    if (file.path === "index.html" && release.page === "installer" && req.query.view !== "3d") {
+      if (await sendInstallerPage(req, res, release, website.id)) return;
+    }
 
     res.setHeader("Content-Type", file.type);
     res.setHeader("Content-Length", String(file.size));

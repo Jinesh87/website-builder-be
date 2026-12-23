@@ -5,6 +5,8 @@
  */
 import AdmZip from "adm-zip";
 import { AppError } from "../../../common/errors/AppError.js";
+import type { ReleasePanel } from "../types/production.types.js";
+import { readPanels } from "./release-panels.js";
 
 export const MAX_RELEASE_ZIP_BYTES = 20 * 1024 * 1024;
 const MAX_FILES = 200;
@@ -37,6 +39,7 @@ export type ReleaseZip = {
   project: string;
   revision: string;
   panelCount: number;
+  panels: ReleasePanel[];
   files: { path: string; type: string; data: Buffer }[];
 };
 
@@ -110,6 +113,7 @@ export function readReleaseZip(zipBytes: Buffer): ReleaseZip {
     project,
     revision,
     panelCount: Array.isArray(info.panels) ? info.panels.length : 0,
+    panels: readPanels(info),
     files: read,
   };
 }

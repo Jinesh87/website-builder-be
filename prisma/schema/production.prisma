@@ -35,6 +35,10 @@ model ProductionRelease {
   /// The stored files: [{ path, size, type }], paths relative to the folder.
   files        Json
   sizeBytes    Int
+  /// What a scanned label opens: "installer" (our simple phone page) or "viewer" (the extension's 3D viewer).
+  page         String   @default("installer") @db.VarChar(20)
+  /// Panel facts for the installer page, read from assembly.json at upload ([{ id, name, cabinet, sizeMm, … }]).
+  panels       Json?
   /// Off = the link answers "not available"; the files are kept.
   live         Boolean  @default(true)
   uploadedById String?  @db.Uuid
