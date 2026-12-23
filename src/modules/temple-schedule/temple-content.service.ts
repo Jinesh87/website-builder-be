@@ -44,7 +44,14 @@ export const templeContentService = {
   async saveFestivals(websiteId: string, actor: AuthUser, input: TempleFestival[]): Promise<TempleFestival[]> {
     await load(websiteId, actor);
     const festivals = input
-      .map((f) => ({ date: f.date, name: f.name.trim(), description: f.description.trim(), button: f.button.trim() }))
+      .map((f) => ({
+        date: f.date,
+        name: f.name.trim(),
+        description: f.description.trim(),
+        button: f.button.trim(),
+        image: (f.image ?? "").trim(),
+        sponsors: (f.sponsors ?? []).map((s) => s.trim()).filter(Boolean),
+      }))
       .sort((a, b) => a.date.localeCompare(b.date));
     await prisma.website.update({ where: { id: websiteId }, data: { templeFestivals: json(festivals) } });
     purgeWebsitePages(websiteId, "temple festivals");

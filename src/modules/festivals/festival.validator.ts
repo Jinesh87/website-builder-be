@@ -37,3 +37,15 @@ export const festivalParamsSchema = Joi.object({
 });
 
 export const pauseFestivalSchema = Joi.object({ paused: Joi.boolean().required() });
+
+/** The form's live preview: the look only, sent while the owner is still typing. */
+export const previewFestivalSchema = Joi.object({
+  greeting: Joi.string().trim().max(80).allow("").default(""),
+  message: Joi.string().trim().max(200).allow("", null).empty(["", null]).default(null),
+  showGreeting: Joi.boolean().default(true),
+  ribbon: Joi.string().valid(...FESTIVAL_RIBBONS).default("classic"),
+  effect: Joi.string().valid(...FESTIVAL_EFFECTS).default("none"),
+  decoration: Joi.string().valid(...FESTIVAL_DECORATIONS).default("none"),
+  color: hex.required(),
+  accent: hex.required(),
+});

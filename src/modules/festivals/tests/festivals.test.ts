@@ -3,9 +3,9 @@ import { describe, it } from "node:test";
 import vm from "node:vm";
 import { FESTIVAL_SCRIPT } from "../live-site-festival-assets.js";
 import { FESTIVAL_FALL_SCRIPT } from "../live-site-festival-fall.js";
-import { decorationLayers, festivalTagsFor, inkFor } from "../live-site-festival.js";
+import { decorationLayers, festivalPreviewPage, festivalTagsFor, inkFor } from "../live-site-festival.js";
 import { festivalStatus } from "../festival.service.js";
-import { createFestivalSchema } from "../festival.validator.js";
+import { createFestivalSchema, previewFestivalSchema } from "../festival.validator.js";
 
 const now = new Date("2026-12-24T06:30:00Z");
 const hours = (n: number) => new Date(now.getTime() + n * 3_600_000);
@@ -92,5 +92,21 @@ describe("createFestivalSchema", () => {
     assert.equal(ok.value.showGreeting, true);
     assert.ok(createFestivalSchema.validate({ ...base, effect: "volcano" }).error);
     assert.ok(createFestivalSchema.validate({ ...base, color: "orange" }).error);
+  });
+});
+
+describe("festival form preview", () => {
+  const look = { greeting: "Happy <b>Onam</b>", message: null, showGreeting: true, ribbon: "gradient", effect: "petals", decoration: "marigold", color: "#b45309", accent: "#fbbf24" };
+
+  it("shows the festival live on a sample page, with the greeting escaped", () => {
+    const html = festivalPreviewPage(look, now);
+    assert.match(html, /Happy &lt;b&gt;Onam&lt;\/b&gt;/);
+    assert.match(html, /wbf-fall/);
+    assert.match(html, new RegExp(`data-start="${now.getTime() - 3_600_000}"`));
+  });
+
+  it("accepts a half-filled form but not unknown looks", () => {
+    assert.ifError(previewFestivalSchema.validate({ ...look, greeting: "" }).error);
+    assert.ok(previewFestivalSchema.validate({ ...look, ribbon: "neon" }).error);
   });
 });

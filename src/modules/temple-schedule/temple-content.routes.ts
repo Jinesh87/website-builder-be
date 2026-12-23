@@ -4,7 +4,7 @@ import { UserRole } from "../../common/constants/roles.js";
 import { authenticate, authorize } from "../../common/middleware/authenticate.js";
 import { validate } from "../../common/middleware/validate.js";
 import { templeContentService } from "./temple-content.service.js";
-import { PROGRAMME_PERIODS, TEMPLE_FESTIVALS_MAX, TEMPLE_PROGRAMMES_MAX, type TempleFestival, type TempleProgramme } from "./temple-content.types.js";
+import { FESTIVAL_SPONSORS_MAX, PROGRAMME_PERIODS, TEMPLE_FESTIVALS_MAX, TEMPLE_PROGRAMMES_MAX, type TempleFestival, type TempleProgramme } from "./temple-content.types.js";
 
 type Handler = (req: Request, res: Response) => Promise<void>;
 const handle = (fn: Handler) => (req: Request, res: Response, next: NextFunction) => fn(req, res).catch(next);
@@ -20,6 +20,14 @@ const festivalsSchema = Joi.object({
         name: Joi.string().trim().min(1).max(120).required(),
         description: Joi.string().trim().max(300).allow("").required(),
         button: Joi.string().trim().max(40).allow("").required(),
+        image: Joi.string()
+          .trim()
+          .max(2048)
+          .pattern(/^(https?:\/\/|\/)/)
+          .allow("")
+          .default("")
+          .messages({ "string.pattern.base": "Pick the festival photo again" }),
+        sponsors: Joi.array().items(Joi.string().trim().max(120).allow("")).max(FESTIVAL_SPONSORS_MAX).default([]),
       }),
     )
     .max(TEMPLE_FESTIVALS_MAX)

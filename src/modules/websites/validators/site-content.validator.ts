@@ -619,6 +619,11 @@ export const themeSchema = Joi.object({
   sectionSpacing: Joi.string()
     .valid(...SPACING_SIZES)
     .required(),
+  designPalette: Joi.string().valid("light-blue", "green", "saffron", "royal-blue", "purple", "teal", "custom").optional(),
+  designColors: Joi.object({
+    main: Joi.string().pattern(/^#[0-9a-fA-F]{6}$/).required(),
+    accent: Joi.string().pattern(/^#[0-9a-fA-F]{6}$/).required(),
+  }).optional(),
 });
 
 export const sectionSettingsSchema = Joi.object({
@@ -847,6 +852,15 @@ export const footerSchema = Joi.object({
     enabled: Joi.boolean().optional(),
     methods: Joi.array().items(Joi.string().max(30)).max(10).optional(),
   }).optional(),
+  floatingContact: Joi.object({
+    enabled: Joi.boolean().optional(),
+    phone: optionalText(32),
+    whatsapp: optionalText(32),
+    message: optionalText(200),
+    side: Joi.string().valid("right", "left").optional(),
+  })
+    .optional()
+    .description("Call / WhatsApp buttons pinned to the side of every page"),
   legalLinks: Joi.array().items(link).max(6).optional(),
   copyright: text(200).allow("").required(),
   themeMode: Joi.string().valid("dark", "light", "auto").optional(),

@@ -4,13 +4,14 @@ import { prisma } from "../config/prisma.js";
 import { redis } from "../config/redis.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import { withHeroSlides } from "./design-library/ecommerce/temple-connect.hero-slides.js";
+import { upgradeAboutSections } from "./design-library/ecommerce/temple-connect.about.js";
 
 /**
  * Copies of Temple Connect (Super Admin / client templates made from it, and the Template Studio websites they are
- * designed in) get the template's newer features once: the home banner slider.
+ * designed in) get the template's newer features once: the home banner slider and the About page of the requirement sheet ("Our history", no customs or timings, four administrators).
  * Websites already made from a template are left to their owners. Bump the name to run again after a change here.
  */
-const UPGRADE_NAME = "temple-copies-upgrade:2026-12-23-slider";
+const UPGRADE_NAME = "temple-copies-upgrade:2026-12-23-about-v6";
 const ASSETS = `${env.FRONTEND_URL}/template-assets/temple-connect`;
 const TEMPLE_MARK = "data-wb-schedule-darshan";
 
@@ -18,12 +19,13 @@ type Section = { type?: string; data?: unknown };
 
 const isTemple = (header: unknown) => JSON.stringify(header ?? null).includes(TEMPLE_MARK);
 
-/** Home: the first block becomes the slider. Null = nothing to change. */
+/** Home: the first block becomes the slider. About: "Our history" after the first block. Null = nothing to change. */
 export function upgradeTempleSections(slug: string, sections: Section[]): Section[] | null {
   if (slug === "/" && sections[0]) {
     const first = withHeroSlides(sections[0] as Section & { data: unknown }, ASSETS);
     return first === sections[0] ? null : [first, ...sections.slice(1)];
   }
+  if (slug === "/about") return upgradeAboutSections(sections, ASSETS);
   return null;
 }
 
@@ -54,7 +56,7 @@ export async function upgradeTempleCopies(): Promise<void> {
       }
       if (!template.sourceWebsiteId) continue;
       const studioPages = await prisma.page.findMany({
-        where: { websiteId: template.sourceWebsiteId, slug: "/" },
+        where: { websiteId: template.sourceWebsiteId, slug: { in: ["/", "/about"] } },
         select: { id: true, slug: true, sections: true },
       });
       for (const page of studioPages) {

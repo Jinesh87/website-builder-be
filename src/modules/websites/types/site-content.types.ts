@@ -446,6 +446,10 @@ export type ThemeSettings = {
   radius: (typeof RADIUS_SIZES)[number];
   containerWidth: number;
   sectionSpacing: (typeof SPACING_SIZES)[number];
+  /** Design colour scheme (Temple Connect, frontend site-kit/design-palettes.ts); unset = the design's original colours. */
+  designPalette?: "light-blue" | "green" | "saffron" | "royal-blue" | "purple" | "teal" | "custom";
+  /** The owner's own two colours, used when designPalette is "custom" (#rrggbb). */
+  designColors?: { main: string; accent: string };
 };
 
 export type HeaderSubMenuItem = {
@@ -573,6 +577,16 @@ export type FooterCtaBanner = {
   secondaryCta?: LinkRef;
 };
 
+/** Call / WhatsApp buttons pinned to the side of every page. */
+export type FloatingContact = {
+  enabled?: boolean;
+  phone?: string;
+  whatsapp?: string;
+  /** First message typed into WhatsApp for the visitor. */
+  message?: string;
+  side?: "right" | "left";
+};
+
 export type FooterPaymentMethods = {
   enabled?: boolean;
   methods?: string[];
@@ -610,6 +624,7 @@ export type FooterData = {
   newsletter?: FooterNewsletter;
   ctaBanner?: FooterCtaBanner;
   paymentMethods?: FooterPaymentMethods;
+  floatingContact?: FloatingContact;
   legalLinks?: LinkRef[];
   copyright: string;
   themeMode?: "dark" | "light" | "auto";
