@@ -37,6 +37,29 @@ export function whenLine(date: string, today: string): string {
 
 const unText = (node: ReturnType<cheerio.CheerioAPI>) => node.find("[data-wb-text-id]").addBack("[data-wb-text-id]").removeAttr("data-wb-text-id");
 
+/**
+ * The festival's optional photo (above its name) and sponsor line (under its description). Styled inline, so
+ * every copy of the design shows them without design changes.
+ */
+function addPhotoAndSponsors($: cheerio.CheerioAPI, card: ReturnType<cheerio.CheerioAPI>, f: TempleFestival): void {
+  card.find("[data-wb-festival-photo], [data-wb-festival-sponsors]").remove();
+  const name = card.find("[data-wb-festival-name]").first();
+  if (!name.length) return;
+  if (f.image) {
+    const photo = $("<img>")
+      .attr({ "data-wb-festival-photo": "", src: f.image, alt: f.name, loading: "lazy" })
+      .attr("style", "display:block;width:100%;max-width:520px;aspect-ratio:16/9;object-fit:cover;border-radius:12px;margin:0 0 12px");
+    name.before(photo);
+  }
+  const sponsors = (f.sponsors ?? []).filter((s) => s.trim());
+  if (sponsors.length) {
+    const line = $("<p>").attr({ "data-wb-festival-sponsors": "", style: "margin:10px 0 0;font-size:.92em;line-height:1.5" });
+    line.append($("<b>").text(sponsors.length === 1 ? "Sponsor: " : "Sponsors: ")).append($("<span>").text(sponsors.join(" · ")));
+    const desc = card.find("[data-wb-festival-desc]").first();
+    (desc.length ? desc : name).after(line);
+  }
+}
+
 export function fillTempleFestivals(html: string, festivals: TempleFestival[], today = indiaToday()): string {
   if (!html.includes("data-wb-festival")) return html;
   const $ = cheerio.load(html, null, false);
@@ -56,6 +79,7 @@ export function fillTempleFestivals(html: string, festivals: TempleFestival[], t
       card.find("[data-wb-festival-desc]").text(f.description);
       const button = card.find("[data-wb-festival-button]").text(f.button);
       if (!f.button.trim()) button.attr("hidden", "");
+      addPhotoAndSponsors($, card, f);
       return card;
     });
     list.children("[data-wb-festival]").remove();

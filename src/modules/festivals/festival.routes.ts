@@ -4,7 +4,8 @@ import { UserRole } from "../../common/constants/roles.js";
 import { authenticate, authorize } from "../../common/middleware/authenticate.js";
 import { validate } from "../../common/middleware/validate.js";
 import { festivalService, type FestivalInput } from "./festival.service.js";
-import { createFestivalSchema, festivalParamsSchema, pauseFestivalSchema, updateFestivalSchema } from "./festival.validator.js";
+import type { FestivalPreviewInput } from "./live-site-festival.js";
+import { createFestivalSchema, festivalParamsSchema, pauseFestivalSchema, previewFestivalSchema, updateFestivalSchema } from "./festival.validator.js";
 
 type Handler = (req: Request, res: Response) => Promise<void>;
 const handle = (fn: Handler) => (req: Request, res: Response, next: NextFunction) => fn(req, res).catch(next);
@@ -30,6 +31,15 @@ festivalsRouter.post(
   validate(createFestivalSchema),
   handle(async (req, res) => {
     res.status(201).json({ festival: await festivalService.create(String(req.params.id), req.user!, req.body as FestivalInput) });
+  }),
+);
+
+festivalsRouter.post(
+  "/preview",
+  websiteParams,
+  validate(previewFestivalSchema),
+  handle(async (req, res) => {
+    res.json(await festivalService.preview(String(req.params.id), req.user!, req.body as FestivalPreviewInput));
   }),
 );
 

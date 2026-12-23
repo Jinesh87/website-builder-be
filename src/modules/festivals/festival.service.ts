@@ -4,6 +4,7 @@ import { prisma } from "../../config/prisma.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 import { purgeWebsitePages } from "../websites/services/purge-website-pages.js";
 import { scopeFor } from "../websites/services/website.service.js";
+import { festivalPreviewPage, type FestivalPreviewInput } from "./live-site-festival.js";
 
 export type FestivalStatus = "scheduled" | "live" | "ended" | "paused";
 
@@ -88,6 +89,12 @@ export class FestivalService {
   private async owned(websiteId: string, festivalId: string): Promise<void> {
     const found = await prisma.websiteFestival.findFirst({ where: { id: festivalId, websiteId }, select: { id: true } });
     if (!found) throw new AppError(404, "Festival not found", "FESTIVAL_NOT_FOUND");
+  }
+
+  /** The page the form shows while the owner picks a look. */
+  async preview(websiteId: string, actor: AuthUser, input: FestivalPreviewInput): Promise<{ html: string }> {
+    await this.website(websiteId, actor);
+    return { html: festivalPreviewPage(input) };
   }
 
   /** Live and scheduled festivals first (by start), then ended ones (latest first). */

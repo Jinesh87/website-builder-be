@@ -11,7 +11,13 @@ export type TempleFestival = {
   description: string;
   /** Button text, e.g. "Sponsor ₹5,001". Empty hides the button. */
   button: string;
+  /** Optional photo of the festival (media library URL); "" = none. */
+  image: string;
+  /** Who sponsors it, one name per entry, e.g. "Day 1 – Sri Raman & family". Empty = no sponsor line. */
+  sponsors: string[];
 };
+
+export const FESTIVAL_SPONSORS_MAX = 30;
 
 /** How long a linked programme counts donations before it starts again from zero. */
 export type ProgrammePeriod = "month" | "year" | "all";
@@ -51,7 +57,14 @@ const objects = (value: unknown[]) =>
 export function readTempleFestivals(value: unknown): TempleFestival[] | null {
   if (!Array.isArray(value)) return null;
   return objects(value)
-    .map((f) => ({ date: text(f.date), name: text(f.name), description: text(f.description), button: text(f.button) }))
+    .map((f) => ({
+      date: text(f.date),
+      name: text(f.name),
+      description: text(f.description),
+      button: text(f.button),
+      image: text(f.image),
+      sponsors: Array.isArray(f.sponsors) ? f.sponsors.map(text).filter((s) => s.trim()).slice(0, FESTIVAL_SPONSORS_MAX) : [],
+    }))
     .filter((f) => /^\d{4}-\d{2}-\d{2}$/.test(f.date))
     .slice(0, TEMPLE_FESTIVALS_MAX);
 }

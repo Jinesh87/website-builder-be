@@ -4,13 +4,14 @@ import type { ThemeSettings } from "../../../modules/websites/types/site-content
 import type { TemplatePage, TemplateSection } from "../../../modules/websites/types/template.types.js";
 import type { ThemeSeed } from "../themes.js";
 import type { WebsiteTemplateSeed } from "../templates.js";
-import { env } from "../../../config/env.js";
 import { PREMIUM_BOUTIQUE } from "./premium-boutique.js";
+import { env } from "../../../config/env.js";
 import { TEMPLE_DESIGN } from "./temple-connect.design.js";
-import { TEMPLE_SHOP_DEFAULTS } from "./temple-connect.products.js";
 import { withHeroSlides } from "./temple-connect.hero-slides.js";
+import { templeAbout } from "./temple-connect.about.js";
 
 const TEMPLE_ASSETS = `${env.FRONTEND_URL}/template-assets/temple-connect`;
+import { TEMPLE_SHOP_DEFAULTS } from "./temple-connect.products.js";
 
 /**
  * "Temple Connect": a temple website in the Temple Connect demo's own design (header, hero, festivals, gallery,
@@ -57,16 +58,19 @@ const TEMPLE_SCHEDULE: TempleSchedule = {
   note: "Timings change during festivals and eclipses.",
 };
 
+/** A festival of the starting calendar; photo and sponsors are optional (admin → Festivals). */
+const fest = (date: string, name: string, description: string, button: string, image = "", sponsors: string[] = []): TempleFestival => ({ date, name, description, button, image, sponsors });
+
 /** Starting festival calendar (the demo's); the temple edits it in admin → Festivals. */
 const TEMPLE_FESTIVALS: TempleFestival[] = [
-  { date: "2026-12-26", name: "Mandala Pooja", description: "Close of the 41-day Mandala season with special poojas and Bhagavathi Seva.", button: "Sponsor ₹5,001" },
-  { date: "2027-01-14", name: "Makaravilakku", description: "Lamps lit through the temple on Makara Sankranti evening.", button: "Sponsor ₹2,500" },
-  { date: "2027-02-12", name: "Annual Utsavam · Kodiyettam", description: "Flag hoisting begins eight days of festival, with Seeveli and cultural programmes.", button: "Sponsor ₹10,001" },
-  { date: "2027-02-19", name: "Utsavam · Aarattu", description: "Holy procession to the temple pond and Aarattu; annadanam for all.", button: "Sponsor ₹10,001" },
-  { date: "2027-03-21", name: "Free health camp", description: "General medicine and eye check-up in the temple auditorium.", button: "Sponsor ₹1,001" },
-  { date: "2027-04-15", name: "Vishu Kani darshan", description: "Vishukkani from early morning; kaineettam for children.", button: "Sponsor ₹1,001" },
-  { date: "2027-10-08", name: "Navaratri begins", description: "Nine nights of Devi worship and music concerts.", button: "Sponsor ₹2,501" },
-  { date: "2027-10-16", name: "Vidyarambham", description: "Initiation of children into letters on Vijayadashami.", button: "Sponsor ₹501" },
+  fest("2026-12-26", "Mandala Pooja", "Close of the 41-day Mandala season with special poojas and Bhagavathi Seva.", "Sponsor ₹5,001", `${TEMPLE_ASSETS}/gallery/deepasthambham-lit.svg`, ["Mandala vilakku – Sri Narayanan & family", "Annadanam – Kokkaranikavu Devaswom"]),
+  fest("2027-01-14", "Makaravilakku", "Lamps lit through the temple on Makara Sankranti evening.", "Sponsor ₹2,500"),
+  fest("2027-02-12", "Annual Utsavam · Kodiyettam", "Flag hoisting begins eight days of festival, with Seeveli and cultural programmes.", "Sponsor ₹10,001", `${TEMPLE_ASSETS}/gallery/utsavam-procession.svg`, ["Day 1 – Sri Raman Nair & family", "Day 2 – Sreedevi Textiles", "Elephants – Temple Samithi"]),
+  fest("2027-02-19", "Utsavam · Aarattu", "Holy procession to the temple pond and Aarattu; annadanam for all.", "Sponsor ₹10,001"),
+  fest("2027-03-21", "Free health camp", "General medicine and eye check-up in the temple auditorium.", "Sponsor ₹1,001"),
+  fest("2027-04-15", "Vishu Kani darshan", "Vishukkani from early morning; kaineettam for children.", "Sponsor ₹1,001"),
+  fest("2027-10-08", "Navaratri begins", "Nine nights of Devi worship and music concerts.", "Sponsor ₹2,501", `${TEMPLE_ASSETS}/gallery/navaratri-kolu.svg`, []),
+  fest("2027-10-16", "Vidyarambham", "Initiation of children into letters on Vijayadashami.", "Sponsor ₹501"),
 ];
 
 /** A manual programme: the temple types the figures (linking a donation fund in admin makes it automatic). */
@@ -141,10 +145,12 @@ export const TEMPLE_CONNECT: WebsiteTemplateSeed = {
     "Kerala temple website in maroon and gold: illustrated hero, pooja booking by birth star, temple store, donations, festival calendar, gallery and contact, with a working cart, checkout and devotee account.",
   themeName: TEMPLE_CONNECT_THEME.name,
   header: TEMPLE_DESIGN.header,
-  footer: TEMPLE_DESIGN.footer,
+  // Call / WhatsApp buttons on every page; they show once the temple's numbers are added in the footer settings.
+  footer: { ...TEMPLE_DESIGN.footer, floatingContact: { enabled: true, side: "right" } },
   pages: [
     home,
-    page("About", "/about", "ABOUT", blocks.about),
+    // About as the requirement sheet asks: "Our history" (each step beside its picture), four administrators with photos, customs + timings hidden.
+    page("About", "/about", "ABOUT", templeAbout(blocks.about, TEMPLE_ASSETS)),
     poojas,
     shop,
     product,

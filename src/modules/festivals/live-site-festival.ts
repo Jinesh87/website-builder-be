@@ -117,3 +117,13 @@ export async function festivalBodyTags(websiteId: string, now = new Date()): Pro
   });
   return festivalTagsFor(festivals);
 }
+
+export type FestivalPreviewInput = Omit<LiveFestival, "id" | "startsAt" | "endsAt">;
+
+/** The page the form shows while the owner picks a look: a plain sample page with the festival live on it. */
+export function festivalPreviewPage(input: FestivalPreviewInput, now = new Date()): string {
+  const line = (width: number) => `<div style="height:12px;width:${width}%;margin:14px 0;border-radius:6px;background:#e2e8f0"></div>`;
+  const sample = `<div class="wb-site"><div style="height:52px;border-bottom:1px solid #e2e8f0"></div><div style="padding:18px 6%">${line(40)}${line(70)}${line(62)}${line(55)}${line(66)}</div></div>`;
+  const festival: LiveFestival = { ...input, greeting: input.greeting || "Your greeting", id: "preview", startsAt: new Date(now.getTime() - 3600_000), endsAt: new Date(now.getTime() + 86_400_000) };
+  return `<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width" /><style>body{margin:0;overflow:hidden;background:#fff;font-family:system-ui,sans-serif}</style></head><body>${sample}${festivalTagsFor([festival])}</body></html>`;
+}

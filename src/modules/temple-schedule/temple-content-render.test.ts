@@ -3,10 +3,11 @@ import { test } from "node:test";
 import { daysBetween, fillTempleFestivals, fillTempleProgrammes, whenLine } from "./temple-content-render.js";
 import { readTempleFestivals } from "./temple-content.types.js";
 
+const plain = { image: "", sponsors: [] as string[] };
 const festivals = [
-  { date: "2027-01-14", name: "Makaravilakku", description: "Lamps", button: "" },
-  { date: "2026-12-01", name: "Past one", description: "Gone", button: "Sponsor" },
-  { date: "2026-12-26", name: "Mandala Pooja", description: "Close of Mandala", button: "Sponsor ₹5,001" },
+  { date: "2027-01-14", name: "Makaravilakku", description: "Lamps", button: "", ...plain },
+  { date: "2026-12-01", name: "Past one", description: "Gone", button: "Sponsor", ...plain },
+  { date: "2026-12-26", name: "Mandala Pooja", description: "Close of Mandala", button: "Sponsor ₹5,001", ...plain },
 ];
 
 test("festival list shows only upcoming festivals, earliest first, from the first card's design", () => {
@@ -43,6 +44,19 @@ test("programmes fill title, bar width and figures", () => {
 test("readTempleFestivals keeps only dated entries and is null for non-temple sites", () => {
   assert.equal(readTempleFestivals(null), null);
   assert.deepEqual(readTempleFestivals([{ date: "bad", name: "x" }, { date: "2027-01-01", name: "New year" }]), [
-    { date: "2027-01-01", name: "New year", description: "", button: "" },
+    { date: "2027-01-01", name: "New year", description: "", button: "", image: "", sponsors: [] },
   ]);
+});
+
+test("a festival's photo goes above its name and its sponsors under the description, escaped", () => {
+  const html = `<div data-wb-festivals><div data-wb-festival><h3 data-wb-festival-name>x</h3><p data-wb-festival-desc>x</p></div></div>`;
+  const out = fillTempleFestivals(
+    html,
+    [{ date: "2027-02-12", name: "Utsavam", description: "Eight days", button: "", image: "/media/utsavam.jpg", sponsors: ["Day 1 – Raman <b>& family</b>", " ", "Day 2 – Sreedevi"] }],
+    "2027-01-01",
+  );
+  assert.match(out, /<img data-wb-festival-photo="" src="\/media\/utsavam.jpg" alt="Utsavam" loading="lazy"[^>]*><h3 data-wb-festival-name="">Utsavam<\/h3>/);
+  assert.match(out, /<p data-wb-festival-desc="">Eight days<\/p><p data-wb-festival-sponsors=""[^>]*><b>Sponsors: <\/b><span>Day 1 – Raman &lt;b&gt;&amp; family&lt;\/b&gt; · Day 2 – Sreedevi<\/span><\/p>/);
+  const none = fillTempleFestivals(html, [{ date: "2027-02-12", name: "Plain", description: "d", button: "", image: "", sponsors: [] }], "2027-01-01");
+  assert.doesNotMatch(none, /data-wb-festival-photo|data-wb-festival-sponsors/);
 });
