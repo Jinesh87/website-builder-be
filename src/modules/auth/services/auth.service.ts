@@ -54,7 +54,7 @@ import {
 } from "../utils/verification-code.js";
 
 type UserWithClient = User & {
-  client: { id: string; businessName: string; shopFeatureEnabled: boolean; supportTicketsFeatureEnabled: boolean; appointmentsFeatureEnabled: boolean; chatbotFeatureEnabled: boolean; newsletterFeatureEnabled: boolean; accountsFeatureEnabled: boolean; installedModules: string[]; blockedModules: string[]; websites: { id: string }[] } | null;
+  client: { id: string; businessName: string; shopFeatureEnabled: boolean; supportTicketsFeatureEnabled: boolean; appointmentsFeatureEnabled: boolean; chatbotFeatureEnabled: boolean; newsletterFeatureEnabled: boolean; accountsFeatureEnabled: boolean; installedModules: string[]; blockedModules: string[]; grantedModules: string[]; websites: { id: string }[] } | null;
 };
 
 /** `websites` holds at most one shop with the POS till on, so the session knows whether to show POS. */

@@ -7,6 +7,7 @@ import { handleProductAsk, isProductAsk } from "../shop-requests/controllers/pro
 import { handleQuoteRequest, isQuoteRequest } from "../shop-requests/controllers/quote-request.controller.js";
 import { handleEnquiryFiles, isEnquiryFiles } from "../website-enquiries/enquiry-files.controller.js";
 import { handleEnquiryStatus, isEnquiryStatus } from "../website-enquiries/enquiry-status.controller.js";
+import { handleProductionFile, isProductionRequest } from "../production-qr/services/production-public.js";
 import { extractIdentifier, publicSiteController } from "./controllers/public-site.controller.js";
 
 export const publicSiteRouter = Router();
@@ -66,6 +67,7 @@ publicSiteRouter.use("/live/:subdomain", (req, res, next) => {
   if (isEnquiryFiles(req)) return enquiryFiles(req, res, next);
   if (isEnquiryStatus(req)) return enquiryStatus(req, res, next);
   if (isChatRequest(req)) return handleChatRequest(extractIdentifier(req), req, res, next);
+  if (isProductionRequest(req)) return handleProductionFile(extractIdentifier(req), req, res, next);
   if (req.path === "/sitemap.xml") {
     return publicSiteController.serveSitemap(req, res, next);
   }
@@ -107,6 +109,8 @@ publicSiteRouter.use((req, res, next) => {
   if (isEnquiryStatus(req)) return enquiryStatus(req, res, next);
   // Website chatbot
   if (isChatRequest(req)) return handleChatRequest(extractIdentifier(req), req, res, next);
+  // Production QR releases, opened from panel labels
+  if (isProductionRequest(req)) return handleProductionFile(extractIdentifier(req), req, res, next);
 
   // Intercept root sitemap & robots for the domain
   if (req.path === "/sitemap.xml") {

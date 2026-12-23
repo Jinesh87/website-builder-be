@@ -2,7 +2,7 @@ import type { ModuleChange, ModuleState, ModuleView, SubmoduleView } from "../ty
 import { MODULES, type FeatureColumn, type ModuleDef, type SubmoduleDef } from "./module-registry.js";
 
 /** Add to a Prisma `client: { select: … }` before calling {@link moduleActive}. */
-export const moduleStateSelect = { installedModules: true, blockedModules: true } as const;
+export const moduleStateSelect = { installedModules: true, blockedModules: true, grantedModules: true } as const;
 
 export const moduleKeys = (): string[] => MODULES.flatMap((module) => [module.key, ...module.submodules.map((sub) => sub.key)]);
 
@@ -16,11 +16,18 @@ export function findModule(key: string): { module: ModuleDef; submodule: Submodu
   return null;
 }
 
+/** Whether the Super Admin lets this client use it: not blocked, and allowed when the module is "Super Admin only". */
+export function moduleAllowed(state: ModuleState, key: string): boolean {
+  const found = findModule(key);
+  if (!found || state.blockedModules.includes(key)) return false;
+  return !found.module.adminOnly || (state.grantedModules ?? []).includes(found.module.key);
+}
+
 /** Whether a module or submodule is on for this client. A submodule is on only while its module is. */
 export function moduleActive(state: ModuleState, key: string): boolean {
   const found = findModule(key);
   if (!found) return false;
-  const on = (item: string) => state.installedModules.includes(item) && !state.blockedModules.includes(item);
+  const on = (item: string) => state.installedModules.includes(item) && moduleAllowed(state, item);
   return on(found.module.key) && on(key);
 }
 
@@ -41,8 +48,16 @@ export function changeModule(state: ModuleState, key: string, change: ModuleChan
   if (!found) return state;
   const installed = new Set(state.installedModules);
   const blocked = new Set(state.blockedModules);
-  if (change.allowed === true) blocked.delete(key);
-  if (change.allowed === false) blocked.add(key);
+  const granted = new Set(state.grantedModules ?? []);
+  if (found.module.adminOnly && !found.submodule) {
+    // A "Super Admin only" module is allowed by its grant alone.
+    if (change.allowed === true) granted.add(key);
+    if (change.allowed === false) granted.delete(key);
+    blocked.delete(key);
+  } else {
+    if (change.allowed === true) blocked.delete(key);
+    if (change.allowed === false) blocked.add(key);
+  }
   if (change.installed === false) installed.delete(key);
   if (change.installed === true) {
     installed.add(key);
@@ -51,7 +66,7 @@ export function changeModule(state: ModuleState, key: string, change: ModuleChan
       for (const sub of module.submodules) if (sub.onByDefault) installed.add(sub.key);
     }
   }
-  return { installedModules: [...installed], blockedModules: [...blocked] };
+  return { installedModules: [...installed], blockedModules: [...blocked], grantedModules: [...granted] };
 }
 
 export function moduleViews(state: ModuleState): ModuleView[] {
@@ -60,11 +75,12 @@ export function moduleViews(state: ModuleState): ModuleView[] {
     name,
     summary,
     installed: state.installedModules.includes(key),
-    allowed: !state.blockedModules.includes(key),
+    allowed: moduleAllowed(state, key),
     active: moduleActive(state, key),
   });
   return MODULES.map((module) => ({
     ...status(module),
+    adminOnly: Boolean(module.adminOnly),
     category: module.category,
     installNote: module.installNote,
     removeNote: module.removeNote,

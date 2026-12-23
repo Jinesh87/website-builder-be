@@ -240,7 +240,8 @@ function resolveSafeHref(href: string | undefined, pageSlugs: Set<string>): stri
   return "#";
 }
 
-function publishedWebsiteWhere(identifier: string) {
+/** A published website by its subdomain or active custom domain. */
+export function publishedWebsiteWhere(identifier: string) {
   const clean = identifier.toLowerCase().trim();
   return {
     OR: [{ subdomain: clean }, { domains: { some: { hostname: clean, status: DomainStatus.ACTIVE } } }],

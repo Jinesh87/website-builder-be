@@ -1,0 +1,49 @@
+/// A SketchUp production job (e.g. one kitchen) in the Production QR app. Its releases are hosted at secret links that
+/// the panel QR labels open.
+model ProductionJob {
+  id        String   @id @default(uuid()) @db.Uuid
+  websiteId String   @db.Uuid
+  clientId  String   @db.Uuid
+  /// Project name from the release's assembly.json, e.g. "QR_Test".
+  project   String   @db.VarChar(160)
+  /// The owner's own name for it, e.g. "Babu Pulickal – Kitchen". Null = the project name.
+  label     String?  @db.VarChar(160)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+
+  website  Website             @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
+  releases ProductionRelease[]
+
+  @@unique([websiteId, project])
+  @@map("production_jobs")
+}
+
+/// One uploaded release (revision) of a job. Every revision stays, because printed labels point at it.
+model ProductionRelease {
+  id           String   @id @default(uuid()) @db.Uuid
+  jobId        String   @db.Uuid
+  websiteId    String   @db.Uuid
+  /// From assembly.json, e.g. "R04".
+  revision     String   @db.VarChar(40)
+  /// What changed, e.g. "Shutter colour changed". Only shown in the dashboard.
+  note         String?  @db.VarChar(300)
+  /// Secret part of the link: whoever has the link can open the release.
+  token        String   @unique @db.VarChar(64)
+  /// Folder name kept in the link, as the extension asks, e.g. "QR_Test-R04".
+  folder       String   @db.VarChar(120)
+  panelCount   Int
+  /// The stored files: [{ path, size, type }], paths relative to the folder.
+  files        Json
+  sizeBytes    Int
+  /// Off = the link answers "not available"; the files are kept.
+  live         Boolean  @default(true)
+  uploadedById String?  @db.Uuid
+  createdAt    DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(6)
+
+  job ProductionJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, revision])
+  @@index([websiteId])
+  @@map("production_releases")
+}

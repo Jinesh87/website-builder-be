@@ -14,7 +14,10 @@ export type SubmoduleDef = {
 };
 
 export type ModuleDef = Pick<ModuleView, "key" | "name" | "summary" | "category" | "installNote" | "removeNote"> & {
-  column: FeatureColumn;
+  /** A Client column kept in step for older code. New modules don't need one: check moduleActive instead. */
+  column?: FeatureColumn;
+  /** Hidden from clients until the Super Admin allows it for them (Client.grantedModules). */
+  adminOnly?: boolean;
   /** Shows on the live website, so cached pages must be cleared when it changes. */
   onLiveSite: boolean;
   submodules: SubmoduleDef[];
@@ -108,6 +111,17 @@ export const MODULES: ModuleDef[] = [
     onLiveSite: true,
     installNote: "Installing is free. Translating your pages uses connects from your balance.",
     removeNote: "The extra languages disappear from all your websites.",
+    submodules: [],
+  },
+  {
+    key: "production",
+    name: "Production QR",
+    summary: "Upload SketchUp production releases and get a secret link for each, so installers can scan the panel QR labels.",
+    category: "business",
+    onLiveSite: false,
+    adminOnly: true,
+    installNote: "Upload the release zip from the SketchUp extension. Anyone with a release's link can open it, so share it only with your team.",
+    removeNote: "Release links stop working, and scanned labels show nothing. Releases are kept, so installing it again brings them back.",
     submodules: [],
   },
 ];

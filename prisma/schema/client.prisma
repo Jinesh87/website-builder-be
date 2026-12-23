@@ -12,6 +12,8 @@ model Client {
   installedModules   String[]     @default([])
   /// Modules and submodules the Super Admin doesn't allow for this client. Empty = everything is allowed.
   blockedModules     String[]     @default([])
+  /// "Super Admin only" modules (adminOnly in the registry) the Super Admin allowed for this client. Others are hidden.
+  grantedModules     String[]     @default([])
   /// The FeatureEnabled columns below follow from those two lists (installed and not blocked).
   /// Only client-modules.service writes them.
   /// When true, the client may turn a shop on for each of their websites.
