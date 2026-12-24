@@ -21,6 +21,14 @@ export const sevaProduct = (s: FestivalSeva, image?: TemplateSampleProduct["imag
   name: s.product, category: "Festival sevas", price: s.price, description: s.description, stock: 9999, needsDelivery: false, ...(image ? { image } : {}),
 });
 
+/** Starting festivals of several days: their last day (devotees sponsor any of the days). */
+const FESTIVAL_ENDS: Record<string, string> = { "Annual Utsavam · Kodiyettam": "2027-02-18", "Navaratri begins": "2027-10-15" };
+
+/** Last day of a starting festival of several days; "" for one-day festivals. */
+export function festivalEndFor(festival: string): string {
+  return FESTIVAL_ENDS[festival] ?? "";
+}
+
 /** The sponsorship product of a starting festival, by festival name; "" when there is none. */
 export function festivalSevaFor(festival: string): string {
   return FESTIVAL_SEVAS.find((s) => s.festival === festival)?.product ?? "";

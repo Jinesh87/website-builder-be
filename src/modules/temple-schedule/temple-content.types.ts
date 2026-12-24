@@ -7,6 +7,8 @@
 export type TempleFestival = {
   /** Calendar date, YYYY-MM-DD. Past festivals leave the site by themselves. */
   date: string;
+  /** Last day of a festival of several days (YYYY-MM-DD, after date, at most 30 days on); "" = one day. Devotees sponsor any of its days. */
+  endDate?: string;
   name: string;
   description: string;
   /** Button text, e.g. "Sponsor ₹5,001". Empty hides the button. */
@@ -61,6 +63,7 @@ export function readTempleFestivals(value: unknown): TempleFestival[] | null {
   return objects(value)
     .map((f) => ({
       date: text(f.date),
+      endDate: festivalEnd(text(f.date), text(f.endDate)),
       name: text(f.name),
       description: text(f.description),
       button: text(f.button),
@@ -99,9 +102,17 @@ function readOffline(value: unknown): Record<string, number> {
   return out;
 }
 
+/** A festival's last day when it is a real later day within 30 days of the first, else "" (one day). */
+export function festivalEnd(date: string, end: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{4}-\d{2}-\d{2}$/.test(end) || end <= date) return "";
+  const days = (Date.parse(`${end}T00:00:00Z`) - Date.parse(`${date}T00:00:00Z`)) / 86_400_000;
+  return days > 0 && days <= 30 ? end : "";
+}
+
 /** Festivals from today on (India time), earliest first. */
 export function upcomingFestivals(festivals: TempleFestival[], today = indiaToday()): TempleFestival[] {
-  return festivals.filter((f) => f.date >= today).sort((a, b) => a.date.localeCompare(b.date));
+  // A festival of several days stays until its last day has passed.
+  return festivals.filter((f) => (f.endDate || f.date) >= today).sort((a, b) => a.date.localeCompare(b.date));
 }
 
 export function indiaToday(now = new Date()): string {
