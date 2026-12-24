@@ -93,6 +93,11 @@ export function fillTempleFestivals(
       card.find("[data-wb-festival-desc]").text(t(f.description));
       const button = card.find("[data-wb-festival-button]").text(t(f.button));
       if (!f.button.trim()) button.attr("hidden", "");
+      // A linked product goes straight into the cart (site script); without JS the link opens it in the booking form.
+      const product = (f.product ?? "").trim();
+      if (product) button.attr("data-wb-festival-product", product);
+      const href = button.attr("href");
+      if (product && href) button.attr("href", `${href}${href.includes("?") ? "&" : "?"}book=${encodeURIComponent(product)}#bookForm`);
       addPhotoAndSponsors($, card, f, language);
       return card;
     });

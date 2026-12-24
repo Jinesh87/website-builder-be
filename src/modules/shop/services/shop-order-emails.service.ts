@@ -9,6 +9,7 @@ import { emailService, type EmailAttachment } from "../../email/services/email.s
 import { orderBuyer, WALK_IN_NAME } from "../utils/shop-order-buyer.js";
 import { earnedOnOrder, earnedPointsLine, syncOrder as syncLoyaltyPoints } from "../../shop-loyalty/services/loyalty-orders.service.js";
 import { syncOrder as syncGiftCard } from "../../shop-gift-cards/services/gift-card-ledger.js";
+import { syncPoojaSubscriptions } from "../../pooja-subscriptions/pooja-subscription.sync.js";
 import { scopeFor } from "../../websites/services/website.service.js";
 import { newOrderAccessToken, orderTrackUrl } from "../utils/shop-order-access.js";
 import {
@@ -331,6 +332,8 @@ export class ShopOrderEmailsService {
     // Every status change passes here, so loyalty points follow it first (the delivered email shows them).
     await syncLoyaltyPoints(orderId);
     await syncGiftCard(orderId);
+    // Monthly pooja bookings start when the order is paid or confirmed, and stop when it is cancelled.
+    await syncPoojaSubscriptions(orderId);
     try {
       await this.sendStatusEmail(orderId, status, pos);
     } catch (error) {

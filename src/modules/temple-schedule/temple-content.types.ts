@@ -11,6 +11,8 @@ export type TempleFestival = {
   description: string;
   /** Button text, e.g. "Sponsor ₹5,001". Empty hides the button. */
   button: string;
+  /** Festival sevas product the button opens in the booking form, by name, e.g. "Makaravilakku sponsorship"; "" = just the group. */
+  product?: string;
   /** Optional photo of the festival (media library URL); "" = none. */
   image: string;
   /** Who sponsors it, one name per entry, e.g. "Day 1 – Sri Raman & family". Empty = no sponsor line. */
@@ -62,6 +64,7 @@ export function readTempleFestivals(value: unknown): TempleFestival[] | null {
       name: text(f.name),
       description: text(f.description),
       button: text(f.button),
+      product: text(f.product),
       image: text(f.image),
       sponsors: Array.isArray(f.sponsors) ? f.sponsors.map(text).filter((s) => s.trim()).slice(0, FESTIVAL_SPONSORS_MAX) : [],
     }))

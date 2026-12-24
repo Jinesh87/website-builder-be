@@ -20,6 +20,7 @@ const festivalsSchema = Joi.object({
         name: Joi.string().trim().min(1).max(120).required(),
         description: Joi.string().trim().max(300).allow("").required(),
         button: Joi.string().trim().max(40).allow("").required(),
+        product: Joi.string().trim().max(200).allow("").default(""),
         image: Joi.string()
           .trim()
           .max(2048)

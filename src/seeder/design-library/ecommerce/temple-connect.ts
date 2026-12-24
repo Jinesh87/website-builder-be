@@ -1,4 +1,5 @@
 import type { TempleSchedule } from "../../../modules/temple-schedule/temple-schedule.types.js";
+import { festivalSevaFor } from "./temple-connect.festival-sevas.js";
 import type { TempleFestival, TempleProgramme } from "../../../modules/temple-schedule/temple-content.types.js";
 import type { ThemeSettings } from "../../../modules/websites/types/site-content.types.js";
 import type { TemplatePage, TemplateSection } from "../../../modules/websites/types/template.types.js";
@@ -59,7 +60,9 @@ const TEMPLE_SCHEDULE: TempleSchedule = {
 };
 
 /** A festival of the starting calendar; photo and sponsors are optional (admin → Festivals). */
-const fest = (date: string, name: string, description: string, button: string, image = "", sponsors: string[] = []): TempleFestival => ({ date, name, description, button, image, sponsors });
+const fest = (date: string, name: string, description: string, button: string, image = "", sponsors: string[] = []): TempleFestival => ({
+  date, name, description, button, product: festivalSevaFor(name), image, sponsors,
+});
 
 /** Starting festival calendar (the demo's); the temple edits it in admin → Festivals. */
 const TEMPLE_FESTIVALS: TempleFestival[] = [

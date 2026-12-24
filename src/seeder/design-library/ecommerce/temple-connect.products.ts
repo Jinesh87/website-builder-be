@@ -3,6 +3,7 @@
  * temple website starts with. Prices and lists are samples from the Temple Connect demo; the temple sets its own.
  */
 import type { TemplateSampleProduct, TemplateShopDefaults } from "../templates.js";
+import { FESTIVAL_SEVAS, sevaProduct } from "./temple-connect.festival-sevas.js";
 import { templeIconSvg, type TempleIcon } from "./temple-connect.icons.js";
 
 export const POOJA_GROUP = "Poojas & Seva";
@@ -58,6 +59,7 @@ export const TEMPLE_SHOP_DEFAULTS: TemplateShopDefaults = {
     pooja("Chuttuvilakku", "Special poojas", 2500, "All lamps around the temple lit in your name."),
     pooja("Udayasthamana Pooja", "Special poojas", 15000, "Full day of poojas from dawn to dusk."),
     pooja("Annadanam (one day)", "Festival sevas", 5001, "Sponsor the noon meal for devotees."),
+    ...FESTIVAL_SEVAS.map((s) => sevaProduct(s, image("diya"))),
     item("Prasadam kit", "Prasadam", 251, "pouch", "Kumkum, chandanam, bhasmam and dried flowers from the sreekovil."),
     item("Aravana-style payasam (2 tins)", "Prasadam", 320, "tin", "Sealed jaggery payasam prepared in the temple kitchen."),
     item("Brass nilavilakku, 12 in", "Lamps & brass", 1850, "lamp", "Five-wick Kerala lamp, hand-polished brass."),

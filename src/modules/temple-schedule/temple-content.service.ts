@@ -50,6 +50,7 @@ export const templeContentService = {
         name: f.name.trim(),
         description: f.description.trim(),
         button: f.button.trim(),
+        product: (f.product ?? "").trim(),
         image: (f.image ?? "").trim(),
         sponsors: (f.sponsors ?? []).map((s) => s.trim()).filter(Boolean),
       }))
