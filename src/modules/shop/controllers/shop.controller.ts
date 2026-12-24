@@ -69,7 +69,7 @@ export class ShopController {
 
   deleteCategory = async (req: Request<CategoryParams>, res: Response, next: NextFunction) => {
     try {
-      await shopService.deleteCategory(req.params.id, req.params.categoryId, req.user!);
+      await shopService.deleteCategory(req.params.id, req.params.categoryId, req.user!, req.query.withProducts === "true");
       res.status(204).end();
     } catch (error) {
       next(error);
