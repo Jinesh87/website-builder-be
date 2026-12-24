@@ -44,6 +44,8 @@ export type SiteLanguageSettings = {
   translateMenu: boolean;
   /** Ask browsers not to offer their own translation popup; the site has its language button. */
   blockBrowserTranslate: boolean;
+  /** Translate shop products (names, descriptions, categories, option values) on translated pages. */
+  translateProducts: boolean;
 };
 
 /** A page (or the header and footer) whose text can be translated. */

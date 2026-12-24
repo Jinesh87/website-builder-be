@@ -19,6 +19,8 @@ model SiteLanguageConfig {
   translateMenu  Boolean   @default(true)
   /// Ask browsers (Chrome, Edge) not to offer their own "Translate this page" popup.
   blockBrowserTranslate Boolean @default(true)
+  /// Translate shop products (names, descriptions, categories, option values) on translated pages.
+  translateProducts Boolean @default(false)
   /// IDLE | RUNNING | READY | FAILED
   status         String    @default("IDLE") @db.VarChar(16)
   error          String?   @db.VarChar(300)

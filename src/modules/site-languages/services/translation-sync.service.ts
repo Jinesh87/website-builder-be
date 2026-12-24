@@ -8,6 +8,7 @@ import { translateTexts } from "./openai-translate.js";
 import { mergeScopes, savedScope, textsInScope, type TranslateScope } from "./translate-scope.js";
 import { FILLED_CONTENT_FIELDS, siteTextGroups } from "./site-text-groups.js";
 import { textHash } from "./translatable-text.js";
+import { productTextsIfOn } from "./product-translation.js";
 
 /**
  * Translates a website's live text (every page, or the pages asked for) into each of its extra
@@ -48,6 +49,7 @@ class TranslationSyncService {
         autoTranslate: true,
         translateAll: true,
         translatePages: true,
+        translateProducts: true,
         website: { select: { client: { select: { languagesFeatureEnabled: true } } } },
       },
     });
@@ -68,7 +70,7 @@ class TranslationSyncService {
         businessName: true,
         liveVersion: { select: { snapshot: true } },
         client: { select: { languagesFeatureEnabled: true } },
-        languageConfig: { select: { mainLanguage: true, languages: true, translateMenu: true } },
+        languageConfig: { select: { mainLanguage: true, languages: true, translateMenu: true, translateProducts: true } },
         ...FILLED_CONTENT_FIELDS,
       },
     });
@@ -82,6 +84,7 @@ class TranslationSyncService {
         ...website,
         snapshot: website.liveVersion.snapshot,
         translateMenu: config.translateMenu,
+        productTexts: await productTextsIfOn(websiteId, config.translateProducts),
       });
       const texts = textsInScope(groups, scope);
       const hashes = new Map(texts.map((text) => [text, textHash(text)]));

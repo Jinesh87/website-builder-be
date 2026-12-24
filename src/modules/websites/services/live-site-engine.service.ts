@@ -28,6 +28,7 @@ import { festivalBodyTags } from "../../festivals/live-site-festival.js";
 import { offerBodyTags } from "../../offers/live-site-offers.js";
 import { nextSaleChange } from "../../offers/offer-sale.js";
 import { liveLanguagePrefixes, resolveLiveLanguage } from "./live-site-languages.js";
+import { productTranslator, translateProductList } from "../../site-languages/services/product-translation.js";
 import type { Section } from "../types/site-content.types.js";
 import { shopPage } from "../ai/shop-pages.js";
 import { toPlainText } from "../../../common/utils/rich-text.js";
@@ -833,6 +834,11 @@ Sitemap: ${domain}/sitemap.xml
       shopOpen && targetPage.sections.some((section) => section.type === "product_detail")
         ? await shopDeliveryService.publicRule(website.id)
         : undefined;
+    // Translated pages show the shop's products in the page's language when the owner turned that on. Option
+    // values stay as typed here: product pages carry them in the address (?Size=M).
+    const shownProducts = resolved.productSlug ? [activeProduct!] : paged ? paged.products : detailFallback ? [detailFallback] : [];
+    const productT = language.translated && shopOpen ? await productTranslator(website.id, language.code, [...shownProducts.filter(Boolean), ...picked]) : null;
+    const inPageLanguage = (list: PublicShopProduct[]) => (productT ? translateProductList(list, productT, false) : list);
     const shop: ShopRender | undefined = shopOpen
       ? {
           websiteId: website.id,
@@ -844,10 +850,10 @@ Sitemap: ${domain}/sitemap.xml
           cancelUntilStatus,
           returnGuidelines,
           ...(delivery ? { delivery } : {}),
-          products: resolved.productSlug ? [activeProduct!] : paged ? paged.products : detailFallback ? [detailFallback] : [],
+          products: inPageLanguage(shownProducts),
           ...(resolved.productSlug ? { productSlug: resolved.productSlug, coupons: productCoupons } : {}),
           ...(paged ? { list: paged.list } : {}),
-          ...(picked.length > 0 ? { picked } : {}),
+          ...(picked.length > 0 ? { picked: inPageLanguage(picked) } : {}),
           ...(Object.keys(selection).length > 0 ? { selection } : {}),
           ...(ticketsOpen ? { supportTickets: true as const } : {}),
           live: true,

@@ -5,19 +5,24 @@
  */
 import type { NextFunction, Request, Response } from "express";
 import { shopPublicCatalogService } from "../services/shop-public-catalog.service.js";
+import { productsInLanguage } from "../../site-languages/services/product-translation.js";
 
-type Query = { group?: string; categories?: string; ids?: string; slug?: string; limit?: string; order?: string };
+/** `lang`: the page's language; a translated page gets the products in it (Languages → "Translate shop products"). */
+type Query = { group?: string; categories?: string; ids?: string; slug?: string; limit?: string; order?: string; lang?: string };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function listPublicProducts(req: Request<{ websiteId: string }, unknown, unknown, Query>, res: Response, next: NextFunction) {
   try {
     const settings = await shopPublicCatalogService.settings(req.params.websiteId);
+    const lang = String(req.query.lang ?? "").trim().slice(0, 10);
+    // The shop script picks choices from this same data, so option values (e.g. Birth star) are translated too.
+    const inLanguage = (list: Awaited<ReturnType<typeof shopPublicCatalogService.forRow>>) => productsInLanguage(req.params.websiteId, lang, list, true);
     const slug = String(req.query.slug ?? "").trim().slice(0, 200);
     if (slug) {
       const product = settings ? await shopPublicCatalogService.bySlug(req.params.websiteId, slug, settings) : null;
       res.setHeader("Cache-Control", "public, max-age=30");
-      res.json({ products: product ? [product] : [] });
+      res.json({ products: product ? await inLanguage([product]) : [] });
       return;
     }
     const group = String(req.query.group ?? "").slice(0, 80);
@@ -41,7 +46,7 @@ export async function listPublicProducts(req: Request<{ websiteId: string }, unk
           req.query.order === "added" ? "added" : "name",
         ) : [];
     res.setHeader("Cache-Control", "public, max-age=30");
-    res.json({ products });
+    res.json({ products: await inLanguage(products) });
   } catch (error) {
     next(error);
   }

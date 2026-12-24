@@ -5,6 +5,7 @@ import { schoolFilledContent } from "../../school/school-translation.js";
 import { templeFilledContent } from "../../temple-schedule/temple-translation.js";
 import type { PublishSnapshot } from "../../websites/types/website.types.js";
 import { collectTranslatableGroups, HEADER_FOOTER_KEY, textGroup, type TextGroup } from "./translatable-text.js";
+import { SHOP_PRODUCTS_KEY, SHOP_PRODUCTS_NAME } from "./product-translation.js";
 
 /** Key of a temple's admin content (schedule, festivals, programmes) among the Languages page's groups. */
 export const TEMPLE_CONTENT_KEY = "temple-content";
@@ -21,6 +22,8 @@ export type SiteTextSource = {
   jewelleryCollections?: unknown;
   jewelleryPortfolio?: unknown;
   schoolContent?: unknown;
+  /** Shop product words (Languages → "Translate shop products"); absent or [] when that is off. */
+  productTexts?: string[];
 };
 
 /** The website fields `SiteTextSource` reads besides the snapshot, for a Prisma select. */
@@ -98,5 +101,6 @@ export function siteTextGroups(source: SiteTextSource): TextGroup[] {
     const shown = [...new Set(withContent.flatMap((group) => content.textsShownIn(markupOf(group.key))))];
     return shown.length ? [textGroup(content.key, content.name, shown)] : [];
   });
-  return [...withContent, ...rows];
+  const products = source.productTexts?.length ? [textGroup(SHOP_PRODUCTS_KEY, SHOP_PRODUCTS_NAME, source.productTexts)] : [];
+  return [...withContent, ...rows, ...products];
 }
