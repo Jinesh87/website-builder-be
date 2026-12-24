@@ -70,6 +70,8 @@ export type ShopProductInput = ProductSeoInput & {
   returnsEnabled?: boolean;
   /** False for course fees, workshop seats and other things nobody delivers. Defaults to true. */
   needsDelivery?: boolean;
+  /** Temple booking forms offer "every month" (donations also "every year") for this product. Defaults to false. */
+  repeatBooking?: boolean;
   /** Details table rows (label → value); omit to keep the saved ones. */
   details?: ProductDetail[];
   /** "veg" / "nonveg" food mark; null or empty clears it. */
@@ -187,6 +189,8 @@ export type ShopProductView = ProductSeoFields & {
   returnsEnabled: boolean;
   /** False: nothing to deliver, so a cart of only these needs no address. */
   needsDelivery: boolean;
+  /** Temple booking forms offer "every month" / "every year" for it. */
+  repeatBooking: boolean;
   details: ProductDetail[];
   /** Null = use the shop default return window. */
   returnDays: number | null;
@@ -215,6 +219,8 @@ export type PublicShopVariant = {
 
 export type PublicShopProduct = {
   id: string;
+  /** Present when the booking form may offer "every month" / "every year". */
+  repeatBooking?: true;
   name: string;
   slug: string;
   description: string | null;

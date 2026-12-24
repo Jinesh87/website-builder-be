@@ -165,6 +165,7 @@ export const shopProductSchema = Joi.object({
   priceIncludesGst: Joi.boolean().allow(null).optional(),
   returnsEnabled: Joi.boolean().optional(),
   needsDelivery: Joi.boolean().optional(),
+  repeatBooking: Joi.boolean().optional(),
   priceMode: Joi.string().valid(...PRICE_MODES).allow(null, "").optional(),
   details: Joi.array()
     .items(Joi.object({ label: Joi.string().trim().max(PRODUCT_DETAIL_LABEL_MAX).allow(""), value: Joi.string().trim().max(PRODUCT_DETAIL_VALUE_MAX).allow("") }))

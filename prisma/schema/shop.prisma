@@ -60,6 +60,8 @@ model Product {
   returnDays     Int?
   /// False for things nobody delivers (course fees, workshop seats): a cart of only these skips the address and delivery charge.
   needsDelivery  Boolean @default(true)
+  /// Temple booking forms: the devotee may book this every month (and donations every year too). Off by default.
+  repeatBooking  Boolean @default(false)
   /// Food mark for grocery and restaurant shops: "veg" or "nonveg". Null = not food / not shown.
   diet           String?  @db.VarChar(10)
   /// Product details shown as a table on the product page (Jewellery Brand: metal, purity, gemstone, weight…).

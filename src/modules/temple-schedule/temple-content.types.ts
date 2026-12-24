@@ -7,10 +7,14 @@
 export type TempleFestival = {
   /** Calendar date, YYYY-MM-DD. Past festivals leave the site by themselves. */
   date: string;
+  /** Other days of the festival (YYYY-MM-DD, any order, need not be in a row); empty = one day. Devotees sponsor any of its days. */
+  moreDays?: string[];
   name: string;
   description: string;
   /** Button text, e.g. "Sponsor ₹5,001". Empty hides the button. */
   button: string;
+  /** Festival sevas product the button opens in the booking form, by name, e.g. "Makaravilakku sponsorship"; "" = just the group. */
+  product?: string;
   /** Optional photo of the festival (media library URL); "" = none. */
   image: string;
   /** Who sponsors it, one name per entry, e.g. "Day 1 – Sri Raman & family". Empty = no sponsor line. */
@@ -59,9 +63,11 @@ export function readTempleFestivals(value: unknown): TempleFestival[] | null {
   return objects(value)
     .map((f) => ({
       date: text(f.date),
+      moreDays: festivalDays(text(f.date), f.moreDays),
       name: text(f.name),
       description: text(f.description),
       button: text(f.button),
+      product: text(f.product),
       image: text(f.image),
       sponsors: Array.isArray(f.sponsors) ? f.sponsors.map(text).filter((s) => s.trim()).slice(0, FESTIVAL_SPONSORS_MAX) : [],
     }))
@@ -96,9 +102,24 @@ function readOffline(value: unknown): Record<string, number> {
   return out;
 }
 
+export const FESTIVAL_DAYS_MAX = 30;
+
+/** A festival's other days: real dates, not the first day, no repeats, earliest first, at most 30. */
+export function festivalDays(date: string, value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const ok = value.map((v) => (typeof v === "string" ? v.trim() : "")).filter((v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && v !== date);
+  return [...new Set(ok)].sort().slice(0, FESTIVAL_DAYS_MAX);
+}
+
+/** The festival's latest day: it stays on the site until then. */
+export function lastFestivalDay(f: { date: string; moreDays?: string[] }): string {
+  return [f.date, ...(f.moreDays ?? [])].sort().at(-1) ?? f.date;
+}
+
 /** Festivals from today on (India time), earliest first. */
 export function upcomingFestivals(festivals: TempleFestival[], today = indiaToday()): TempleFestival[] {
-  return festivals.filter((f) => f.date >= today).sort((a, b) => a.date.localeCompare(b.date));
+  // A festival of several days stays until its last day has passed.
+  return festivals.filter((f) => lastFestivalDay(f) >= today).sort((a, b) => a.date.localeCompare(b.date));
 }
 
 export function indiaToday(now = new Date()): string {

@@ -5,7 +5,7 @@ import type { Prisma } from "../../generated/prisma/client.js";
 import { purgeWebsitePages } from "../websites/services/purge-website-pages.js";
 import { translationSyncService } from "../site-languages/services/translation-sync.service.js";
 import { scopeFor } from "../websites/services/website.service.js";
-import { readTempleFestivals, readTempleProgrammes, type TempleFestival, type TempleProgramme } from "./temple-content.types.js";
+import { readTempleFestivals, readTempleProgrammes, type TempleFestival, type TempleProgramme, festivalDays } from "./temple-content.types.js";
 import { programmeProgress, type ProgrammeProgress } from "./temple-programme-progress.js";
 import { programmeReport, type ProgrammeReport } from "./temple-programme-report.js";
 
@@ -47,9 +47,11 @@ export const templeContentService = {
     const festivals = input
       .map((f) => ({
         date: f.date,
+        moreDays: festivalDays(f.date, f.moreDays),
         name: f.name.trim(),
         description: f.description.trim(),
         button: f.button.trim(),
+        product: (f.product ?? "").trim(),
         image: (f.image ?? "").trim(),
         sponsors: (f.sponsors ?? []).map((s) => s.trim()).filter(Boolean),
       }))

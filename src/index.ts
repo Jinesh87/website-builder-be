@@ -9,6 +9,7 @@ import { seedSuperAdmin } from "./seeder/seed-super-admin.js";
 import { refreshTempleLivePages } from "./seeder/refresh-temple-live-pages.js";
 import { upgradeTempleCopies } from "./seeder/upgrade-temple-copies.js";
 import { upgradeTempleWebsites } from "./seeder/upgrade-temple-websites.js";
+import { upgradeTempleFestivalSevas } from "./seeder/upgrade-temple-festival-sevas.js";
 import { upgradeInstituteSites } from "./modules/institute/institute-upgrade.js";
 import { ensureAiUsageTable } from "./modules/admin-ai-usage/services/ai-usage.service.js";
 import { domainChecker } from "./modules/domains/services/domain-checker.js";
@@ -19,6 +20,7 @@ import { hostingBillingWorker } from "./modules/hosting/services/hosting-billing
 import { websiteBackupWorker } from "./modules/websites/services/website-backup.worker.js";
 import { shopRazorpayTokenWorker } from "./modules/shop/services/shop-razorpay-token.worker.js";
 import { appointmentReminderWorker } from "./modules/appointments/appointment-reminder.worker.js";
+import { poojaReminderWorker } from "./modules/pooja-subscriptions/pooja-reminder.worker.js";
 import { chatCleanupWorker } from "./modules/chatbot/services/chat-cleanup.worker.js";
 import { sweepUploadTemp } from "./common/middleware/receive-file.js";
 import { newsletterSendWorker } from "./modules/newsletter/newsletter-send.worker.js";
@@ -37,6 +39,7 @@ async function bootstrap() {
   await ensureTemplateStudio();
   await upgradeTempleCopies();
   await upgradeTempleWebsites();
+  await upgradeTempleFestivalSevas();
   await refreshTempleLivePages();
   await upgradeInstituteSites();
 
@@ -51,6 +54,7 @@ async function bootstrap() {
   websiteBackupWorker.start();
   shopRazorpayTokenWorker.start();
   appointmentReminderWorker.start();
+  poojaReminderWorker.start();
   chatCleanupWorker.start();
   newsletterSendWorker.start();
   stockAlertWorker.start();
@@ -72,6 +76,7 @@ async function bootstrap() {
     websiteBackupWorker.stop();
     shopRazorpayTokenWorker.stop();
     appointmentReminderWorker.stop();
+    poojaReminderWorker.stop();
     chatCleanupWorker.stop();
     newsletterSendWorker.stop();
     stockAlertWorker.stop();
