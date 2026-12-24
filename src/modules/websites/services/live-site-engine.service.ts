@@ -1056,7 +1056,7 @@ Sitemap: ${domain}/sitemap.xml
       const festivalTags = await festivalBodyTags(website.id);
       const offerTags = prefixLocalHrefs(await offerBodyTags(website.id, { primary: primaryColor }), `${basePath}${language.prefix}`);
       const html = `<!DOCTYPE html>
-<html lang="${htmlLang}">
+<html lang="${htmlLang}"${language.noBrowserTranslate ? ' translate="no" class="notranslate"' : ""}>
   <head>
     ${seoHead}
     ${language.headTags(domain, publicPath)}
@@ -1084,7 +1084,7 @@ Sitemap: ${domain}/sitemap.xml
     }
 
     const fullHtml = `<!DOCTYPE html>
-<html lang="${htmlLang}">
+<html lang="${htmlLang}"${language.noBrowserTranslate ? ' translate="no" class="notranslate"' : ""}>
   <head>
     ${seoHead}
 

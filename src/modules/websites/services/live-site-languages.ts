@@ -14,6 +14,8 @@ export type LiveLanguage = {
   translated: boolean;
   /** The page path without the language prefix. */
   slug: string;
+  /** Ask browsers not to offer their own translation (`translate="no"` on <html>, plus a meta tag in headTags). */
+  noBrowserTranslate: boolean;
   /** The published content, translated into this language where translations exist. */
   snapshot: PublishSnapshot;
   /** hreflang links, so search engines know the page's other languages. */
@@ -40,6 +42,7 @@ async function liveLanguages(websiteId: string) {
       languages: true,
       defaultLanguage: true,
       translateMenu: true,
+      blockBrowserTranslate: true,
       website: { select: { client: { select: { languagesFeatureEnabled: true } } } },
     },
   });
@@ -50,6 +53,7 @@ async function liveLanguages(websiteId: string) {
     languages,
     first: main ? defaultLanguageOf(main, languages, config.defaultLanguage) : undefined,
     translateMenu: config?.translateMenu ?? true,
+    blockBrowserTranslate: config?.blockBrowserTranslate ?? true,
   };
 }
 
@@ -69,7 +73,16 @@ export async function resolveLiveLanguage(websiteId: string, path: string, snaps
   const main = site.main ?? snapshot.site?.language ?? "en";
   const languages = site.languages;
   if (!languages.length) {
-    return { code: main, prefix: "", translated: false, slug: path, snapshot, headTags: () => "", switcher: () => "" };
+    return {
+      code: main,
+      prefix: "",
+      translated: false,
+      noBrowserTranslate: false,
+      slug: path,
+      snapshot,
+      headTags: () => "",
+      switcher: () => "",
+    };
   }
 
   const all = [main, ...languages];
@@ -94,10 +107,13 @@ export async function resolveLiveLanguage(websiteId: string, path: string, snaps
     code,
     prefix,
     translated: code !== main,
+    noBrowserTranslate: site.blockBrowserTranslate,
     slug,
     snapshot: translated,
     headTags: (origin, pagePath) =>
       [
+        // Chrome reads the meta tag; Edge and others the translate="no" on <html> (see the engine).
+        ...(site.blockBrowserTranslate ? ['<meta name="google" content="notranslate" />'] : []),
         ...all.map(
           (language) =>
             `<link rel="alternate" hreflang="${language}" href="${escapeHtml(`${origin}${pathIn(prefixOf(language), pagePath)}`)}" />`,

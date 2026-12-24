@@ -25,6 +25,7 @@ const DEFAULT_SETTINGS: SiteLanguageSettings = {
   translateAll: true,
   translatePages: [],
   translateMenu: true,
+  blockBrowserTranslate: true,
 };
 
 /** The live site's text by page, or [] before the first publish. */
@@ -36,9 +37,18 @@ type StoredSettings = Omit<SiteLanguageSettings, "defaultLanguage"> & { defaultL
 
 function settingsOf(config: StoredSettings | null): SiteLanguageSettings {
   if (!config) return DEFAULT_SETTINGS;
-  const { mainLanguage, languages, autoTranslate, translateAll, translatePages, translateMenu } = config;
+  const { mainLanguage, languages, autoTranslate, translateAll, translatePages, translateMenu, blockBrowserTranslate } = config;
   const defaultLanguage = defaultLanguageOf(mainLanguage, languages, config.defaultLanguage);
-  return { mainLanguage, languages, defaultLanguage, autoTranslate, translateAll, translatePages, translateMenu };
+  return {
+    mainLanguage,
+    languages,
+    defaultLanguage,
+    autoTranslate,
+    translateAll,
+    translatePages,
+    translateMenu,
+    blockBrowserTranslate,
+  };
 }
 
 function pageProgress(groups: TextGroup[], done: Set<string>): PageProgress[] {
@@ -112,6 +122,7 @@ class SiteLanguagesService {
       translateAll: input.translateAll,
       translatePages: [...new Set(input.translatePages)],
       translateMenu: input.translateMenu,
+      blockBrowserTranslate: input.blockBrowserTranslate,
     };
     await prisma.siteLanguageConfig.upsert({
       where: { websiteId },
