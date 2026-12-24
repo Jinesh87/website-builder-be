@@ -1,5 +1,5 @@
 /**
- * Temple Connect About page, Temple administration: a round photo on each member card (sheet 4.6), starting as a
+ * Temple Connect About page, Temple administration: a square photo above the name on each member card (sheet 4.6), starting as a
  * plain person outline until the temple sends real photos. Each photo is an editable picture, so the owner uploads
  * or changes it in the editor, and a card copied with "Add a copy below" brings its own photo spot.
  */
@@ -7,7 +7,18 @@ type Slot = { key: string; kind: string; url: string; alt?: string };
 type Data = { html?: string; css?: string; scope?: string; mediaSlots?: Slot[] };
 
 const PHOTO_CSS = (scope: string) =>
-  `\n.wb-site .${scope} .pill3 .person{display:block;width:88px;height:88px;border-radius:50%;object-fit:cover;margin:0 0 14px;border:2px solid #e7dac3;background:#f3e9d8}`;
+  `\n.wb-site .${scope} .pill3 .person{display:block;width:100%;height:auto;aspect-ratio:1/1;border-radius:10px;object-fit:cover;margin:0 0 14px;border:1px solid #e7dac3;background:#f3e9d8}`;
+/** The first design's round 88px photo rule. */
+const ROUND_PHOTO = /\n\.wb-site \.(wbi-[a-z0-9]+) \.pill3 \.person\{display:block;width:88px;height:88px;border-radius:50%;[^}]*\}/;
+
+/** The administration block with square photos instead of the first round ones; null when nothing to change. */
+export function withSquarePhotos<T extends { data?: unknown }>(s: T): T | null {
+  const data = (s.data ?? {}) as Data;
+  const css = data.css ?? "";
+  const round = ROUND_PHOTO.exec(css);
+  if (!round) return null;
+  return { ...s, data: { ...data, css: css.replace(round[0], PHOTO_CSS(round[1]!)) } };
+}
 
 /** The administration block with a photo on every card; null when it isn't that block or already has photos. */
 export function withAdminPhotos<T extends { data?: unknown }>(s: T, assets: string): T | null {

@@ -12,7 +12,7 @@ import { upgradeAboutSections } from "./design-library/ecommerce/temple-connect.
  * the same way, so the site shows no "unpublished changes" and visitors see it at once. Blocks the owner rebuilt are
  * left alone (see temple-connect.about.ts). Bump the name to run again after a change here.
  */
-const UPGRADE_NAME = "temple-websites-upgrade:2026-12-23-about-v6";
+const UPGRADE_NAME = "temple-websites-upgrade:2026-12-24-about-v7";
 const ASSETS = `${env.FRONTEND_URL}/template-assets/temple-connect`;
 const TEMPLE_MARK = "data-wb-schedule-darshan";
 

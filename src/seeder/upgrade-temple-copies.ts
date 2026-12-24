@@ -11,7 +11,7 @@ import { upgradeAboutSections } from "./design-library/ecommerce/temple-connect.
  * designed in) get the template's newer features once: the home banner slider and the About page of the requirement sheet ("Our history", no customs or timings, four administrators).
  * Websites already made from a template are left to their owners. Bump the name to run again after a change here.
  */
-const UPGRADE_NAME = "temple-copies-upgrade:2026-12-23-about-v6";
+const UPGRADE_NAME = "temple-copies-upgrade:2026-12-24-about-v7";
 const ASSETS = `${env.FRONTEND_URL}/template-assets/temple-connect`;
 const TEMPLE_MARK = "data-wb-schedule-darshan";
 
