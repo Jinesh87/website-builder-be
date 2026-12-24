@@ -88,7 +88,8 @@ export function fillTempleFestivals(
       const p = parts(f.date);
       card.attr("data-wb-festival-date", f.date);
       // Several days: the page keeps the card until the last day, and Sponsor offers each day.
-      if (f.endDate) card.attr("data-wb-festival-end", f.endDate);
+      const days = [f.date, ...(f.moreDays ?? [])].sort();
+      if (days.length > 1) card.attr("data-wb-festival-days", days.join(","));
       card.find("[data-wb-festival-day]").text(String(p.d));
       card.find("[data-wb-festival-month]").text(monthLabel(f.date, language));
       card.find("[data-wb-festival-name]").text(t(f.name));

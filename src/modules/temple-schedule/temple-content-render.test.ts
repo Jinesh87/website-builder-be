@@ -44,7 +44,7 @@ test("programmes fill title, bar width and figures", () => {
 test("readTempleFestivals keeps only dated entries and is null for non-temple sites", () => {
   assert.equal(readTempleFestivals(null), null);
   assert.deepEqual(readTempleFestivals([{ date: "bad", name: "x" }, { date: "2027-01-01", name: "New year" }]), [
-    { date: "2027-01-01", endDate: "", name: "New year", description: "", button: "", product: "", image: "", sponsors: [] },
+    { date: "2027-01-01", moreDays: [], name: "New year", description: "", button: "", product: "", image: "", sponsors: [] },
   ]);
 });
 
