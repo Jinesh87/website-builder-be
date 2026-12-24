@@ -40,6 +40,8 @@ export type SiteLanguageSettings = {
   translateAll: boolean;
   /** Page ids, plus "header-footer". */
   translatePages: string[];
+  /** Translate the header's menu links; off keeps them in the written-in language everywhere. */
+  translateMenu: boolean;
 };
 
 /** A page (or the header and footer) whose text can be translated. */

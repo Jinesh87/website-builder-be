@@ -39,12 +39,18 @@ async function liveLanguages(websiteId: string) {
       mainLanguage: true,
       languages: true,
       defaultLanguage: true,
+      translateMenu: true,
       website: { select: { client: { select: { languagesFeatureEnabled: true } } } },
     },
   });
   const languages = config?.website.client.languagesFeatureEnabled ? config.languages : [];
   const main = config?.mainLanguage;
-  return { main, languages, first: main ? defaultLanguageOf(main, languages, config.defaultLanguage) : undefined };
+  return {
+    main,
+    languages,
+    first: main ? defaultLanguageOf(main, languages, config.defaultLanguage) : undefined,
+    translateMenu: config?.translateMenu ?? true,
+  };
 }
 
 /** URL prefixes of every language a live site is shown in: "" for the default language, then "/hi" and so on. */
@@ -78,7 +84,9 @@ export async function resolveLiveLanguage(websiteId: string, path: string, snaps
   let translated = snapshot;
   if (code !== main) {
     const rows = await prisma.siteTranslation.findMany({ where: { websiteId, language: code }, select: { source: true, text: true } });
-    translated = applyTranslations(snapshot, new Map(rows.map((row) => [row.source, row.text])));
+    translated = applyTranslations(snapshot, new Map(rows.map((row) => [row.source, row.text])), {
+      translateMenu: site.translateMenu,
+    });
   }
 
   const prefixOf = (language: string) => (language === opening ? "" : `/${language}`);

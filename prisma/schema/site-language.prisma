@@ -15,6 +15,8 @@ model SiteLanguageConfig {
   translateAll   Boolean   @default(true)
   /// Page ids to translate, plus "header-footer" for the site's header and footer.
   translatePages String[]  @default([])
+  /// Translate the header's menu links; when false they keep the written-in words in every language.
+  translateMenu  Boolean   @default(true)
   /// IDLE | RUNNING | READY | FAILED
   status         String    @default("IDLE") @db.VarChar(16)
   error          String?   @db.VarChar(300)

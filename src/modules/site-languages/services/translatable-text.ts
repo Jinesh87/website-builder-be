@@ -37,13 +37,26 @@ function encodeText(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\u00a0/g, "&nbsp;");
 }
 
-/** Translates the text between the tags of raw markup (imported HTML), leaving tags, scripts and styles alone. */
-function mapHtmlText(html: string, visit: (text: string) => string): string {
+/**
+ * Translates the text between the tags of raw markup (imported HTML), leaving tags, scripts and styles alone.
+ * `keepMenu` leaves an imported header's menu as written: the text inside its `<nav>`, or inside its `<ul>`
+ * lists when it has no `<nav>`.
+ */
+function mapHtmlText(html: string, visit: (text: string) => string, keepMenu = false): string {
   const parts = html.split(/(<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<!--[\s\S]*?-->|<[^>]*>)/i);
+  const menuTag = !keepMenu ? null : /<nav\b/i.test(html) ? "nav" : "ul";
+  const opens = menuTag && new RegExp(`^<${menuTag}\\b`, "i");
+  const closes = menuTag && new RegExp(`^</${menuTag}\\s*>`, "i");
+  let inMenu = 0;
   return parts
     .map((part, index) => {
       // Odd parts are the tags and blocks matched by the split.
-      if (index % 2 === 1 || !part.trim()) return part;
+      if (index % 2 === 1) {
+        if (opens && opens.test(part)) inMenu += 1;
+        else if (closes && closes.test(part)) inMenu = Math.max(0, inMenu - 1);
+        return part;
+      }
+      if (inMenu > 0 || !part.trim()) return part;
       const text = decodeEntities(part).replace(/\s+/g, " ").trim();
       if (!translatable(text)) return part;
       const translated = visit(text);
@@ -75,6 +88,35 @@ function mapText(value: unknown, visit: (text: string) => string): unknown {
   return value;
 }
 
+/** What a translation leaves out. */
+export type TextOptions = {
+  /** Translate the header's menu links; off keeps them in the written-in language. */
+  translateMenu: boolean;
+};
+
+const ALL_TEXT: TextOptions = { translateMenu: true };
+
+/** Imported header markup with its menu left as written. */
+function mapImportedHeader(value: unknown, visit: (text: string) => string): unknown {
+  const imported = value as Record<string, unknown> | undefined;
+  if (!imported || typeof imported.html !== "string") return mapText(value, visit);
+  // The empty html keeps `texts` skipped (see skipKey); the real markup is mapped on its own.
+  const rest = mapText({ ...imported, html: "" }, visit) as Record<string, unknown>;
+  return { ...rest, html: mapHtmlText(imported.html, visit, true) };
+}
+
+/** The site header's text; with `translateMenu` off its menu links stay as written (builder and imported). */
+function mapHeader(header: PublishSnapshot["header"], visit: (text: string) => string, options: TextOptions) {
+  if (options.translateMenu || !header || typeof header !== "object") return mapText(header, visit) as PublishSnapshot["header"];
+  const { menu, imported, importedHidden, ...rest } = header;
+  return {
+    ...(mapText(rest, visit) as object),
+    menu,
+    ...(imported !== undefined ? { imported: mapImportedHeader(imported, visit) } : {}),
+    ...(importedHidden !== undefined ? { importedHidden: mapImportedHeader(importedHidden, visit) } : {}),
+  } as PublishSnapshot["header"];
+}
+
 type SnapshotPage = PublishSnapshot["pages"][number];
 
 function mapPage(page: SnapshotPage, visit: (text: string) => string): SnapshotPage {
@@ -89,14 +131,14 @@ function mapPage(page: SnapshotPage, visit: (text: string) => string): SnapshotP
 }
 
 /** Every distinct visitor-facing string of a published site, in page order: pages, then header and footer. */
-export function collectTranslatable(snapshot: PublishSnapshot): string[] {
+export function collectTranslatable(snapshot: PublishSnapshot, options: TextOptions = ALL_TEXT): string[] {
   const found = new Set<string>();
   const visit = (text: string) => {
     if (found.size < MAX_TEXTS) found.add(text);
     return text;
   };
   for (const page of snapshot.pages) mapPage(page, visit);
-  mapText(snapshot.header, visit);
+  mapHeader(snapshot.header, visit, options);
   mapText(snapshot.footer, visit);
   return [...found];
 }
@@ -110,8 +152,8 @@ export type TextGroup = { key: string; name: string; texts: string[] };
  * The same strings as `collectTranslatable`, grouped by where they appear: each page, then the
  * header and footer. A string on two pages is listed under both.
  */
-export function collectTranslatableGroups(snapshot: PublishSnapshot): TextGroup[] {
-  const allowed = new Set(collectTranslatable(snapshot));
+export function collectTranslatableGroups(snapshot: PublishSnapshot, options: TextOptions = ALL_TEXT): TextGroup[] {
+  const allowed = new Set(collectTranslatable(snapshot, options));
   const group = (key: string, name: string, collect: (visit: (text: string) => string) => void): TextGroup => {
     const found = new Set<string>();
     collect((text) => {
@@ -123,20 +165,24 @@ export function collectTranslatableGroups(snapshot: PublishSnapshot): TextGroup[
   return [
     ...snapshot.pages.map((page) => group(page.id, page.name, (visit) => mapPage(page, visit))),
     group(HEADER_FOOTER_KEY, "Header & footer", (visit) => {
-      mapText(snapshot.header, visit);
+      mapHeader(snapshot.header, visit, options);
       mapText(snapshot.footer, visit);
     }),
   ];
 }
 
 /** The snapshot with every string that has a translation replaced; the rest stays in the main language. */
-export function applyTranslations(snapshot: PublishSnapshot, translations: Map<string, string>): PublishSnapshot {
+export function applyTranslations(
+  snapshot: PublishSnapshot,
+  translations: Map<string, string>,
+  options: TextOptions = ALL_TEXT,
+): PublishSnapshot {
   if (!translations.size) return snapshot;
   const visit = (text: string) => translations.get(text) ?? text;
   return {
     ...snapshot,
     pages: snapshot.pages.map((page) => mapPage(page, visit)),
-    header: mapText(snapshot.header, visit) as PublishSnapshot["header"],
+    header: mapHeader(snapshot.header, visit, options),
     footer: mapText(snapshot.footer, visit) as PublishSnapshot["footer"],
   };
 }

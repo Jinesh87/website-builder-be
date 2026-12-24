@@ -14,7 +14,7 @@ import type {
 } from "../site-languages.types.js";
 import { defaultLanguageOf } from "../site-languages.types.js";
 import { savedScope, textsInScope, type TranslateScope } from "./translate-scope.js";
-import { collectTranslatableGroups, textHash, type TextGroup } from "./translatable-text.js";
+import { collectTranslatableGroups, HEADER_FOOTER_KEY, textHash, type TextGroup } from "./translatable-text.js";
 import { translationSyncService } from "./translation-sync.service.js";
 
 const DEFAULT_SETTINGS: SiteLanguageSettings = {
@@ -24,20 +24,21 @@ const DEFAULT_SETTINGS: SiteLanguageSettings = {
   autoTranslate: true,
   translateAll: true,
   translatePages: [],
+  translateMenu: true,
 };
 
 /** The live site's text by page, or [] before the first publish. */
-function liveGroups(snapshot: unknown): TextGroup[] {
-  return snapshot ? collectTranslatableGroups(snapshot as PublishSnapshot) : [];
+function liveGroups(snapshot: unknown, config: { translateMenu: boolean } | null): TextGroup[] {
+  return snapshot ? collectTranslatableGroups(snapshot as PublishSnapshot, { translateMenu: config?.translateMenu ?? true }) : [];
 }
 
 type StoredSettings = Omit<SiteLanguageSettings, "defaultLanguage"> & { defaultLanguage: string | null };
 
 function settingsOf(config: StoredSettings | null): SiteLanguageSettings {
   if (!config) return DEFAULT_SETTINGS;
-  const { mainLanguage, languages, autoTranslate, translateAll, translatePages } = config;
+  const { mainLanguage, languages, autoTranslate, translateAll, translatePages, translateMenu } = config;
   const defaultLanguage = defaultLanguageOf(mainLanguage, languages, config.defaultLanguage);
-  return { mainLanguage, languages, defaultLanguage, autoTranslate, translateAll, translatePages };
+  return { mainLanguage, languages, defaultLanguage, autoTranslate, translateAll, translatePages, translateMenu };
 }
 
 function pageProgress(groups: TextGroup[], done: Set<string>): PageProgress[] {
@@ -73,7 +74,7 @@ class SiteLanguagesService {
     const website = await this.openForOwner(websiteId, actor);
     const config = website.languageConfig;
     const settings = settingsOf(config);
-    const groups = liveGroups(website.liveVersion?.snapshot);
+    const groups = liveGroups(website.liveVersion?.snapshot, website.languageConfig);
     const hashes = textsInScope(groups, "all").map(textHash);
     const rows = settings.languages.length
       ? await prisma.siteTranslation.findMany({
@@ -110,6 +111,7 @@ class SiteLanguagesService {
       autoTranslate: input.autoTranslate,
       translateAll: input.translateAll,
       translatePages: [...new Set(input.translatePages)],
+      translateMenu: input.translateMenu,
     };
     await prisma.siteLanguageConfig.upsert({
       where: { websiteId },
@@ -120,6 +122,9 @@ class SiteLanguagesService {
     const added = languages.some((code) => !before.includes(code));
     if ((added || changedMain) && languages.length && website.liveVersion) {
       translationSyncService.schedule(websiteId, actor.id, savedScope(data));
+    } else if (input.translateMenu && website.languageConfig?.translateMenu === false && languages.length && website.liveVersion) {
+      // The menu was left out of earlier runs: translate it now (it's part of the header and footer).
+      translationSyncService.schedule(websiteId, actor.id, [HEADER_FOOTER_KEY]);
     }
     purgeWebsitePages(websiteId, "languages");
     return this.overview(websiteId, actor);
@@ -138,7 +143,7 @@ class SiteLanguagesService {
   /** Every piece of live text with its translation in one language, for the owner to check and fix. */
   async texts(websiteId: string, language: string, actor: AuthUser): Promise<SiteTranslationRow[]> {
     const website = await this.openForOwner(websiteId, actor);
-    const groups = liveGroups(website.liveVersion?.snapshot);
+    const groups = liveGroups(website.liveVersion?.snapshot, website.languageConfig);
     const texts = textsInScope(groups, "all");
     const rows = await prisma.siteTranslation.findMany({
       where: { websiteId, language, sourceHash: { in: texts.map(textHash) } },
@@ -156,7 +161,7 @@ class SiteLanguagesService {
   /** Saves the owner's own translation; an empty text hands the line back to the AI on the next run. */
   async saveText(websiteId: string, language: string, hash: string, text: string, actor: AuthUser): Promise<SiteTranslationRow> {
     const website = await this.openForOwner(websiteId, actor);
-    const groups = liveGroups(website.liveVersion?.snapshot);
+    const groups = liveGroups(website.liveVersion?.snapshot, website.languageConfig);
     const source = textsInScope(groups, "all").find((candidate) => textHash(candidate) === hash);
     if (!source) throw new AppError(404, "That text isn't on your live website any more.", "TEXT_NOT_FOUND");
     const pages = groups.filter((group) => group.texts.includes(source)).map((group) => group.key);

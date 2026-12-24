@@ -118,3 +118,52 @@ test("combines waiting runs", () => {
   assert.deepEqual(mergeScopes(["a"], ["b", "a"]), ["a", "b"]);
   assert.equal(mergeScopes(["a"], "all"), "all");
 });
+
+const KEEP_MENU = { translateMenu: false };
+
+test("header menu off: builder menu links keep their words; the rest of the header is translated", () => {
+  const snapshot = site();
+  (snapshot.header as unknown as Record<string, unknown>).announcement = "Open today";
+  const map = new Map([["About us", "हमारे बारे में"], ["Open today", "आज खुला"], ["Book now", "अभी बुक करें"]]);
+  const translated = applyTranslations(snapshot, map, KEEP_MENU);
+  const header = translated.header as unknown as Record<string, unknown>;
+  assert.deepEqual(header.menu, [{ label: "About us", link: { href: "/about" } }]);
+  assert.equal(header.announcement, "आज खुला");
+  assert.equal((translated.pages[0].sections[0].data as { button: { label: string } }).button.label, "अभी बुक करें");
+  assert.ok(!collectTranslatable(snapshot, KEEP_MENU).includes("About us"));
+  assert.ok(collectTranslatable(snapshot, KEEP_MENU).includes("Open today"));
+  // On by default: the menu is translated as before.
+  assert.deepEqual((applyTranslations(snapshot, map).header as unknown as { menu: { label: string }[] }).menu[0].label, "हमारे बारे में");
+});
+
+test("header menu off: an imported header keeps the text in its <nav>, or its <ul> lists without a nav", () => {
+  const withNav =
+    '<header><a class="brand">Ayush</a><nav><ul><li><a href="/">Start</a></li><li><a href="/about">About Us</a></li></ul></nav><a class="btn">Book now</a></header>';
+  const noNav = '<header><span>Call us</span><ul><li><a href="/">Start</a></li></ul></header>';
+  const map = new Map([["Ayush", "आयुष"], ["Start", "होम"], ["About Us", "हमारे बारे में"], ["Book now", "अभी बुक करें"], ["Call us", "कॉल करें"]]);
+  for (const [html, kept, changed] of [
+    [withNav, ["Start", "About Us"], ["आयुष", "अभी बुक करें"]],
+    [noNav, ["Start"], ["कॉल करें"]],
+  ] as const) {
+    const snapshot = site();
+    snapshot.header = { menu: [], imported: { html, texts: [{ id: "t1", label: "x", value: "Start" }] } } as unknown as PublishSnapshot["header"];
+    const out = (applyTranslations(snapshot, map, KEEP_MENU).header as unknown as { imported: { html: string; texts: unknown } }).imported;
+    for (const word of kept) assert.ok(out.html.includes(`>${word}<`), word);
+    for (const word of changed) assert.ok(out.html.includes(word), word);
+    assert.deepEqual(out.texts, [{ id: "t1", label: "x", value: "Start" }]);
+    const collected = collectTranslatable(snapshot, KEEP_MENU);
+    for (const word of kept) assert.ok(!collected.includes(word), word);
+    // With the menu on, the same header is translated in full.
+    const full = (applyTranslations(snapshot, map).header as unknown as { imported: { html: string } }).imported.html;
+    assert.ok(full.includes(">होम<"));
+  }
+});
+
+test("header menu off: a menu word also used on a page is still translated on the page", () => {
+  const snapshot = site();
+  snapshot.header = { menu: [{ label: "Book now", link: { href: "/book" } }] } as unknown as PublishSnapshot["header"];
+  const translated = applyTranslations(snapshot, new Map([["Book now", "अभी बुक करें"]]), KEEP_MENU);
+  assert.equal((translated.header as unknown as { menu: { label: string }[] }).menu[0].label, "Book now");
+  assert.equal((translated.pages[0].sections[0].data as { button: { label: string } }).button.label, "अभी बुक करें");
+  assert.ok(collectTranslatable(snapshot, KEEP_MENU).includes("Book now"));
+});
