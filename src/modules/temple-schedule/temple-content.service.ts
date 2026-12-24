@@ -3,6 +3,7 @@ import type { AuthUser } from "../../common/middleware/authenticate.js";
 import { prisma } from "../../config/prisma.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 import { purgeWebsitePages } from "../websites/services/purge-website-pages.js";
+import { translationSyncService } from "../site-languages/services/translation-sync.service.js";
 import { scopeFor } from "../websites/services/website.service.js";
 import { readTempleFestivals, readTempleProgrammes, type TempleFestival, type TempleProgramme } from "./temple-content.types.js";
 import { programmeProgress, type ProgrammeProgress } from "./temple-programme-progress.js";
@@ -55,6 +56,8 @@ export const templeContentService = {
       .sort((a, b) => a.date.localeCompare(b.date));
     await prisma.website.update({ where: { id: websiteId }, data: { templeFestivals: json(festivals) } });
     purgeWebsitePages(websiteId, "temple festivals");
+    // New wording is translated for the site's other languages, as publishing does.
+    void translationSyncService.scheduleIfEnabled(websiteId, actor.id).catch(() => undefined);
     return festivals;
   },
 
@@ -91,6 +94,8 @@ export const templeContentService = {
     }));
     await prisma.website.update({ where: { id: websiteId }, data: { templeProgrammes: json(programmes) } });
     purgeWebsitePages(websiteId, "temple programmes");
+    // New wording is translated for the site's other languages, as publishing does.
+    void translationSyncService.scheduleIfEnabled(websiteId, actor.id).catch(() => undefined);
     return programmes;
   },
 };

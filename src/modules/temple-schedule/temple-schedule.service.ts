@@ -3,6 +3,7 @@ import type { AuthUser } from "../../common/middleware/authenticate.js";
 import { prisma } from "../../config/prisma.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 import { purgeWebsitePages } from "../websites/services/purge-website-pages.js";
+import { translationSyncService } from "../site-languages/services/translation-sync.service.js";
 import { scopeFor } from "../websites/services/website.service.js";
 import { readTempleSchedule, type TempleSchedule } from "./temple-schedule.types.js";
 
@@ -35,6 +36,8 @@ export const templeScheduleService = {
       data: { templeSchedule: schedule as unknown as Prisma.InputJsonValue },
     });
     purgeWebsitePages(websiteId, "temple schedule");
+    // New wording is translated for the site's other languages, as publishing does.
+    void translationSyncService.scheduleIfEnabled(websiteId, actor.id).catch(() => undefined);
     return schedule;
   },
 };

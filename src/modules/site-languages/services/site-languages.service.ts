@@ -4,7 +4,6 @@ import { WebsiteStatus } from "../../../common/constants/website.js";
 import { prisma } from "../../../config/prisma.js";
 import { purgeWebsitePages } from "../../websites/services/purge-website-pages.js";
 import { scopeFor } from "../../websites/services/website.service.js";
-import type { PublishSnapshot } from "../../websites/types/website.types.js";
 import type {
   PageProgress,
   SiteLanguageSettings,
@@ -14,7 +13,8 @@ import type {
 } from "../site-languages.types.js";
 import { defaultLanguageOf } from "../site-languages.types.js";
 import { savedScope, textsInScope, type TranslateScope } from "./translate-scope.js";
-import { collectTranslatableGroups, HEADER_FOOTER_KEY, textHash, type TextGroup } from "./translatable-text.js";
+import { siteTextGroups } from "./site-text-groups.js";
+import { HEADER_FOOTER_KEY, textHash, type TextGroup } from "./translatable-text.js";
 import { translationSyncService } from "./translation-sync.service.js";
 
 const DEFAULT_SETTINGS: SiteLanguageSettings = {
@@ -28,9 +28,23 @@ const DEFAULT_SETTINGS: SiteLanguageSettings = {
   blockBrowserTranslate: true,
 };
 
-/** The live site's text by page, or [] before the first publish. */
-function liveGroups(snapshot: unknown, config: { translateMenu: boolean } | null): TextGroup[] {
-  return snapshot ? collectTranslatableGroups(snapshot as PublishSnapshot, { translateMenu: config?.translateMenu ?? true }) : [];
+type OwnedWebsite = {
+  liveVersion: { snapshot: unknown } | null;
+  languageConfig: { translateMenu: boolean } | null;
+  templeSchedule: unknown;
+  templeFestivals: unknown;
+  templeProgrammes: unknown;
+};
+
+/** The live site's text by page (temple content included), or [] before the first publish. */
+function liveGroups(website: OwnedWebsite): TextGroup[] {
+  return siteTextGroups({
+    snapshot: website.liveVersion?.snapshot,
+    translateMenu: website.languageConfig?.translateMenu ?? true,
+    templeSchedule: website.templeSchedule,
+    templeFestivals: website.templeFestivals,
+    templeProgrammes: website.templeProgrammes,
+  });
 }
 
 type StoredSettings = Omit<SiteLanguageSettings, "defaultLanguage"> & { defaultLanguage: string | null };
@@ -71,6 +85,9 @@ class SiteLanguagesService {
         liveVersion: { select: { snapshot: true } },
         client: { select: { languagesFeatureEnabled: true } },
         languageConfig: true,
+        templeSchedule: true,
+        templeFestivals: true,
+        templeProgrammes: true,
       },
     });
     if (!website) throw new AppError(404, "Website not found", "WEBSITE_NOT_FOUND");
@@ -84,7 +101,7 @@ class SiteLanguagesService {
     const website = await this.openForOwner(websiteId, actor);
     const config = website.languageConfig;
     const settings = settingsOf(config);
-    const groups = liveGroups(website.liveVersion?.snapshot, website.languageConfig);
+    const groups = liveGroups(website);
     const hashes = textsInScope(groups, "all").map(textHash);
     const rows = settings.languages.length
       ? await prisma.siteTranslation.findMany({
@@ -154,7 +171,7 @@ class SiteLanguagesService {
   /** Every piece of live text with its translation in one language, for the owner to check and fix. */
   async texts(websiteId: string, language: string, actor: AuthUser): Promise<SiteTranslationRow[]> {
     const website = await this.openForOwner(websiteId, actor);
-    const groups = liveGroups(website.liveVersion?.snapshot, website.languageConfig);
+    const groups = liveGroups(website);
     const texts = textsInScope(groups, "all");
     const rows = await prisma.siteTranslation.findMany({
       where: { websiteId, language, sourceHash: { in: texts.map(textHash) } },
@@ -172,7 +189,7 @@ class SiteLanguagesService {
   /** Saves the owner's own translation; an empty text hands the line back to the AI on the next run. */
   async saveText(websiteId: string, language: string, hash: string, text: string, actor: AuthUser): Promise<SiteTranslationRow> {
     const website = await this.openForOwner(websiteId, actor);
-    const groups = liveGroups(website.liveVersion?.snapshot, website.languageConfig);
+    const groups = liveGroups(website);
     const source = textsInScope(groups, "all").find((candidate) => textHash(candidate) === hash);
     if (!source) throw new AppError(404, "That text isn't on your live website any more.", "TEXT_NOT_FOUND");
     const pages = groups.filter((group) => group.texts.includes(source)).map((group) => group.key);

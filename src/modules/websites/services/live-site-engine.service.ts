@@ -713,7 +713,7 @@ Sitemap: ${domain}/sitemap.xml
       festivals: readTempleFestivals(website.templeFestivals),
       // Programmes linked to a donation fund show the paid donations of the current month / year.
       programmes: await liveProgrammes(website.id, readTempleProgrammes(website.templeProgrammes)),
-    });
+    }, { t: language.translate, locale: language.translated ? language.code : null });
     // Institute sites: courses and workshops from admin; /course-<id> shows the course page filled with that course.
     const institute = await applyInstituteContent(website.id, templeSnapshot, language.slug, {
       courses: website.instituteCourses,

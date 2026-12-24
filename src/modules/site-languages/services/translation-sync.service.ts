@@ -3,11 +3,11 @@ import { logger } from "../../../config/logger.js";
 import { prisma } from "../../../config/prisma.js";
 import { aiSettingsService } from "../../admin-settings/services/ai-settings.service.js";
 import { purgeWebsitePages } from "../../websites/services/purge-website-pages.js";
-import type { PublishSnapshot } from "../../websites/types/website.types.js";
 import { siteLanguage } from "../site-languages.types.js";
 import { translateTexts } from "./openai-translate.js";
 import { mergeScopes, savedScope, textsInScope, type TranslateScope } from "./translate-scope.js";
-import { collectTranslatableGroups, textHash } from "./translatable-text.js";
+import { siteTextGroups } from "./site-text-groups.js";
+import { textHash } from "./translatable-text.js";
 
 /**
  * Translates a website's live text (every page, or the pages asked for) into each of its extra
@@ -69,6 +69,9 @@ class TranslationSyncService {
         liveVersion: { select: { snapshot: true } },
         client: { select: { languagesFeatureEnabled: true } },
         languageConfig: { select: { mainLanguage: true, languages: true, translateMenu: true } },
+        templeSchedule: true,
+        templeFestivals: true,
+        templeProgrammes: true,
       },
     });
     const config = website?.languageConfig;
@@ -77,8 +80,12 @@ class TranslationSyncService {
     await prisma.siteLanguageConfig.update({ where: { websiteId }, data: { status: "RUNNING", error: null } });
     let translatedCount = 0;
     try {
-      const groups = collectTranslatableGroups(website.liveVersion.snapshot as unknown as PublishSnapshot, {
+      const groups = siteTextGroups({
+        snapshot: website.liveVersion.snapshot,
         translateMenu: config.translateMenu,
+        templeSchedule: website.templeSchedule,
+        templeFestivals: website.templeFestivals,
+        templeProgrammes: website.templeProgrammes,
       });
       const texts = textsInScope(groups, scope);
       const hashes = new Map(texts.map((text) => [text, textHash(text)]));

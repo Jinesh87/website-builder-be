@@ -16,6 +16,8 @@ export type LiveLanguage = {
   slug: string;
   /** Ask browsers not to offer their own translation (`translate="no"` on <html>, plus a meta tag in headTags). */
   noBrowserTranslate: boolean;
+  /** A text in this language: its translation, or the text itself (admin content filled in after translating). */
+  translate: (text: string) => string;
   /** The published content, translated into this language where translations exist. */
   snapshot: PublishSnapshot;
   /** hreflang links, so search engines know the page's other languages. */
@@ -78,6 +80,7 @@ export async function resolveLiveLanguage(websiteId: string, path: string, snaps
       prefix: "",
       translated: false,
       noBrowserTranslate: false,
+      translate: (text) => text,
       slug: path,
       snapshot,
       headTags: () => "",
@@ -95,11 +98,11 @@ export async function resolveLiveLanguage(websiteId: string, path: string, snaps
   const slug = prefixed ? `/${rest.join("/")}`.replace(/\/+$/, "") || "/" : path;
 
   let translated = snapshot;
+  let translations = new Map<string, string>();
   if (code !== main) {
     const rows = await prisma.siteTranslation.findMany({ where: { websiteId, language: code }, select: { source: true, text: true } });
-    translated = applyTranslations(snapshot, new Map(rows.map((row) => [row.source, row.text])), {
-      translateMenu: site.translateMenu,
-    });
+    translations = new Map(rows.map((row) => [row.source, row.text]));
+    translated = applyTranslations(snapshot, translations, { translateMenu: site.translateMenu });
   }
 
   const prefixOf = (language: string) => (language === opening ? "" : `/${language}`);
@@ -108,6 +111,7 @@ export async function resolveLiveLanguage(websiteId: string, path: string, snaps
     prefix,
     translated: code !== main,
     noBrowserTranslate: site.blockBrowserTranslate,
+    translate: (text) => translations.get(text.trim()) ?? text,
     slug,
     snapshot: translated,
     headTags: (origin, pagePath) =>

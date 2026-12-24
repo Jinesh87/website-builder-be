@@ -15,8 +15,8 @@ export function textHash(text: string): string {
 
 function skipKey(key: string, owner: Record<string, unknown>): boolean {
   if (SKIP_KEY.test(key) || NON_TEXT_KEY.test(key)) return true;
-  // An imported block renders from its `html`; `texts` only lists the same words for the editor.
-  if (key === "texts" && typeof owner.html === "string") return true;
+  // An imported block renders from its `html`; `texts`, `mediaSlots` and its `title` (the block's name) are for the editor.
+  if ((key === "texts" || key === "mediaSlots" || key === "title") && typeof owner.html === "string") return true;
   // An editable text entry is `{ id, label, value }`: the label only names it in the editor.
   return key === "label" && typeof owner.value === "string" && typeof owner.id === "string";
 }
@@ -169,6 +169,11 @@ export function collectTranslatableGroups(snapshot: PublishSnapshot, options: Te
       mapText(snapshot.footer, visit);
     }),
   ];
+}
+
+/** A group of texts from outside the published page (e.g. a temple's festivals), keeping only translatable ones. */
+export function textGroup(key: string, name: string, texts: string[]): TextGroup {
+  return { key, name, texts: [...new Set(texts.filter(translatable))] };
 }
 
 /** The snapshot with every string that has a translation replaced; the rest stays in the main language. */
