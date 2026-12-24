@@ -68,7 +68,7 @@ class TranslationSyncService {
         businessName: true,
         liveVersion: { select: { snapshot: true } },
         client: { select: { languagesFeatureEnabled: true } },
-        languageConfig: { select: { mainLanguage: true, languages: true } },
+        languageConfig: { select: { mainLanguage: true, languages: true, translateMenu: true } },
       },
     });
     const config = website?.languageConfig;
@@ -77,7 +77,9 @@ class TranslationSyncService {
     await prisma.siteLanguageConfig.update({ where: { websiteId }, data: { status: "RUNNING", error: null } });
     let translatedCount = 0;
     try {
-      const groups = collectTranslatableGroups(website.liveVersion.snapshot as unknown as PublishSnapshot);
+      const groups = collectTranslatableGroups(website.liveVersion.snapshot as unknown as PublishSnapshot, {
+        translateMenu: config.translateMenu,
+      });
       const texts = textsInScope(groups, scope);
       const hashes = new Map(texts.map((text) => [text, textHash(text)]));
       for (const code of config.languages) {

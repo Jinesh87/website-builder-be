@@ -26,6 +26,7 @@ const settingsSchema = Joi.object({
   autoTranslate: Joi.boolean().default(true),
   translateAll: Joi.boolean().default(true),
   translatePages: Joi.array().items(pageKey).max(500).default([]),
+  translateMenu: Joi.boolean().default(true),
 });
 const translateSchema = Joi.object({ pages: Joi.array().items(pageKey).max(500) });
 const websiteId = (req: Request) => String(req.params.id);
