@@ -6,6 +6,7 @@ import { templeFilledContent } from "../../temple-schedule/temple-translation.js
 import type { PublishSnapshot } from "../../websites/types/website.types.js";
 import { collectTranslatableGroups, HEADER_FOOTER_KEY, textGroup, type TextGroup } from "./translatable-text.js";
 import { SHOP_PRODUCTS_KEY, SHOP_PRODUCTS_NAME } from "./product-translation.js";
+import { bookingWordsContent } from "./booking-words.js";
 
 /** Key of a temple's admin content (schedule, festivals, programmes) among the Languages page's groups. */
 export const TEMPLE_CONTENT_KEY = "temple-content";
@@ -46,6 +47,7 @@ function filledContents(source: SiteTextSource): FilledContent[] {
     instituteFilledContent(source.instituteCourses, source.instituteWorkshops),
     jewelleryFilledContent(source.jewelleryCollections, source.jewelleryPortfolio),
     schoolFilledContent(source.schoolContent),
+    bookingWordsContent,
   ].filter((content): content is FilledContent => Boolean(content));
 }
 

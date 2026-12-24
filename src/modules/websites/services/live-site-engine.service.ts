@@ -29,6 +29,7 @@ import { offerBodyTags } from "../../offers/live-site-offers.js";
 import { nextSaleChange } from "../../offers/offer-sale.js";
 import { liveLanguagePrefixes, resolveLiveLanguage } from "./live-site-languages.js";
 import { productTranslator, translateProductList } from "../../site-languages/services/product-translation.js";
+import { bookingWordsTag } from "../../site-languages/services/booking-words.js";
 import type { Section } from "../types/site-content.types.js";
 import { shopPage } from "../ai/shop-pages.js";
 import { toPlainText } from "../../../common/utils/rich-text.js";
@@ -1077,6 +1078,7 @@ Sitemap: ${domain}/sitemap.xml
   <head>
     ${seoHead}
     ${language.headTags(domain, publicPath)}
+    ${language.translated ? bookingWordsTag(JSON.stringify(targetPage.sections), language.translate) : ""}
     ${appTags}
     <link rel="stylesheet" href="/_wb/site.css${assetQuery}" />
     ${siteKitPage.head}
