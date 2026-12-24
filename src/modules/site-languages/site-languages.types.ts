@@ -42,6 +42,8 @@ export type SiteLanguageSettings = {
   translatePages: string[];
   /** Translate the header's menu links; off keeps them in the written-in language everywhere. */
   translateMenu: boolean;
+  /** Ask browsers not to offer their own translation popup; the site has its language button. */
+  blockBrowserTranslate: boolean;
 };
 
 /** A page (or the header and footer) whose text can be translated. */
