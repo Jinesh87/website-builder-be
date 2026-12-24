@@ -3,14 +3,14 @@
  * - 4.5 "Our history" (pictures beside slowly upward-moving text) right after the page title.
  * - 4.7 no "Temple customs" list and no daily pooja timings box on the site: they move to their own section, saved
  *   hidden, so the owner can show them again from the editor (temple-connect.customs.ts).
- * - 4.6 four people in Temple administration, each card with a photo (temple-connect.admin-photos.ts).
+ * - 4.6 four people in Temple administration, each card with a square photo above the name (temple-connect.admin-photos.ts).
  * Used by the template seed and, once, by the upgrade of copies and of websites made from the template, so it only
  * touches blocks that still have the template's own structure and leaves text the owner wrote alone.
  */
 import { randomUUID } from "node:crypto";
 import type { TemplateSection } from "../../../modules/websites/types/template.types.js";
 import { CUSTOMS_TITLE, withHiddenCustoms } from "./temple-connect.customs.js";
-import { withAdminPhotos } from "./temple-connect.admin-photos.js";
+import { withAdminPhotos, withSquarePhotos } from "./temple-connect.admin-photos.js";
 import { hasHistoryBlock, historyBlock, isOldHistoryBlock } from "./temple-connect.history.js";
 
 type Section = { id?: string; type?: string; data?: unknown };
@@ -90,7 +90,7 @@ export function upgradeAboutSections<T extends Section>(sections: T[], assets: s
     const html = htmlOf(s);
     const updated = fourAdministrators(trimHeritage(html));
     const text = updated === html ? s : withHtml(s, updated);
-    const photos = withAdminPhotos(text, assets);
+    const photos = withAdminPhotos(text, assets) ?? withSquarePhotos(text);
     if (text === s && !photos) return s;
     changed = true;
     return photos ?? text;

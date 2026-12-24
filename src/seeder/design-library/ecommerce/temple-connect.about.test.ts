@@ -96,3 +96,15 @@ test("customs and pooja timings come back as their own hidden section after the 
   assert.ok(!html(next[at - 1]!).includes(">Temple customs<"));
   assert.equal(upgradeAboutSections(next, "http://x"), null);
 });
+
+test("administration photos are square above the name; the first round ones become square, once", () => {
+  const next = upgradeAboutSections(about, "http://x")!;
+  const at = next.findIndex((s) => html(s).includes('class="pill3"'));
+  const css = (s: { data?: unknown }) => (s.data as { css: string }).css;
+  assert.match(css(next[at]!), /\.person\{[^}]*aspect-ratio:1\/1/);
+  const round = css(next[at]!).replace(/(\.pill3 \.person)\{[^}]*\}/, "$1{display:block;width:88px;height:88px;border-radius:50%;object-fit:cover;margin:0 0 14px;border:2px solid #e7dac3;background:#f3e9d8}");
+  const old = next.map((s, i) => (i === at ? { ...s, data: { ...(s.data as object), css: round } } : s));
+  const fixed = upgradeAboutSections(old, "http://x")!;
+  assert.ok(!css(fixed[at]!).includes("border-radius:50%") && css(fixed[at]!).includes("aspect-ratio:1/1"));
+  assert.equal(upgradeAboutSections(fixed, "http://x"), null);
+});
