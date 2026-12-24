@@ -13,7 +13,7 @@ import type {
 } from "../site-languages.types.js";
 import { defaultLanguageOf } from "../site-languages.types.js";
 import { savedScope, textsInScope, type TranslateScope } from "./translate-scope.js";
-import { siteTextGroups } from "./site-text-groups.js";
+import { FILLED_CONTENT_FIELDS, siteTextGroups, type SiteTextSource } from "./site-text-groups.js";
 import { HEADER_FOOTER_KEY, textHash, type TextGroup } from "./translatable-text.js";
 import { translationSyncService } from "./translation-sync.service.js";
 
@@ -31,19 +31,14 @@ const DEFAULT_SETTINGS: SiteLanguageSettings = {
 type OwnedWebsite = {
   liveVersion: { snapshot: unknown } | null;
   languageConfig: { translateMenu: boolean } | null;
-  templeSchedule: unknown;
-  templeFestivals: unknown;
-  templeProgrammes: unknown;
-};
+} & Omit<SiteTextSource, "snapshot" | "translateMenu">;
 
-/** The live site's text by page (temple content included), or [] before the first publish. */
+/** The live site's text by page (content filled in from admin included), or [] before the first publish. */
 function liveGroups(website: OwnedWebsite): TextGroup[] {
   return siteTextGroups({
+    ...website,
     snapshot: website.liveVersion?.snapshot,
     translateMenu: website.languageConfig?.translateMenu ?? true,
-    templeSchedule: website.templeSchedule,
-    templeFestivals: website.templeFestivals,
-    templeProgrammes: website.templeProgrammes,
   });
 }
 
@@ -85,9 +80,7 @@ class SiteLanguagesService {
         liveVersion: { select: { snapshot: true } },
         client: { select: { languagesFeatureEnabled: true } },
         languageConfig: true,
-        templeSchedule: true,
-        templeFestivals: true,
-        templeProgrammes: true,
+        ...FILLED_CONTENT_FIELDS,
       },
     });
     if (!website) throw new AppError(404, "Website not found", "WEBSITE_NOT_FOUND");

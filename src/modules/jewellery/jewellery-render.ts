@@ -12,7 +12,9 @@
  * gets "All" plus one chip per category in use (imported-ui runtime does the filtering).
  */
 import * as cheerio from "cheerio";
-import { longDate, setImage, setText, unText } from "../institute/institute-render.js";
+import { dateLabel, monthLabel, WRITTEN_LANGUAGE, type ContentLanguage } from "../../common/utils/content-language.js";
+import { setImage, setText, unText } from "../institute/institute-render.js";
+import { JEWELLERY_WORDS } from "./jewellery-translation.js";
 import type { JewelleryCollection, JewelleryProject } from "./jewellery.types.js";
 
 type $T = cheerio.CheerioAPI;
@@ -25,9 +27,9 @@ export const inr = (rupees: number) => `₹${Math.round(rupees).toLocaleString("
 export const collectionPath = (c: { id: string }) => `/collection-${c.id}`;
 export const projectPath = (p: { id: string }) => `/project-${p.id}`;
 export const productPath = (slug: string) => `/product/${encodeURIComponent(slug)}`;
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-export const shortDate = (date: string) => (date ? longDate(date) : "");
-export const monthYear = (date: string) => (date ? `${MONTHS[Number(date.slice(5, 7)) - 1]} ${date.slice(0, 4)}` : "");
+/** "18 Nov 2025" in the page's language; "" without a date. */
+export const shortDate = (date: string, language: ContentLanguage = WRITTEN_LANGUAGE) => (date ? dateLabel(date, language) : "");
+export const monthYear = (date: string, language: ContentLanguage = WRITTEN_LANGUAGE) => (date ? monthLabel(date, language) : "");
 
 const setHref = (root: Node, mark: string, href: string) => root.find(`[${mark}]`).addBack(`[${mark}]`).attr("href", href);
 
@@ -47,7 +49,7 @@ function repeat<T>($: $T, list: Node, itemMark: string, entries: T[], fill: (car
 }
 
 /** Category chips for a filtered list: the first chip is the design, "All" first. */
-function fillChips($: $T, list: Node, categories: string[]): void {
+function fillChips($: $T, list: Node, categories: string[], language: ContentLanguage): void {
   const name = list.attr("data-wb-filter");
   if (!name) return;
   $(`[data-wb-filter-chips="${name}"]`).each((_, el) => {
@@ -58,7 +60,7 @@ function fillChips($: $T, list: Node, categories: string[]): void {
     const made = ["", ...categories].map((cat, i) => {
       const chip = proto.clone();
       unText(chip);
-      chip.attr("data-wb-filter-chip", cat).attr("aria-pressed", i === 0 ? "true" : "false").text(cat || "All");
+      chip.attr("data-wb-filter-chip", cat).attr("aria-pressed", i === 0 ? "true" : "false").text(cat || language.t(JEWELLERY_WORDS.all));
       chip.toggleClass("on", i === 0);
       return $.html(chip);
     });
@@ -70,36 +72,43 @@ function fillChips($: $T, list: Node, categories: string[]): void {
 const unique = (values: string[]) => [...new Set(values.filter(Boolean))];
 const limitOf = (list: Node) => Number(list.attr("data-wb-jw-limit")) || Infinity;
 
-function fillCollectionCard(card: Node, c: JewelleryCollection, filtered: boolean): void {
+function fillCollectionCard(card: Node, c: JewelleryCollection, filtered: boolean, language: ContentLanguage): void {
   setText(card, "data-wb-jw-c-name", c.name);
   setText(card, "data-wb-jw-c-category", c.category);
   setText(card, "data-wb-jw-c-desc", c.description);
-  setImage(card, "data-wb-jw-c-image", c.cover.url, `${c.name} collection`);
+  setImage(card, "data-wb-jw-c-image", c.cover.url, `${c.name} ${language.t(JEWELLERY_WORDS.collection)}`);
   setHref(card, "data-wb-jw-c-link", collectionPath(c));
   if (filtered) card.attr("data-wb-filter-item", c.category);
 }
 
-export function fillCollectionLists($: $T, collections: JewelleryCollection[], current?: JewelleryCollection): void {
+/** Collections and designs are already in the page's language (translateCollection / translateProject). */
+export function fillCollectionLists(
+  $: $T,
+  collections: JewelleryCollection[],
+  current?: JewelleryCollection,
+  language: ContentLanguage = WRITTEN_LANGUAGE,
+): void {
   const shown = collections.filter((c) => c.visible);
   $("[data-wb-jw-collections]").each((_, el) => {
     const list = $(el);
     const entries = (list.attr("data-wb-jw-collections") === "others" ? shown.filter((c) => c.id !== current?.id) : shown).slice(0, limitOf(list));
     const filtered = Boolean(list.attr("data-wb-filter"));
-    repeat($, list, "data-wb-jw-c", entries, (card, c) => fillCollectionCard(card, c, filtered));
-    fillChips($, list, unique(entries.map((c) => c.category)));
+    repeat($, list, "data-wb-jw-c", entries, (card, c) => fillCollectionCard(card, c, filtered, language));
+    fillChips($, list, unique(entries.map((c) => c.category)), language);
   });
 }
 
-function fillProjectCard(card: Node, p: JewelleryProject, shop: ShopLink | undefined, filtered: boolean): void {
+function fillProjectCard(card: Node, p: JewelleryProject, shop: ShopLink | undefined, filtered: boolean, language: ContentLanguage): void {
   setText(card, "data-wb-jw-p-title", p.title);
   setText(card, "data-wb-jw-p-category", p.category);
-  setText(card, "data-wb-jw-p-catdate", [p.category, shortDate(p.date)].filter(Boolean).join(" · "));
+  setText(card, "data-wb-jw-p-catdate", [p.category, shortDate(p.date, language)].filter(Boolean).join(" · "));
   setText(card, "data-wb-jw-p-materials", p.materials);
   setText(card, "data-wb-jw-p-caption", [p.title, p.category].filter(Boolean).join(" · "));
   setImage(card, "data-wb-jw-p-image", p.images[0]?.url ?? "", p.title);
   setHref(card, "data-wb-jw-p-link", projectPath(p));
   const pill = card.find("[data-wb-jw-p-shop]");
-  if (shop) pill.text(shop.price === null ? "In the shop" : `In the shop · ${inr(shop.price)}`);
+  const inShop = language.t(JEWELLERY_WORDS.inShop);
+  if (shop) pill.text(shop.price === null ? inShop : `${inShop} · ${inr(shop.price)}`);
   else pill.remove();
   if (filtered) card.attr("data-wb-filter-item", p.category);
 }
@@ -112,14 +121,20 @@ function projectsFor(mode: string, shown: JewelleryProject[], current?: Jeweller
   return shown;
 }
 
-export function fillProjectLists($: $T, projects: JewelleryProject[], shop: Map<string, ShopLink>, current?: JewelleryCollection): void {
+export function fillProjectLists(
+  $: $T,
+  projects: JewelleryProject[],
+  shop: Map<string, ShopLink>,
+  current?: JewelleryCollection,
+  language: ContentLanguage = WRITTEN_LANGUAGE,
+): void {
   const shown = projects.filter((p) => p.visible);
   $("[data-wb-jw-projects]").each((_, el) => {
     const list = $(el);
     const entries = projectsFor(list.attr("data-wb-jw-projects") ?? "all", shown, current).slice(0, limitOf(list));
     const filtered = Boolean(list.attr("data-wb-filter"));
-    repeat($, list, "data-wb-jw-p", entries, (card, p) => fillProjectCard(card, p, shop.get(p.productId), filtered));
-    fillChips($, list, unique(entries.map((p) => p.category)));
+    repeat($, list, "data-wb-jw-p", entries, (card, p) => fillProjectCard(card, p, shop.get(p.productId), filtered, language));
+    fillChips($, list, unique(entries.map((p) => p.category)), language);
     list.find("[data-wb-jw-empty]").each((_, e) => {
       if (entries.length) $(e).attr("hidden", "");
       else $(e).removeAttr("hidden");

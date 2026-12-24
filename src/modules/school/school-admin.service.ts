@@ -6,6 +6,7 @@ import { prisma } from "../../config/prisma.js";
 import type { ContactInquiryStatus, Prisma } from "../../generated/prisma/client.js";
 import { mediaUrl } from "../media/services/media.service.js";
 import { websiteEnquiryService } from "../website-enquiries/website-enquiry.service.js";
+import { translationSyncService } from "../site-languages/services/translation-sync.service.js";
 import { purgeWebsitePages } from "../websites/services/purge-website-pages.js";
 import { scopeFor } from "../websites/services/website.service.js";
 import { ensureFees, syncFees } from "./school-fees.js";
@@ -115,6 +116,8 @@ export const schoolAdminService = {
       if (patch.classes) await syncFees(tx, site, next.classes);
     });
     purgeWebsitePages(websiteId, "school content");
+    // New wording is translated for the site's other languages, as publishing does.
+    void translationSyncService.scheduleIfEnabled(websiteId, actor.id).catch(() => undefined);
     return { content: next, taken: Object.fromEntries(await seatsTaken(websiteId)) };
   },
 

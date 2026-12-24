@@ -3,6 +3,7 @@ import type { AuthUser } from "../../common/middleware/authenticate.js";
 import { prisma } from "../../config/prisma.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 import { mediaUrl } from "../media/services/media.service.js";
+import { translationSyncService } from "../site-languages/services/translation-sync.service.js";
 import { purgeWebsitePages } from "../websites/services/purge-website-pages.js";
 import { scopeFor } from "../websites/services/website.service.js";
 import {
@@ -60,6 +61,8 @@ export const jewelleryService = {
     }));
     await prisma.website.update({ where: { id: websiteId }, data: { jewelleryCollections: json(collections) } });
     purgeWebsitePages(websiteId, "jewellery collections");
+    // New wording is translated for the site's other languages, as publishing does.
+    void translationSyncService.scheduleIfEnabled(websiteId, actor.id).catch(() => undefined);
     return collections;
   },
 
@@ -84,6 +87,8 @@ export const jewelleryService = {
       data: { jewelleryPortfolio: json(projects), jewelleryCollections: json(collections) },
     });
     purgeWebsitePages(websiteId, "jewellery portfolio");
+    // New wording is translated for the site's other languages, as publishing does.
+    void translationSyncService.scheduleIfEnabled(websiteId, actor.id).catch(() => undefined);
     return projects;
   },
 

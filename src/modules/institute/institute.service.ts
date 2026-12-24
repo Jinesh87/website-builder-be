@@ -3,6 +3,7 @@ import type { AuthUser } from "../../common/middleware/authenticate.js";
 import { prisma } from "../../config/prisma.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 import { mediaUrl } from "../media/services/media.service.js";
+import { translationSyncService } from "../site-languages/services/translation-sync.service.js";
 import { purgeWebsitePages } from "../websites/services/purge-website-pages.js";
 import { scopeFor } from "../websites/services/website.service.js";
 import { productFacts, retireProduct, syncCourseProduct, syncWorkshopProduct } from "./institute-products.js";
@@ -63,6 +64,8 @@ export const instituteService = {
     for (const gone of previous.filter((p) => !courses.some((c) => c.productId === p.productId))) await retireProduct(websiteId, gone.productId);
     await prisma.website.update({ where: { id: websiteId }, data: { instituteCourses: json(courses) } });
     purgeWebsitePages(websiteId, "institute courses");
+    // New wording is translated for the site's other languages, as publishing does.
+    void translationSyncService.scheduleIfEnabled(websiteId, actor.id).catch(() => undefined);
     return withFacts(websiteId, courses);
   },
 
@@ -84,6 +87,8 @@ export const instituteService = {
     for (const gone of previous.filter((p) => !workshops.some((w) => w.productId === p.productId))) await retireProduct(websiteId, gone.productId);
     await prisma.website.update({ where: { id: websiteId }, data: { instituteWorkshops: json(workshops) } });
     purgeWebsitePages(websiteId, "institute workshops");
+    // New wording is translated for the site's other languages, as publishing does.
+    void translationSyncService.scheduleIfEnabled(websiteId, actor.id).catch(() => undefined);
     return withFacts(websiteId, workshops);
   },
 

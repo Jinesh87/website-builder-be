@@ -6,7 +6,7 @@ import { purgeWebsitePages } from "../../websites/services/purge-website-pages.j
 import { siteLanguage } from "../site-languages.types.js";
 import { translateTexts } from "./openai-translate.js";
 import { mergeScopes, savedScope, textsInScope, type TranslateScope } from "./translate-scope.js";
-import { siteTextGroups } from "./site-text-groups.js";
+import { FILLED_CONTENT_FIELDS, siteTextGroups } from "./site-text-groups.js";
 import { textHash } from "./translatable-text.js";
 
 /**
@@ -69,9 +69,7 @@ class TranslationSyncService {
         liveVersion: { select: { snapshot: true } },
         client: { select: { languagesFeatureEnabled: true } },
         languageConfig: { select: { mainLanguage: true, languages: true, translateMenu: true } },
-        templeSchedule: true,
-        templeFestivals: true,
-        templeProgrammes: true,
+        ...FILLED_CONTENT_FIELDS,
       },
     });
     const config = website?.languageConfig;
@@ -81,11 +79,9 @@ class TranslationSyncService {
     let translatedCount = 0;
     try {
       const groups = siteTextGroups({
+        ...website,
         snapshot: website.liveVersion.snapshot,
         translateMenu: config.translateMenu,
-        templeSchedule: website.templeSchedule,
-        templeFestivals: website.templeFestivals,
-        templeProgrammes: website.templeProgrammes,
       });
       const texts = textsInScope(groups, scope);
       const hashes = new Map(texts.map((text) => [text, textHash(text)]));

@@ -5,10 +5,12 @@
 import { hidesPrice } from "../shop/utils/shop-price-request.js";
 import * as cheerio from "cheerio";
 import { prisma } from "../../config/prisma.js";
+import { WRITTEN_LANGUAGE, type ContentLanguage } from "../../common/utils/content-language.js";
 import type { PublishSnapshot } from "../websites/types/website.types.js";
 import { fillCollectionPage, fillProjectPage } from "./jewellery-detail-render.js";
 import { fillCollectionLists, fillProjectLists, type ShopLink } from "./jewellery-render.js";
 import { withoutShop } from "./jewellery-shop-off.js";
+import { translateCollection, translateProject } from "./jewellery-translation.js";
 import { readJewelleryCollections, readJewelleryProjects, type JewelleryCollection, type JewelleryProject } from "./jewellery.types.js";
 
 const MARKS = /data-wb-jw-/;
@@ -72,10 +74,13 @@ export async function applyJewelleryContent<S extends PublishSnapshot>(
   stored: { collections: unknown; portfolio: unknown },
   /** Shop on (website switch and client feature). Off: no shop, collections or portfolio pages, links or icons. */
   shopOpen = true,
+  /** The page's language: collections and designs are shown in it. */
+  language: ContentLanguage = WRITTEN_LANGUAGE,
 ): Promise<{ snapshot: S; slug: string }> {
-  const collections = readJewelleryCollections(stored.collections);
-  if (!collections) return { snapshot, slug };
-  const projects = readJewelleryProjects(stored.portfolio);
+  const read = readJewelleryCollections(stored.collections);
+  if (!read) return { snapshot, slug };
+  const collections = read.map((c) => translateCollection(c, language.t));
+  const projects = readJewelleryProjects(stored.portfolio).map((p) => translateProject(p, language.t));
   if (!shopOpen) snapshot = withoutShop(snapshot);
   const { target, collection, project } = route(snapshot, slug, collections, projects);
   const shop = shopOpen ? await shopLinks(websiteId, projects.filter((p) => p.visible).map((p) => p.productId)) : new Map<string, ShopLink>();
@@ -84,17 +89,17 @@ export async function applyJewelleryContent<S extends PublishSnapshot>(
 
   const fill: Filler = (html) => {
     const $ = cheerio.load(html, null, false);
-    if (collection) fillCollectionPage($, collection, projects);
+    if (collection) fillCollectionPage($, collection, projects, language);
     if (project) {
       fillProjectPage($, project, {
         collection: collections.find((c) => c.visible && c.designs.includes(project.id)),
         shop: shop.get(project.productId),
         prev: shown.length > 1 ? shown[(at - 1 + shown.length) % shown.length] : undefined,
         next: shown.length > 1 ? shown[(at + 1) % shown.length] : undefined,
-      });
+      }, language);
     }
-    fillCollectionLists($, collections, collection);
-    fillProjectLists($, projects, shop, collection);
+    fillCollectionLists($, collections, collection, language);
+    fillProjectLists($, projects, shop, collection, language);
     return $.html();
   };
   const title = collection?.name ?? project?.title;

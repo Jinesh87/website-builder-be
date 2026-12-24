@@ -3,11 +3,13 @@
  * (/course, /workshop) filled with that item, and every list of courses and workshops comes from admin.
  */
 import * as cheerio from "cheerio";
+import { WRITTEN_LANGUAGE, type ContentLanguage } from "../../common/utils/content-language.js";
 import { indiaToday } from "../temple-schedule/temple-content.types.js";
 import type { PublishSnapshot } from "../websites/types/website.types.js";
 import { fillCoursePage, fillWorkshopPage } from "./institute-detail-render.js";
 import { productFacts } from "./institute-products.js";
 import { fillCourseLists, fillWorkshopLists } from "./institute-render.js";
+import { translateCourse, translateWorkshop } from "./institute-translation.js";
 import { readInstituteCourses, readInstituteWorkshops, type InstituteCourse, type InstituteWorkshop } from "./institute.types.js";
 
 const MARKS = /data-wb-(?:course|workshop)/;
@@ -48,10 +50,13 @@ export async function applyInstituteContent<S extends PublishSnapshot>(
   snapshot: S,
   slug: string,
   stored: { courses: unknown; workshops: unknown },
+  /** The page's language: courses and workshops are shown in it. */
+  language: ContentLanguage = WRITTEN_LANGUAGE,
 ): Promise<{ snapshot: S; slug: string }> {
-  const courses = readInstituteCourses(stored.courses);
-  if (!courses) return { snapshot, slug };
-  const workshops = readInstituteWorkshops(stored.workshops) ?? [];
+  const read = readInstituteCourses(stored.courses);
+  if (!read) return { snapshot, slug };
+  const courses = read.map((c) => translateCourse(c, language.t));
+  const workshops = (readInstituteWorkshops(stored.workshops) ?? []).map((w) => translateWorkshop(w, language.t));
   const today = indiaToday();
   const upcoming = workshops.filter((w) => w.date >= today);
   const { target, course, workshop } = route(snapshot, slug, courses, workshops, upcoming);
@@ -60,11 +65,11 @@ export async function applyInstituteContent<S extends PublishSnapshot>(
   const fill: Filler = (html) => {
     const $ = cheerio.load(html, null, false);
     fillCourseLists($, courses, course);
-    fillWorkshopLists($, upcoming);
-    if (course) fillCoursePage($, course, facts.get(course.productId)?.slug ?? "");
+    fillWorkshopLists($, upcoming, language);
+    if (course) fillCoursePage($, course, facts.get(course.productId)?.slug ?? "", language);
     if (workshop) {
       const fact = facts.get(workshop.productId);
-      fillWorkshopPage($, workshop, fact?.slug ?? "", fact?.seats ?? workshop.seats);
+      fillWorkshopPage($, workshop, fact?.slug ?? "", fact?.seats ?? workshop.seats, language);
     }
     return $.html();
   };

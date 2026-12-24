@@ -12,22 +12,26 @@
  * shows when none is coming up.
  */
 import * as cheerio from "cheerio";
+import { dateLabel, monthLabel, WRITTEN_LANGUAGE, type ContentLanguage } from "../../common/utils/content-language.js";
+import { INSTITUTE_WORDS } from "./institute-translation.js";
 import type { InstituteCourse, InstituteWorkshop } from "./institute.types.js";
 
 type $T = cheerio.CheerioAPI;
 type Node = ReturnType<$T>;
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export const inr = (rupees: number) => `₹${Math.round(rupees).toLocaleString("en-IN")}`;
 export const coursePath = (c: { id: string }) => `/course-${c.id}`;
 export const workshopPath = (w: { id: string }) => `/workshop-${w.id}`;
-/** "9 Jan 2027". */
-export function longDate(date: string): string {
-  const [y, m, d] = date.split("-").map(Number) as [number, number, number];
-  return `${d} ${MONTHS[m - 1]} ${y}`;
+/** "9 Jan 2027", or the page language's own. */
+export function longDate(date: string, language: ContentLanguage = WRITTEN_LANGUAGE): string {
+  return dateLabel(date, language);
 }
-export function workshopMeta(w: InstituteWorkshop): string {
-  return [w.time, w.duration, w.fee > 0 ? inr(w.fee) : "Free"].filter(Boolean).join(" · ");
+/** "₹600", or "Free" in the page's language. */
+export function workshopFee(w: InstituteWorkshop, language: ContentLanguage = WRITTEN_LANGUAGE): string {
+  return w.fee > 0 ? inr(w.fee) : language.t(INSTITUTE_WORDS.free);
+}
+export function workshopMeta(w: InstituteWorkshop, language: ContentLanguage = WRITTEN_LANGUAGE): string {
+  return [w.time, w.duration, workshopFee(w, language)].filter(Boolean).join(" · ");
 }
 
 /** Copies are filled from admin, not edited as page text. */
@@ -93,16 +97,16 @@ export function fillCourseLists($: $T, courses: InstituteCourse[], current?: Ins
   });
 }
 
-export function fillWorkshopLists($: $T, upcoming: InstituteWorkshop[]): void {
+/** Workshops already in the page's language (translateWorkshop); `language` names the month and "Free". */
+export function fillWorkshopLists($: $T, upcoming: InstituteWorkshop[], language: ContentLanguage = WRITTEN_LANGUAGE): void {
   $("[data-wb-workshops]").each((_, el) => {
     const list = $(el);
     const limit = Number(list.attr("data-wb-workshops-limit")) || upcoming.length;
     repeat($, list, "data-wb-workshop-card", upcoming.slice(0, limit), (card, w) => {
-      const [y, m, d] = w.date.split("-").map(Number) as [number, number, number];
-      setText(card, "data-wb-workshop-day", String(d));
-      setText(card, "data-wb-workshop-month", `${MONTHS[m - 1]} ${y}`);
+      setText(card, "data-wb-workshop-day", String(Number(w.date.slice(8, 10))));
+      setText(card, "data-wb-workshop-month", monthLabel(w.date, language));
       setText(card, "data-wb-workshop-name", w.name);
-      setText(card, "data-wb-workshop-meta", workshopMeta(w));
+      setText(card, "data-wb-workshop-meta", workshopMeta(w, language));
       card.find("[data-wb-workshop-link]").addBack("[data-wb-workshop-link]").attr("href", workshopPath(w));
     });
     const empty = list.find("[data-wb-workshops-empty]");

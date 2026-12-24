@@ -9,7 +9,9 @@
  * `-shop` ("View in shop · ₹…", removed when not sold), `-prev` / `-next` (neighbouring designs).
  */
 import type * as cheerio from "cheerio";
+import { WRITTEN_LANGUAGE, type ContentLanguage } from "../../common/utils/content-language.js";
 import { setImage, setText, unText } from "../institute/institute-render.js";
+import { JEWELLERY_WORDS } from "./jewellery-translation.js";
 import { collectionPath, inr, productPath, projectPath, shortDate, type ShopLink } from "./jewellery-render.js";
 import type { JewelleryCollection, JewelleryProject } from "./jewellery.types.js";
 
@@ -18,7 +20,8 @@ type Node = ReturnType<$T>;
 
 const inside = ($: $T, mark: string) => $(`[${mark}]`);
 
-export function fillCollectionPage($: $T, c: JewelleryCollection, projects: JewelleryProject[]): void {
+/** `c` is already in the page's language; `language` words the design count. */
+export function fillCollectionPage($: $T, c: JewelleryCollection, projects: JewelleryProject[], language: ContentLanguage = WRITTEN_LANGUAGE): void {
   const page = inside($, "data-wb-jw-cp");
   if (!page.length) return;
   unText(page.find("[data-wb-jw-cp-name],[data-wb-jw-cp-category],[data-wb-jw-cp-desc],[data-wb-jw-cp-count]"));
@@ -26,7 +29,7 @@ export function fillCollectionPage($: $T, c: JewelleryCollection, projects: Jewe
   setText(page, "data-wb-jw-cp-category", c.category);
   setText(page, "data-wb-jw-cp-desc", c.description);
   const count = c.designs.filter((id) => projects.some((p) => p.id === id && p.visible)).length;
-  setText(page, "data-wb-jw-cp-count", `${count} ${count === 1 ? "design" : "designs"}`);
+  setText(page, "data-wb-jw-cp-count", `${count} ${language.t(count === 1 ? JEWELLERY_WORDS.design : JEWELLERY_WORDS.designs)}`);
   setImage(page, "data-wb-jw-cp-image", c.cover.url, c.name);
 }
 
@@ -44,14 +47,17 @@ export function fillProjectPage(
   $: $T,
   p: JewelleryProject,
   ctx: { collection?: JewelleryCollection; shop?: ShopLink; prev?: JewelleryProject; next?: JewelleryProject },
+  /** `p` and the others are already in the page's language; this words the date, photos and shop link. */
+  language: ContentLanguage = WRITTEN_LANGUAGE,
 ): void {
+  const { t } = language;
   const page = inside($, "data-wb-jw-pp");
   if (!page.length) return;
   unText(page.find(FILLED));
   setText(page, "data-wb-jw-pp-title", p.title);
   field(page, "category", p.category);
   field(page, "desc", p.description);
-  field(page, "date", shortDate(p.date));
+  field(page, "date", shortDate(p.date, language));
   field(page, "materials", p.materials);
   field(page, "inspiration", p.inspiration);
   field(page, "process", p.process);
@@ -69,7 +75,7 @@ export function fillProjectPage(
     const proto = thumbs.first();
     const made = urls.map((url, i) => {
       const thumb = proto.clone();
-      thumb.find("img").addBack("img").attr("src", url).attr("alt", `${p.title}, photo ${i + 1}`).removeAttr("srcset");
+      thumb.find("img").addBack("img").attr("src", url).attr("alt", `${p.title}, ${t(JEWELLERY_WORDS.photo)} ${i + 1}`).removeAttr("srcset");
       return $.html(thumb);
     });
     proto.before(made.join(""));
@@ -78,7 +84,7 @@ export function fillProjectPage(
 
   page.find("[data-wb-jw-pp-similar]").attr("href", `/custom?like=${encodeURIComponent(p.title)}`);
   const shop = page.find("[data-wb-jw-pp-shop]");
-  if (ctx.shop) shop.attr("href", productPath(ctx.shop.slug)).text(ctx.shop.price === null ? "View in shop" : `View in shop · ${inr(ctx.shop.price)}`);
+  if (ctx.shop) shop.attr("href", productPath(ctx.shop.slug)).text(ctx.shop.price === null ? t(JEWELLERY_WORDS.viewInShop) : `${t(JEWELLERY_WORDS.viewInShop)} · ${inr(ctx.shop.price)}`);
   else shop.remove();
   for (const [mark, other, arrow] of [["data-wb-jw-pp-prev", ctx.prev, "←"], ["data-wb-jw-pp-next", ctx.next, "→"]] as const) {
     const link = page.find(`[${mark}]`);

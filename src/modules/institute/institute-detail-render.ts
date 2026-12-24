@@ -11,7 +11,9 @@
  * Workshop — `-name`, `-desc`, `-date`, `-time`, `-duration`, `-instructor`, `-seats`, `-fee`, `-image`, fee form.
  */
 import type * as cheerio from "cheerio";
-import { inr, longDate, setImage, setText, unText } from "./institute-render.js";
+import { WRITTEN_LANGUAGE, type ContentLanguage } from "../../common/utils/content-language.js";
+import { inr, longDate, setImage, setText, unText, workshopFee } from "./institute-render.js";
+import { INSTITUTE_WORDS } from "./institute-translation.js";
 import type { InstituteCourse, InstituteWorkshop } from "./institute.types.js";
 
 type $T = cheerio.CheerioAPI;
@@ -45,7 +47,8 @@ function fillBooking(page: Node, name: string, productSlug: string): void {
   form.find("[data-wb-booking-product]").html(`<option>${esc(name)}</option>`);
 }
 
-export function fillCoursePage($: $T, c: InstituteCourse, productSlug: string): void {
+/** `c` is already in the page's language (translateCourse); `language` words the fee. */
+export function fillCoursePage($: $T, c: InstituteCourse, productSlug: string, language: ContentLanguage = WRITTEN_LANGUAGE): void {
   $("[data-wb-course-page]").each((_, el) => {
     const page = $(el);
     setText(page, "data-wb-course-name", c.name);
@@ -54,7 +57,7 @@ export function fillCoursePage($: $T, c: InstituteCourse, productSlug: string): 
     setText(page, "data-wb-course-duration", c.duration);
     setText(page, "data-wb-course-eligibility", c.eligibility);
     setText(page, "data-wb-course-mode", c.mode);
-    setText(page, "data-wb-course-fee", c.reservationFee > 0 ? `${inr(c.fullFee)} (reserve a seat for ${inr(c.reservationFee)})` : inr(c.fullFee));
+    setText(page, "data-wb-course-fee", c.reservationFee > 0 ? `${inr(c.fullFee)} (${language.t(INSTITUTE_WORDS.reserve)} ${inr(c.reservationFee)})` : inr(c.fullFee));
     setText(page, "data-wb-course-appfee", inr(c.applicationFee));
     setImage(page, "data-wb-course-image", c.image.url, c.name);
     const lists: Record<string, string[]> = { objectives: c.objectives, outcomes: c.outcomes, practical: c.practical, careers: c.careers };
@@ -90,17 +93,19 @@ export function fillCoursePage($: $T, c: InstituteCourse, productSlug: string): 
   });
 }
 
-export function fillWorkshopPage($: $T, w: InstituteWorkshop, productSlug: string, seatsLeft: number): void {
+/** `w` is already in the page's language (translateWorkshop); `language` words the date, seats and fee. */
+export function fillWorkshopPage($: $T, w: InstituteWorkshop, productSlug: string, seatsLeft: number, language: ContentLanguage = WRITTEN_LANGUAGE): void {
+  const { t } = language;
   $("[data-wb-workshop-page]").each((_, el) => {
     const page = $(el);
     setText(page, "data-wb-workshop-name", w.name);
     setText(page, "data-wb-workshop-desc", w.description);
-    setText(page, "data-wb-workshop-date", longDate(w.date));
+    setText(page, "data-wb-workshop-date", longDate(w.date, language));
     setText(page, "data-wb-workshop-time", w.time);
     setText(page, "data-wb-workshop-duration", w.duration);
     setText(page, "data-wb-workshop-instructor", w.instructor);
-    setText(page, "data-wb-workshop-seats", seatsLeft > 0 ? `${seatsLeft} seat${seatsLeft === 1 ? "" : "s"} left` : "Fully booked");
-    setText(page, "data-wb-workshop-fee", w.fee > 0 ? inr(w.fee) : "Free");
+    setText(page, "data-wb-workshop-seats", seatsLeft > 0 ? `${seatsLeft} ${t(seatsLeft === 1 ? INSTITUTE_WORDS.seatLeft : INSTITUTE_WORDS.seatsLeft)}` : t(INSTITUTE_WORDS.fullyBooked));
+    setText(page, "data-wb-workshop-fee", workshopFee(w, language));
     setImage(page, "data-wb-workshop-image", w.image.url, w.name);
     fillBooking(page, w.name, productSlug);
   });

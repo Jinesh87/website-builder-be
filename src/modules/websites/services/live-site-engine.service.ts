@@ -707,27 +707,29 @@ Sitemap: ${domain}/sitemap.xml
 
     // "/hi/about" on a site with Hindi: the About page, translated. Links in the page keep the prefix.
     const language = await resolveLiveLanguage(website.id, cleanSlug, website.liveVersion.snapshot as unknown as PublishSnapshot);
+    // Content kept in admin is filled in after translating, so it is translated with the site's own translations.
+    const pageLanguage = { t: language.translate, locale: language.translated ? language.code : null };
     // Temple sites: the admin's pooja schedule and darshan hours go into the design's marked spots.
     const templeSnapshot = applyTempleContent(language.snapshot, {
       schedule: readTempleSchedule(website.templeSchedule),
       festivals: readTempleFestivals(website.templeFestivals),
       // Programmes linked to a donation fund show the paid donations of the current month / year.
       programmes: await liveProgrammes(website.id, readTempleProgrammes(website.templeProgrammes)),
-    }, { t: language.translate, locale: language.translated ? language.code : null });
+    }, pageLanguage);
     // Institute sites: courses and workshops from admin; /course-<id> shows the course page filled with that course.
     const institute = await applyInstituteContent(website.id, templeSnapshot, language.slug, {
       courses: website.instituteCourses,
       workshops: website.instituteWorkshops,
-    });
+    }, pageLanguage);
     const shopOpen = Boolean(website.shopEnabled && website.client.shopFeatureEnabled);
     // Jewellery sites: collections and designs from admin; /collection-<id> and /project-<id> fill the shared pages.
     // Collections and portfolio belong to the shop: with it off only the brand pages stay.
     const jewellery = await applyJewelleryContent(website.id, institute.snapshot, institute.slug, {
       collections: website.jewelleryCollections,
       portfolio: website.jewelleryPortfolio,
-    }, shopOpen);
+    }, shopOpen, pageLanguage);
     // School sites: seats, downloads and news from admin.
-    const snapshot = await applySchoolContent(website.id, jewellery.snapshot, jewellery.slug, website.schoolContent);
+    const snapshot = await applySchoolContent(website.id, jewellery.snapshot, jewellery.slug, website.schoolContent, pageLanguage);
     const pageSlug = jewellery.slug;
     const appointmentsOpen = APPOINTMENT_BOOKINGS_ENABLED && !shopOpen && Boolean(website.appointmentsEnabled && website.client.appointmentsFeatureEnabled);
     const ticketsOpen = supportTicketsOpen(website);
