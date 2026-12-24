@@ -5,7 +5,7 @@
 
 /** Keys whose values are never visitor-facing text: links, media, styling and layout settings. */
 export const NON_TEXT_KEY =
-  /(^id$|Id$|url|href|src|image|img|icon|color|colour|^bg|background|style|variant|layout|align|size|width|height|class|anchor|target|video|embed|^lat|^lng|font|animation|theme|mode|design|settings|logo|avatar|slug|^type$|display|position|columns|ratio|overlay|opacity|radius|shadow|spacing|padding|margin)/i;
+  /(^id$|Id$|url|href|src|image|img|icon|color|colour|^bg|background|style|variant|layout|align|size|width|height|class|anchor|target|video|embed|^lat|^lng|font|animation|theme|mode|design|settings|logo|avatar|slug|^type$|display|position|columns|ratio|overlay|opacity|radius|shadow|spacing|padding|margin|categoryGroup)/i;
 
 const NOT_TEXT = /^(https?:|\/|#|mailto:|tel:|data:|rgba?\(|var\()/i;
 /** Lowercase single tokens ("grid-3", "left", "primary") are setting values, not text. */

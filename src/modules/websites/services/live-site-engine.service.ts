@@ -763,7 +763,16 @@ Sitemap: ${domain}/sitemap.xml
     const aisle = targetPage.sections.some(
       (section) => section.type === "products" && (section.data as { design?: string }).design === "aisle",
     );
-    const effectiveQuery = aisle && !listQuery.pageSize ? { ...listQuery, pageSize: 24 } : listQuery;
+    // Row designs ("rows", "menu", "booking") list only their shelf group, unless the address picks one, 24 to a page.
+    const rowList = targetPage.sections.find(
+      (section) => section.type === "products" && ["rows", "menu", "booking"].includes(String((section.data as { design?: string }).design)),
+    );
+    const rowGroup = String((rowList?.data as { categoryGroup?: string } | undefined)?.categoryGroup ?? "").trim();
+    const effectiveQuery = {
+      ...listQuery,
+      ...((aisle || rowList) && !listQuery.pageSize ? { pageSize: 24 } : {}),
+      ...(rowGroup && !listQuery.group ? { group: rowGroup } : {}),
+    };
     const paged = isList && shopSettings ? await shopPublicCatalogService.listPage(website.id, effectiveQuery, shopSettings) : null;
     const detailFallback =
       !resolved.productSlug && !paged && shopSettings && targetPage.sections.some((section) => section.type === "product_detail")

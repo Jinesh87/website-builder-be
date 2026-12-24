@@ -1509,7 +1509,9 @@ export type BlogPostItem = {
 
 export type ProductsData = {
   /** "aisle": a side menu of category groups, then one block per category (heading, note, product cards). */
-  design?: "classic-grid" | "editorial" | "compact" | "showcase" | "featured-grid" | "aisle";
+  design?: "classic-grid" | "editorial" | "compact" | "showcase" | "featured-grid" | "aisle" | "rows" | "menu" | "booking";
+  /** "booking": the booking form's words and fields (frontend BOOKING_FORM_DEFAULTS when unset). */
+  booking?: Record<string, string | boolean | undefined>;
   /** "aisle": text after each category note on its badge. */
   noteSuffix?: string;
   /** Product card look. "fresh" = grocery cards (tag, description, price with an Add button). */

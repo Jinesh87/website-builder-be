@@ -1771,7 +1771,23 @@ const SECTION_DATA: Record<SectionType, Joi.ObjectSchema> = {
       .required(),
   }),
   products: Joi.object({
-    design: Joi.string().valid("classic-grid", "editorial", "compact", "showcase", "featured-grid", "aisle").optional(),
+    design: Joi.string().valid("classic-grid", "editorial", "compact", "showcase", "featured-grid", "aisle", "rows", "menu", "booking").optional(),
+    booking: Joi.object({
+      title: optionalText(80),
+      productLabel: optionalText(80),
+      nameLabel: optionalText(80),
+      optionLabel: optionalText(80),
+      optionPlaceholder: optionalText(80),
+      showOption: Joi.boolean().optional(),
+      dateLabel: optionalText(80),
+      showDate: Joi.boolean().optional(),
+      countLabel: optionalText(80),
+      totalLabel: optionalText(80),
+      submitLabel: optionalText(80),
+      bookLabel: optionalText(80),
+    })
+      .optional()
+      .description('"booking": the booking form\'s words and which fields it shows'),
     noteSuffix: optionalText(30).description('"aisle": text after each category note on its badge, e.g. " delivery"'),
     cardStyle: Joi.string()
       .valid("standard", "fresh")
