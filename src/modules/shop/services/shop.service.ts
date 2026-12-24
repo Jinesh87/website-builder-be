@@ -409,17 +409,21 @@ export class ShopService {
     return toCategoryView(category);
   }
 
-  async deleteCategory(websiteId: string, categoryId: string, actor: AuthUser): Promise<void> {
+  /** Deletes a category. `withProducts` (the owner confirmed it) deletes its products too; otherwise it must be empty. */
+  async deleteCategory(websiteId: string, categoryId: string, actor: AuthUser, withProducts = false): Promise<void> {
     await this.openShop(websiteId, actor);
     const category = await prisma.shopCategory.findFirst({
       where: { id: categoryId, websiteId },
-      include: { _count: { select: { products: true } } },
+      include: { products: { select: { id: true } } },
     });
     if (!category) throw new AppError(404, "Category not found", "CATEGORY_NOT_FOUND");
-    if (category._count.products > 0) {
+    if (category.products.length > 0 && !withProducts) {
       throw new AppError(409, "Move or delete the products in this category first.", "CATEGORY_IN_USE");
     }
+    // One by one, the same way as deleting a product on its own (stock written off in the stock history).
+    for (const product of category.products) await removeProduct(websiteId, product.id, actor.id);
     await prisma.shopCategory.delete({ where: { id: categoryId } });
+    purgeShopPages(websiteId);
   }
 
   async listProducts(websiteId: string, query: ShopProductQuery, actor: AuthUser): Promise<ShopProductPage> {
