@@ -11,6 +11,7 @@
  * programme with `-title`, `-desc`, `-bar` (width = done / target) and `-figure` ("3,200 of 4,000 meals this month").
  */
 import * as cheerio from "cheerio";
+import { festivalAllDays, festivalDaysLine } from "./temple-festival-days.js";
 import { indiaToday, upcomingFestivals, type TempleFestival, type TempleProgramme } from "./temple-content.types.js";
 import {
   dayLabel,
@@ -85,13 +86,14 @@ export function fillTempleFestivals(
     const cards = upcoming.map((f) => {
       const card = design.clone();
       unText(card);
-      const p = parts(f.date);
+      // The box shows the festival's earliest day; all its days are listed under the name.
+      const days = festivalAllDays(f);
+      const p = parts(days[0] ?? f.date);
       card.attr("data-wb-festival-date", f.date);
       // Several days: the page keeps the card until the last day, and Sponsor offers each day.
-      const days = [f.date, ...(f.moreDays ?? [])].sort();
       if (days.length > 1) card.attr("data-wb-festival-days", days.join(","));
       card.find("[data-wb-festival-day]").text(String(p.d));
-      card.find("[data-wb-festival-month]").text(monthLabel(f.date, language));
+      card.find("[data-wb-festival-month]").text(monthLabel(days[0] ?? f.date, language));
       card.find("[data-wb-festival-name]").text(t(f.name));
       card.find("[data-wb-festival-desc]").text(t(f.description));
       const button = card.find("[data-wb-festival-button]").text(t(f.button));
@@ -101,6 +103,10 @@ export function fillTempleFestivals(
       if (product) button.attr("data-wb-festival-product", product);
       const href = button.attr("href");
       if (product && href) button.attr("href", `${href}${href.includes("?") ? "&" : "?"}book=${encodeURIComponent(product)}#bookForm`);
+      if (days.length > 1) {
+        const line = $("<p>").attr({ "data-wb-festival-days-line": "", style: "margin:4px 0 6px;font-weight:600" }).text(`Days: ${festivalDaysLine(days)}`);
+        card.find("[data-wb-festival-name]").first().after(line);
+      }
       addPhotoAndSponsors($, card, f, language);
       return card;
     });
