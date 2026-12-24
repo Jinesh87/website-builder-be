@@ -1,0 +1,63 @@
+/// A temple pooja, seva or donation booked "every month" or "every year" (Temple Connect booking forms). Made
+/// from a paid or confirmed shop order line whose note carries e.g. "Every month: 6 months × 1, paid now" or
+/// "Every year: 3 years × 1, pay each year".
+model PoojaSubscription {
+  id             String   @id @default(uuid()) @db.Uuid
+  websiteId      String   @db.Uuid
+  orderId        String   @db.Uuid
+  orderNumber    Int
+  orderItemId    String   @db.Uuid
+  /// Which booking of the line (a cart line can hold several bookings, joined by " | ").
+  segment        Int
+  productName    String   @db.VarChar(160)
+  /// The birth star (the variant).
+  star           String   @db.VarChar(160)
+  /// The booking details as typed: devotee, date, prasadam.
+  details        String   @db.VarChar(500)
+  buyerName      String   @db.VarChar(160)
+  buyerEmail     String?  @db.VarChar(254)
+  buyerPhone     String?  @db.VarChar(40)
+  /// MONTH or YEAR.
+  every          String   @default("MONTH") @db.VarChar(8)
+  /// How many times in all (months, or years).
+  months         Int
+  /// How many of the pooja each month (the Count).
+  perMonth       Int
+  unitPricePaise Int
+  /// true: the devotee pays each time by a link; false: every time was paid with the order.
+  payMonthly     Boolean
+  /// ACTIVE or CANCELLED.
+  status         String   @default("ACTIVE") @db.VarChar(16)
+  createdAt      DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @db.Timestamptz(6)
+
+  dates PoojaSubscriptionMonth[]
+
+  @@unique([orderItemId, segment])
+  @@index([websiteId, createdAt])
+  @@index([orderId])
+  @@map("pooja_subscriptions")
+}
+
+/// One time (month or year) of a repeating booking: its day (the birth-star day) and whether it is paid.
+model PoojaSubscriptionMonth {
+  id              String    @id @default(uuid()) @db.Uuid
+  subscriptionId  String    @db.Uuid
+  /// 0 = the month booked with the order.
+  monthIndex      Int
+  poojaOn         DateTime  @db.Date
+  amountPaise     Int
+  paid            Boolean   @default(false)
+  /// ORDER (with the booking), LINK (Razorpay payment link) or ADMIN (marked by the temple).
+  paidVia         String?   @db.VarChar(16)
+  paidAt          DateTime? @db.Timestamptz(6)
+  remindedAt      DateTime? @db.Timestamptz(6)
+  paymentLinkId   String?   @db.VarChar(64)
+  paymentLinkUrl  String?   @db.VarChar(300)
+
+  subscription PoojaSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@unique([subscriptionId, monthIndex])
+  @@index([paid, poojaOn])
+  @@map("pooja_subscription_months")
+}
