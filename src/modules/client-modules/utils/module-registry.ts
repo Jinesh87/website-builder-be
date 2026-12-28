@@ -116,11 +116,10 @@ export const MODULES: ModuleDef[] = [
   {
     key: "production",
     name: "SketchUp QR",
-    summary: "Upload SketchUp production releases and get a secret link for each, so installers can scan the panel QR labels.",
+    summary: "Send cabinet panels from SketchUp to your website and print a QR label for every panel, so installers can scan and see where it goes.",
     category: "business",
     onLiveSite: false,
-    adminOnly: true,
-    installNote: "Upload the release zip from the SketchUp extension. Anyone with a release's link can open it, so share it only with your team.",
+    installNote: "Download our SketchUp extension from the SketchUp QR page and connect it with a code. Anyone with a release's link can open it, so share it only with your team.",
     removeNote: "Release links stop working, and scanned labels show nothing. Releases are kept, so installing it again brings them back.",
     submodules: [],
   },

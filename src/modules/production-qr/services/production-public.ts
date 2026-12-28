@@ -12,6 +12,7 @@ import type { ReleaseFile } from "../types/production.types.js";
 import { cleanPath } from "../utils/release-zip.js";
 import { installer3dScript } from "./installer-assets.js";
 import { sendInstallerPage } from "./installer-response.js";
+import { sendLabelsPage } from "./labels-response.js";
 import { releaseFileKey } from "./production.service.js";
 
 const PREFIX = "/production/";
@@ -85,6 +86,10 @@ export async function handleProductionFile(identifier: string, req: Request, res
     }
     const file = (release.files as ReleaseFile[]).find((item) => item.path === wanted.file);
     if (!file) return notAvailable(res);
+    // "?labels=1" is our label sheet, whatever page the labels open.
+    if (file.path === "index.html" && req.query.labels !== undefined) {
+      if (await sendLabelsPage(req, res, { ...release, token: wanted.token }, website.id)) return;
+    }
     // A scanned label opens our installer page when the release uses it; "?view=3d" opens the extension's viewer.
     if (file.path === "index.html" && release.page === "installer" && req.query.view !== "3d") {
       if (await sendInstallerPage(req, res, release, website.id)) return;

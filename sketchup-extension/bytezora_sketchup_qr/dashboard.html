@@ -1,0 +1,59 @@
+<!doctype html><html><head><meta charset="utf-8"><title>SketchUp QR</title><style>
+*{box-sizing:border-box}body{font:14px system-ui,-apple-system,Segoe UI,Arial,sans-serif;color:#1f2933;background:#f4f6f8;margin:0;line-height:1.5}
+header{background:#0f172a;color:#fff;padding:14px 20px;display:flex;align-items:center;gap:10px}header b{font-size:17px}header span{opacity:.7;font-size:12px;margin-left:auto}
+main{padding:18px 20px;max-width:560px;margin:auto}.card{background:#fff;border:1px solid #dde3ea;border-radius:12px;padding:16px;margin-bottom:14px}
+h2{font-size:15px;margin:0 0 4px}p{margin:0 0 12px;color:#52606d}label{display:block;font-weight:600;font-size:13px;margin:0 0 12px}
+input[type=text],input[type=password],select{font-weight:400;border:1px solid #c7d0d9;border-radius:8px;padding:10px;width:100%;font:inherit;margin-top:5px;background:#fff}
+small{font-weight:400;display:block;color:#7b8794;margin-top:4px}.check{display:flex;gap:8px;align-items:flex-start;font-weight:500}.check input{margin-top:3px}
+button{font:600 14px system-ui,Arial,sans-serif;border-radius:9px;padding:11px 14px;cursor:pointer;border:1px solid #c7d0d9;background:#fff;color:#1f2933}
+button.main{background:#2563eb;border-color:#2563eb;color:#fff;width:100%;padding:13px;font-size:15px}button:disabled{opacity:.55;cursor:default}
+.link{background:none;border:0;padding:0;color:#2563eb;font-weight:500}.row{display:flex;gap:10px}.row>*{flex:1}
+.ok{color:#166534}.bad{color:#b42318}#status{white-space:pre-wrap;margin-top:12px;overflow-wrap:anywhere}
+.site{display:flex;justify-content:space-between;align-items:center;gap:10px}.update{background:#fff7e6;border:1px solid #f5d48a;color:#7a4d00;border-radius:8px;padding:10px;margin-top:10px;font-size:13px}
+.note{font-size:12px;color:#7b8794;margin-top:12px}[hidden]{display:none!important}
+</style></head><body>
+<header><b>SketchUp QR</b><span id="version"></span></header>
+<main>
+<section class="card" id="connectCard">
+  <h2>Connect your website</h2>
+  <p>Download the extension again from <b>SketchUp QR</b> in your website dashboard: that download connects by itself. Or make a connect code there and paste it here.</p>
+  <label>Connect code<input id="code" type="password" autocomplete="off" placeholder="skq_…"></label>
+  <button class="main" id="connectBtn" type="button">Connect</button>
+  <div id="connectStatus" class="bad"></div>
+</section>
+<section class="card" id="siteCard" hidden>
+  <div class="site"><div><small>Connected to</small><b id="siteName"></b></div><button class="link" id="disconnect" type="button">Disconnect</button></div>
+  <div class="update" id="update" hidden>A newer version (<span id="latest"></span>) is available. <button class="link" id="download" type="button">Download it</button></div>
+</section>
+<form class="card" id="form">
+  <h2>Send to your website</h2>
+  <p>Each upload becomes the next revision (R01, R02…) with its own link. Old revisions keep working, so printed labels never break.</p>
+  <label>Job name<input id="project" type="text" pattern="[a-zA-Z0-9_-]{1,48}" maxlength="48" required><small>Letters, numbers, - or _. Use the same name for every revision of a job.</small></label>
+  <label>What changed (optional)<input id="note" type="text" maxlength="300" placeholder="e.g. Shutter colour changed"></label>
+  <label class="check"><input type="checkbox" id="selection"><span>Only the cabinets I selected<small>Otherwise every visible group and component is sent.</small></span></label>
+  <label>Cabinet grouping<select id="cabinet_level"><option value="nearest">Automatic (nearest parent group)</option><option value="1">Level 1: top-level cabinets</option><option value="2">Level 2: cabinets inside room groups</option><option value="3">Level 3</option><option value="4">Level 4</option></select><small>Group each cabinet box in SketchUp. Pick the level of your boxes if automatic splits them.</small></label>
+  <button class="main" id="uploadBtn" type="submit">Upload to website</button>
+  <div class="row" style="margin-top:10px"><button id="saveBtn" type="button">Save to this computer only</button></div>
+  <div id="status" role="status"></div>
+  <p class="note">Sizes are model sizes for checking, not cut sizes. Check cut sizes, grain and edge banding before manufacturing.</p>
+</form>
+</main>
+<script>
+var el=function(id){return document.getElementById(id)};var site=null,busy=false;
+function setProject(v){if(!el('project').value)el('project').value=v||'Job'}
+function showState(s){site=s;el('version').textContent='Version '+s.version;el('connectBtn').disabled=false;
+  el('connectCard').hidden=!!s.connected;el('siteCard').hidden=!s.connected;el('connectStatus').textContent=s.error||'';
+  if(s.connected){el('siteName').textContent=s.website;var newer=s.latest&&s.latest!==s.version;el('update').hidden=!newer;el('latest').textContent=s.latest||''}
+  el('uploadBtn').disabled=busy||!s.connected;el('uploadBtn').textContent=s.connected?'Upload to website':'Connect first to upload'}
+function report(r){busy=false;var st=el('status');st.className=r.ok?'ok':'bad';st.textContent=r.message;
+  if(r.url){var b=document.createElement('button');b.type='button';b.className='link';b.textContent='Open the release';b.style.display='block';b.style.marginTop='6px';b.onclick=function(){sketchup.open_url(r.url)};st.appendChild(b)}
+  el('uploadBtn').disabled=!(site&&site.connected);el('saveBtn').disabled=false}
+function options(){return JSON.stringify({project:el('project').value.trim(),note:el('note').value,selection:el('selection').checked,cabinet_level:el('cabinet_level').value})}
+function start(msg){busy=true;el('uploadBtn').disabled=true;el('saveBtn').disabled=true;el('status').className='';el('status').textContent=msg}
+el('connectBtn').onclick=function(){var c=el('code').value.trim();if(!c)return;el('connectBtn').disabled=true;el('connectStatus').textContent='';sketchup.connect(c)};
+el('disconnect').onclick=function(){sketchup.disconnect()};
+el('download').onclick=function(){if(site&&site.download)sketchup.open_url(site.download)};
+el('form').onsubmit=function(e){e.preventDefault();if(!el('form').reportValidity())return;start('Reading the panels…');sketchup.upload(options())};
+el('saveBtn').onclick=function(){if(!el('form').reportValidity())return;start('Reading the panels…');sketchup.save(options())};
+if(window.sketchup)sketchup.ready();
+</script></body></html>

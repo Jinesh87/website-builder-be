@@ -1,7 +1,7 @@
 // Production build: turns src/**/*.ts into dist/**/*.js with esbuild (no type check).
 // Type-checking with tsc needs ~700 MB of memory, which the shared server doesn't have,
 // so run `npm run typecheck` on your machine before you push (same rule as the frontend).
-import { readdirSync, rmSync } from "node:fs";
+import { cpSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { build } from "esbuild";
 
@@ -38,4 +38,6 @@ await build({
   target: "es2020",
   logLevel: "warning",
 });
+// The SketchUp extension the SketchUp QR page offers as a download (packed into an .rbz when asked for).
+cpSync("sketchup-extension", "dist/public/sketchup-extension", { recursive: true });
 console.log(`Built ${entryPoints.length} files into dist/ in ${Date.now() - started} ms`);

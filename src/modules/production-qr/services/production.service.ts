@@ -53,8 +53,13 @@ class ProductionService {
     }));
   }
 
-  /** Stores a new revision. The same revision of a job can't be uploaded twice, so printed labels never change. */
   async upload(websiteId: string, clientId: string, zipBytes: Buffer, input: UploadInput, actorId: string): Promise<ProductionJobView[]> {
+    await this.store(websiteId, clientId, zipBytes, input, actorId);
+    return this.list(websiteId);
+  }
+
+  /** Stores a new revision. The same revision of a job can't be uploaded twice, so printed labels never change. */
+  async store(websiteId: string, clientId: string, zipBytes: Buffer, input: UploadInput, actorId: string | null): Promise<ProductionRelease> {
     const release = readReleaseZip(zipBytes);
     const existing = await prisma.productionJob.findUnique({
       where: { websiteId_project: { websiteId, project: release.project } },
@@ -67,19 +72,20 @@ class ProductionService {
 
     const id = randomUUID();
     const files: ReleaseFile[] = [];
+    let stored: ProductionRelease;
     try {
       for (const file of release.files) {
         await putObject({ key: releaseFileKey(id, file.path), body: file.data, contentType: file.type, cacheControl: "private, no-store" });
         files.push({ path: file.path, size: file.data.length, type: file.type });
       }
-      await prisma.$transaction(async (tx) => {
+      stored = await prisma.$transaction(async (tx) => {
         const label = clean(input.label);
         const job = await tx.productionJob.upsert({
           where: { websiteId_project: { websiteId, project: release.project } },
           create: { websiteId, clientId, project: release.project, label },
           update: label ? { label } : { updatedAt: new Date() },
         });
-        await tx.productionRelease.create({
+        return tx.productionRelease.create({
           data: {
             id,
             jobId: job.id,
@@ -104,7 +110,7 @@ class ProductionService {
       throw error;
     }
     logger.info({ websiteId, project: release.project, revision: release.revision, files: files.length }, "Production release uploaded");
-    return this.list(websiteId);
+    return stored;
   }
 
   async updateJob(websiteId: string, jobId: string, input: JobInput): Promise<ProductionJobView[]> {

@@ -14,7 +14,7 @@ const panels = readPanels({
 });
 
 const page = (partId: string | null, newer: { revision: string; href: string } | null = null) =>
-  installerPage({ business: "Vaathil", logoUrl: null, project: "Kitchen", revision: "R04", panels, partId, newer });
+  installerPage({ business: "Vaathil", logoUrl: null, color: "#2f2119", onColor: "#ffffff", textColor: "#2f2119", project: "Kitchen", revision: "R04", panels, partId, newer });
 
 describe("installer page", () => {
   it("keeps only plain panel facts and skips panels it can't name", () => {
@@ -49,7 +49,7 @@ describe("installer page", () => {
 
   it("carries the release data for the 3D view without letting it end the script", () => {
     const html = installerPage({
-      business: "Vaathil", logoUrl: null, project: "Kitchen", revision: "R04", panels, partId: "P-1", newer: null,
+      business: "Vaathil", logoUrl: null, color: "#2f2119", onColor: "#ffffff", textColor: "#2f2119", project: "Kitchen", revision: "R04", panels, partId: "P-1", newer: null,
       script3d: "../../_assets/installer-3d.js?v=1", assemblyJson: '{"name":"</script><script>alert(1)</script>"}',
     });
     assert.match(html, /<section id="v3d" class="v3d" data-part="P-1" hidden>/);

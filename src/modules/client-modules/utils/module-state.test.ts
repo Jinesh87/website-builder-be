@@ -11,17 +11,12 @@ describe("client modules", () => {
     assert.ok(moduleViews(none).every((module) => module.allowed === !module.adminOnly && !module.installed));
   });
 
-  it("keeps a Super Admin only module off until the Super Admin allows it", () => {
+  it("lets every client install SketchUp QR, unless the Super Admin blocks it", () => {
     const installed = changeModule(none, "production", { installed: true });
-    assert.equal(moduleActive(installed, "production"), false);
-    const allowed = changeModule(installed, "production", { allowed: true });
-    assert.deepEqual(allowed.grantedModules, ["production"]);
-    assert.equal(moduleActive(allowed, "production"), true);
-    assert.equal(moduleViews(allowed).find((module) => module.key === "production")?.allowed, true);
-    const blocked = changeModule(allowed, "production", { allowed: false });
+    assert.equal(moduleActive(installed, "production"), true);
+    const blocked = changeModule(installed, "production", { allowed: false });
     assert.equal(moduleActive(blocked, "production"), false);
-    assert.deepEqual([blocked.grantedModules, blocked.blockedModules], [[], []]);
-    assert.equal(moduleActive(changeModule(blocked, "production", { allowed: true }), "production"), true);
+    assert.deepEqual(blocked.blockedModules, ["production"]);
   });
 
   it("turns on the usual submodules at the first install only", () => {

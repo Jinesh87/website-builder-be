@@ -51,3 +51,6 @@ export type ProductionJobView = {
 export type UploadInput = { label?: string | null; note?: string | null; page?: ReleasePage };
 export type JobInput = { label: string | null };
 export type ReleaseInput = { note?: string | null; live?: boolean; page?: ReleasePage };
+
+/** A connect code for the SketchUp extension, as the dashboard lists it (the code itself is never shown again). */
+export type ConnectKeyView = { id: string; name: string; hint: string; lastUsedAt: string | null; createdAt: string };
