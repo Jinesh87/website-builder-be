@@ -92,9 +92,16 @@ function mapText(value: unknown, visit: (text: string) => string): unknown {
 export type TextOptions = {
   /** Translate the header's menu links; off keeps them in the written-in language. */
   translateMenu: boolean;
+  /** Translate the site footer (default on); off keeps it in the written-in language (builder and imported). */
+  translateFooter?: boolean;
 };
 
-const ALL_TEXT: TextOptions = { translateMenu: true };
+const ALL_TEXT: TextOptions = { translateMenu: true, translateFooter: true };
+
+/** The site footer's text, or the footer as written when `translateFooter` is off. */
+function mapFooter(footer: PublishSnapshot["footer"], visit: (text: string) => string, options: TextOptions) {
+  return (options.translateFooter !== false ? mapText(footer, visit) : footer) as PublishSnapshot["footer"];
+}
 
 /** Imported header markup with its menu left as written. */
 function mapImportedHeader(value: unknown, visit: (text: string) => string): unknown {
@@ -139,7 +146,7 @@ export function collectTranslatable(snapshot: PublishSnapshot, options: TextOpti
   };
   for (const page of snapshot.pages) mapPage(page, visit);
   mapHeader(snapshot.header, visit, options);
-  mapText(snapshot.footer, visit);
+  mapFooter(snapshot.footer, visit, options);
   return [...found];
 }
 
@@ -166,7 +173,7 @@ export function collectTranslatableGroups(snapshot: PublishSnapshot, options: Te
     ...snapshot.pages.map((page) => group(page.id, page.name, (visit) => mapPage(page, visit))),
     group(HEADER_FOOTER_KEY, "Header & footer", (visit) => {
       mapHeader(snapshot.header, visit, options);
-      mapText(snapshot.footer, visit);
+      mapFooter(snapshot.footer, visit, options);
     }),
   ];
 }
@@ -188,6 +195,6 @@ export function applyTranslations(
     ...snapshot,
     pages: snapshot.pages.map((page) => mapPage(page, visit)),
     header: mapHeader(snapshot.header, visit, options),
-    footer: mapText(snapshot.footer, visit) as PublishSnapshot["footer"],
+    footer: mapFooter(snapshot.footer, visit, options),
   };
 }

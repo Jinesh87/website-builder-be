@@ -70,7 +70,7 @@ class TranslationSyncService {
         businessName: true,
         liveVersion: { select: { snapshot: true } },
         client: { select: { languagesFeatureEnabled: true } },
-        languageConfig: { select: { mainLanguage: true, languages: true, translateMenu: true, translateProducts: true } },
+        languageConfig: { select: { mainLanguage: true, languages: true, translateMenu: true, translateFooter: true, translateProducts: true } },
         ...FILLED_CONTENT_FIELDS,
       },
     });
@@ -84,6 +84,7 @@ class TranslationSyncService {
         ...website,
         snapshot: website.liveVersion.snapshot,
         translateMenu: config.translateMenu,
+        translateFooter: config.translateFooter,
         productTexts: await productTextsIfOn(websiteId, config.translateProducts),
       });
       const texts = textsInScope(groups, scope);

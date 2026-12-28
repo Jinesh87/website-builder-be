@@ -167,3 +167,29 @@ test("header menu off: a menu word also used on a page is still translated on th
   assert.equal((translated.pages[0].sections[0].data as { button: { label: string } }).button.label, "अभी बुक करें");
   assert.ok(collectTranslatable(snapshot, KEEP_MENU).includes("Book now"));
 });
+
+const KEEP_FOOTER = { translateMenu: true, translateFooter: false };
+
+test("footer off: the builder footer keeps its words; header and pages are translated", () => {
+  const snapshot = site();
+  const map = new Map([["All rights reserved", "सर्वाधिकार सुरक्षित"], ["About us", "हमारे बारे में"], ["Book now", "अभी बुक करें"]]);
+  const translated = applyTranslations(snapshot, map, KEEP_FOOTER);
+  assert.deepEqual(translated.footer, { copyright: "All rights reserved" });
+  assert.equal((translated.header as unknown as { menu: { label: string }[] }).menu[0].label, "हमारे बारे में");
+  assert.equal((translated.pages[0].sections[0].data as { button: { label: string } }).button.label, "अभी बुक करें");
+  assert.ok(!collectTranslatable(snapshot, KEEP_FOOTER).includes("All rights reserved"));
+  // On by default: the footer is translated as before.
+  assert.deepEqual(applyTranslations(snapshot, map).footer, { copyright: "सर्वाधिकार सुरक्षित" });
+});
+
+test("footer off: an imported footer keeps its markup as written", () => {
+  const snapshot = site();
+  const html = "<footer><p>Visit us</p><a href=\"/contact\">Contact</a></footer>";
+  snapshot.footer = { imported: { html, texts: [] } } as unknown as PublishSnapshot["footer"];
+  const map = new Map([["Visit us", "हमसे मिलें"], ["Contact", "संपर्क"]]);
+  const kept = (applyTranslations(snapshot, map, KEEP_FOOTER).footer as unknown as { imported: { html: string } }).imported.html;
+  assert.equal(kept, html);
+  assert.deepEqual(collectTranslatable(snapshot, KEEP_FOOTER).filter((t) => map.has(t)), []);
+  const full = (applyTranslations(snapshot, map).footer as unknown as { imported: { html: string } }).imported.html;
+  assert.ok(full.includes("हमसे मिलें") && full.includes("संपर्क"));
+});

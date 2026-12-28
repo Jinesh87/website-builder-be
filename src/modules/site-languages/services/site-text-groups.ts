@@ -15,6 +15,7 @@ export const TEMPLE_CONTENT_KEY = "temple-content";
 export type SiteTextSource = {
   snapshot: unknown;
   translateMenu: boolean;
+  translateFooter?: boolean;
   templeSchedule?: unknown;
   templeFestivals?: unknown;
   templeProgrammes?: unknown;
@@ -84,7 +85,7 @@ export function siteTextGroups(source: SiteTextSource): TextGroup[] {
   if (!source.snapshot) return [];
   const contents = filledContents(source);
   const snapshot = withoutSamples(source.snapshot as PublishSnapshot, contents);
-  const groups = collectTranslatableGroups(snapshot, { translateMenu: source.translateMenu });
+  const groups = collectTranslatableGroups(snapshot, { translateMenu: source.translateMenu, translateFooter: source.translateFooter });
   const markupOf = (key: string): string => {
     const page = snapshot.pages.find((candidate) => candidate.id === key);
     if (page) return JSON.stringify(page.sections);

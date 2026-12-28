@@ -4,6 +4,7 @@ import { UserRole } from "../../common/constants/roles.js";
 import { authenticate, authorize } from "../../common/middleware/authenticate.js";
 import { rateLimit } from "../../common/middleware/rate-limit.js";
 import { validate } from "../../common/middleware/validate.js";
+import { KIND_SIZE_LIMITS, TEXT_KINDS, TEXT_SIZE_LIMITS } from "./services/language-fonts.js";
 import { siteLanguagesService } from "./services/site-languages.service.js";
 import { MAX_EXTRA_LANGUAGES, SITE_LANGUAGE_CODES, type SiteLanguageSettings } from "./site-languages.types.js";
 
@@ -19,6 +20,9 @@ const textParams = validate(
 );
 /** A page id, or "header-footer". */
 const pageKey = Joi.string().max(64);
+const weight = Joi.number().integer().min(100).max(900);
+const look = Joi.object({ size: Joi.number().integer().min(KIND_SIZE_LIMITS.min).max(KIND_SIZE_LIMITS.max), weight });
+const fontChoice = Joi.object({ family: Joi.string().max(60), ...Object.fromEntries(TEXT_KINDS.map((kind) => [kind, look])) });
 const settingsSchema = Joi.object({
   mainLanguage: code.required(),
   languages: Joi.array().items(code).max(MAX_EXTRA_LANGUAGES).required(),
@@ -27,8 +31,12 @@ const settingsSchema = Joi.object({
   translateAll: Joi.boolean().default(true),
   translatePages: Joi.array().items(pageKey).max(500).default([]),
   translateMenu: Joi.boolean().default(true),
+  translateFooter: Joi.boolean().default(true),
   blockBrowserTranslate: Joi.boolean().default(true),
   translateProducts: Joi.boolean().default(false),
+  fonts: Joi.object()
+    .pattern(code, fontChoice)
+    .default({}),
 });
 const translateSchema = Joi.object({ pages: Joi.array().items(pageKey).max(500) });
 const websiteId = (req: Request) => String(req.params.id);
@@ -80,6 +88,22 @@ siteLanguagesRouter.put(
   handle(async (req, res) => {
     const { language, hash } = req.params as { language: string; hash: string };
     res.json(await siteLanguagesService.saveText(websiteId(req), language, hash, (req.body as { text: string }).text, req.user!));
+  }),
+);
+
+siteLanguagesRouter.put(
+  "/:language/texts/:hash/style",
+  textParams,
+  validate(
+    Joi.object({
+      size: Joi.number().integer().min(TEXT_SIZE_LIMITS.min).max(TEXT_SIZE_LIMITS.max).allow(null),
+      weight: weight.allow(null),
+    }),
+  ),
+  handle(async (req, res) => {
+    const { language, hash } = req.params as { language: string; hash: string };
+    const { size, weight: chosen } = req.body as { size?: number | null; weight?: number | null };
+    res.json(await siteLanguagesService.saveStyle(websiteId(req), language, hash, { size: size ?? undefined, weight: chosen ?? undefined }, req.user!));
   }),
 );
 

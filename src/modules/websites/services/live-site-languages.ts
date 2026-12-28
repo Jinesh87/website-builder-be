@@ -1,4 +1,7 @@
 import { prisma } from "../../../config/prisma.js";
+import { languageFontTags } from "../../site-languages/services/language-font-tags.js";
+import { languageFontSettingsOf, textStyleOf } from "../../site-languages/services/language-fonts.js";
+import type { StyledText } from "../../site-languages/services/language-font-tags.js";
 import { applyTranslations } from "../../site-languages/services/translatable-text.js";
 import { defaultLanguageOf } from "../../site-languages/site-languages.types.js";
 import type { PublishSnapshot } from "../types/website.types.js";
@@ -44,7 +47,9 @@ async function liveLanguages(websiteId: string) {
       languages: true,
       defaultLanguage: true,
       translateMenu: true,
+      translateFooter: true,
       blockBrowserTranslate: true,
+      fonts: true,
       website: { select: { client: { select: { languagesFeatureEnabled: true } } } },
     },
   });
@@ -55,7 +60,9 @@ async function liveLanguages(websiteId: string) {
     languages,
     first: main ? defaultLanguageOf(main, languages, config.defaultLanguage) : undefined,
     translateMenu: config?.translateMenu ?? true,
+    translateFooter: config?.translateFooter ?? true,
     blockBrowserTranslate: config?.blockBrowserTranslate ?? true,
+    fonts: languageFontSettingsOf(config?.fonts),
   };
 }
 
@@ -99,12 +106,22 @@ export async function resolveLiveLanguage(websiteId: string, path: string, snaps
 
   let translated = snapshot;
   let translations = new Map<string, string>();
+  const styled: StyledText[] = [];
   if (code !== main) {
-    const rows = await prisma.siteTranslation.findMany({ where: { websiteId, language: code }, select: { source: true, text: true } });
+    const rows = await prisma.siteTranslation.findMany({
+      where: { websiteId, language: code },
+      select: { source: true, text: true, style: true },
+    });
     translations = new Map(rows.map((row) => [row.source, row.text]));
-    translated = applyTranslations(snapshot, translations, { translateMenu: site.translateMenu });
+    for (const row of rows) {
+      const style = textStyleOf(row.style);
+      if (style) styled.push({ text: row.text, style });
+    }
+    translated = applyTranslations(snapshot, translations, { translateMenu: site.translateMenu, translateFooter: site.translateFooter });
   }
 
+  // Translated pages get fonts with their letters; the written-in language only when the owner chose some.
+  const fontTags = code !== main || site.fonts[code] ? await languageFontTags(code, site.fonts[code], styled) : "";
   const prefixOf = (language: string) => (language === opening ? "" : `/${language}`);
   return {
     code,
@@ -123,6 +140,7 @@ export async function resolveLiveLanguage(websiteId: string, path: string, snaps
             `<link rel="alternate" hreflang="${language}" href="${escapeHtml(`${origin}${pathIn(prefixOf(language), pagePath)}`)}" />`,
         ),
         `<link rel="alternate" hreflang="x-default" href="${escapeHtml(`${origin}${pathIn("", pagePath)}`)}" />`,
+        ...(fontTags ? [fontTags] : []),
       ].join("\n    "),
     switcher: (basePath, pagePath) =>
       languageSwitcher(

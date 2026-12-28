@@ -1,3 +1,4 @@
+import { Prisma } from "../../../generated/prisma/client.js";
 import { AppError } from "../../../common/errors/AppError.js";
 import type { AuthUser } from "../../../common/middleware/authenticate.js";
 import { WebsiteStatus } from "../../../common/constants/website.js";
@@ -17,6 +18,7 @@ import { FILLED_CONTENT_FIELDS, siteTextGroups, type SiteTextSource } from "./si
 import { HEADER_FOOTER_KEY, textHash, type TextGroup } from "./translatable-text.js";
 import { translationSyncService } from "./translation-sync.service.js";
 import { productTextsIfOn, SHOP_PRODUCTS_KEY } from "./product-translation.js";
+import { languageFontCatalog, languageFontSettingsOf, textStyleOf, type TextStyle } from "./language-fonts.js";
 
 const DEFAULT_SETTINGS: SiteLanguageSettings = {
   mainLanguage: "en",
@@ -26,15 +28,17 @@ const DEFAULT_SETTINGS: SiteLanguageSettings = {
   translateAll: true,
   translatePages: [],
   translateMenu: true,
+  translateFooter: true,
   blockBrowserTranslate: true,
   translateProducts: false,
+  fonts: {},
 };
 
 type OwnedWebsite = {
   id: string;
   liveVersion: { snapshot: unknown } | null;
-  languageConfig: { translateMenu: boolean; translateProducts: boolean } | null;
-} & Omit<SiteTextSource, "snapshot" | "translateMenu" | "productTexts">;
+  languageConfig: { translateMenu: boolean; translateFooter: boolean; translateProducts: boolean } | null;
+} & Omit<SiteTextSource, "snapshot" | "translateMenu" | "translateFooter" | "productTexts">;
 
 /**
  * The live site's text by page (content filled in from admin included), then the shop's products when they are
@@ -45,15 +49,16 @@ async function liveGroups(website: OwnedWebsite): Promise<TextGroup[]> {
     ...website,
     snapshot: website.liveVersion?.snapshot,
     translateMenu: website.languageConfig?.translateMenu ?? true,
+    translateFooter: website.languageConfig?.translateFooter ?? true,
     productTexts: website.liveVersion ? await productTextsIfOn(website.id, website.languageConfig?.translateProducts) : [],
   });
 }
 
-type StoredSettings = Omit<SiteLanguageSettings, "defaultLanguage"> & { defaultLanguage: string | null };
+type StoredSettings = Omit<SiteLanguageSettings, "defaultLanguage" | "fonts"> & { defaultLanguage: string | null; fonts: unknown };
 
 function settingsOf(config: StoredSettings | null): SiteLanguageSettings {
   if (!config) return DEFAULT_SETTINGS;
-  const { mainLanguage, languages, autoTranslate, translateAll, translatePages, translateMenu, blockBrowserTranslate, translateProducts } = config;
+  const { mainLanguage, languages, autoTranslate, translateAll, translatePages, translateMenu, translateFooter, blockBrowserTranslate, translateProducts } = config;
   const defaultLanguage = defaultLanguageOf(mainLanguage, languages, config.defaultLanguage);
   return {
     mainLanguage,
@@ -63,8 +68,10 @@ function settingsOf(config: StoredSettings | null): SiteLanguageSettings {
     translateAll,
     translatePages,
     translateMenu,
+    translateFooter,
     blockBrowserTranslate,
     translateProducts,
+    fonts: languageFontSettingsOf(config.fonts),
   };
 }
 
@@ -124,6 +131,7 @@ class SiteLanguagesService {
         return { code, translated: done.size, total: hashes.length, pages: pageProgress(groups, done) };
       }),
       pages: groups.map((group) => ({ key: group.key, name: group.name })),
+      fontCatalog: languageFontCatalog(),
     };
   }
 
@@ -140,8 +148,10 @@ class SiteLanguagesService {
       translateAll: input.translateAll,
       translatePages: [...new Set(input.translatePages)],
       translateMenu: input.translateMenu,
+      translateFooter: input.translateFooter,
       blockBrowserTranslate: input.blockBrowserTranslate,
       translateProducts: input.translateProducts,
+      fonts: languageFontSettingsOf(input.fonts) as Prisma.InputJsonObject,
     };
     await prisma.siteLanguageConfig.upsert({
       where: { websiteId },
@@ -153,10 +163,13 @@ class SiteLanguagesService {
     if ((added || changedMain) && languages.length && website.liveVersion) {
       translationSyncService.schedule(websiteId, actor.id, savedScope(data));
     } else if (languages.length && website.liveVersion) {
-      // Parts left out of earlier runs are translated as soon as they are turned on: the menu (part of the header
-      // and footer) and the shop's products.
+      // Parts left out of earlier runs are translated as soon as they are turned on: the menu and footer (both
+      // in "header and footer") and the shop's products.
       const turnedOn = [
-        ...(input.translateMenu && website.languageConfig?.translateMenu === false ? [HEADER_FOOTER_KEY] : []),
+        ...((input.translateMenu && website.languageConfig?.translateMenu === false) ||
+        (input.translateFooter && website.languageConfig?.translateFooter === false)
+          ? [HEADER_FOOTER_KEY]
+          : []),
         ...(input.translateProducts && !website.languageConfig?.translateProducts ? [SHOP_PRODUCTS_KEY] : []),
       ];
       if (turnedOn.length) translationSyncService.schedule(websiteId, actor.id, turnedOn);
@@ -182,14 +195,14 @@ class SiteLanguagesService {
     const texts = textsInScope(groups, "all");
     const rows = await prisma.siteTranslation.findMany({
       where: { websiteId, language, sourceHash: { in: texts.map(textHash) } },
-      select: { sourceHash: true, text: true, manual: true },
+      select: { sourceHash: true, text: true, manual: true, style: true },
     });
     const byHash = new Map(rows.map((row) => [row.sourceHash, row]));
     return texts.map((source) => {
       const hash = textHash(source);
       const row = byHash.get(hash);
       const pages = groups.filter((group) => group.texts.includes(source)).map((group) => group.key);
-      return { hash, source, text: row?.text ?? "", manual: row?.manual ?? false, pages };
+      return { hash, source, text: row?.text ?? "", manual: row?.manual ?? false, style: textStyleOf(row?.style), pages };
     });
   }
 
@@ -207,15 +220,34 @@ class SiteLanguagesService {
       // Translate the line again now (only the pages it's on) rather than at the next publish.
       translationSyncService.schedule(websiteId, actor.id, pages);
       purgeWebsitePages(websiteId, "translation reset");
-      return { hash, source, text: "", manual: false, pages };
+      return { hash, source, text: "", manual: false, style: null, pages };
     }
-    await prisma.siteTranslation.upsert({
+    const saved = await prisma.siteTranslation.upsert({
       where: key,
       create: { websiteId, language, sourceHash: hash, source, text: value, manual: true },
       update: { text: value, manual: true },
+      select: { style: true },
     });
     purgeWebsitePages(websiteId, "translation edited");
-    return { hash, source, text: value, manual: true, pages };
+    return { hash, source, text: value, manual: true, style: textStyleOf(saved.style), pages };
+  }
+
+  /** Sets one translated text's own size and weight; with neither it follows its kind of text again. */
+  async saveStyle(websiteId: string, language: string, hash: string, input: TextStyle, actor: AuthUser): Promise<SiteTranslationRow> {
+    const website = await this.openForOwner(websiteId, actor);
+    const groups = await liveGroups(website);
+    const source = textsInScope(groups, "all").find((candidate) => textHash(candidate) === hash);
+    if (!source) throw new AppError(404, "That text isn't on your live website any more.", "TEXT_NOT_FOUND");
+    const row = await prisma.siteTranslation.findUnique({
+      where: { websiteId_language_sourceHash: { websiteId, language, sourceHash: hash } },
+      select: { id: true, text: true, manual: true },
+    });
+    if (!row) throw new AppError(400, "Translate this text first, then change its size.", "TEXT_NOT_TRANSLATED");
+    const style = textStyleOf(input);
+    await prisma.siteTranslation.update({ where: { id: row.id }, data: { style: style ?? Prisma.DbNull } });
+    purgeWebsitePages(websiteId, "translation style");
+    const pages = groups.filter((group) => group.texts.includes(source)).map((group) => group.key);
+    return { hash, source, text: row.text, manual: row.manual, style, pages };
   }
 }
 

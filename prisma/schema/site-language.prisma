@@ -17,6 +17,10 @@ model SiteLanguageConfig {
   translatePages String[]  @default([])
   /// Translate the header's menu links; when false they keep the written-in words in every language.
   translateMenu  Boolean   @default(true)
+  /// Translate the site footer; when false it keeps the written-in words in every language.
+  translateFooter Boolean  @default(true)
+  /// Per language code: one font, and a size and weight per kind of text (see language-fonts.ts).
+  fonts           Json     @default("{}")
   /// Ask browsers (Chrome, Edge) not to offer their own "Translate this page" popup.
   blockBrowserTranslate Boolean @default(true)
   /// Translate shop products (names, descriptions, categories, option values) on translated pages.
@@ -48,6 +52,8 @@ model SiteTranslation {
   text       String   @db.Text
   /// Fixed by the owner: AI runs never overwrite it.
   manual     Boolean  @default(false)
+  /// The owner's own size (percent of its kind) and weight for this text on this language's pages.
+  style      Json?
   createdAt  DateTime @default(now()) @db.Timestamptz(6)
   updatedAt  DateTime @updatedAt @db.Timestamptz(6)
 

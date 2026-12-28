@@ -27,6 +27,8 @@ export function defaultLanguageOf(main: string, languages: readonly string[], ch
 /** Extra languages one website may have. */
 export const MAX_EXTRA_LANGUAGES = 5;
 
+import type { LanguageFontSettings, LanguageFontOption, TextStyle } from "./services/language-fonts.js";
+
 export type TranslationStatus = "IDLE" | "RUNNING" | "READY" | "FAILED";
 
 export type SiteLanguageSettings = {
@@ -42,11 +44,21 @@ export type SiteLanguageSettings = {
   translatePages: string[];
   /** Translate the header's menu links; off keeps them in the written-in language everywhere. */
   translateMenu: boolean;
+  /** Translate the site footer; off keeps it in the written-in language everywhere. */
+  translateFooter: boolean;
   /** Ask browsers not to offer their own translation popup; the site has its language button. */
   blockBrowserTranslate: boolean;
   /** Translate shop products (names, descriptions, categories, option values) on translated pages. */
   translateProducts: boolean;
+  /** Per language: the fonts and sizes its letters are shown in (missing = the script's defaults). */
+  fonts: LanguageFontSettings;
 };
+
+/** Fonts the Languages page offers, per language code with its own letters. */
+export type LanguageFontCatalog = Record<
+  string,
+  { sample: string; fonts: LanguageFontOption[]; family: string }
+>;
 
 /** A page (or the header and footer) whose text can be translated. */
 export type TranslatablePage = { key: string; name: string };
@@ -65,6 +77,7 @@ export type SiteLanguagesOverview = {
   progress: { code: string; translated: number; total: number; pages: PageProgress[] }[];
   /** The live site's pages in order, then the header and footer. */
   pages: TranslatablePage[];
+  fontCatalog: LanguageFontCatalog;
 };
 
 export type SiteTranslationRow = {
@@ -73,6 +86,8 @@ export type SiteTranslationRow = {
   /** "" = not translated yet. */
   text: string;
   manual: boolean;
+  /** The owner's own size and weight for this text on this language's pages. */
+  style: TextStyle | null;
   /** Keys of the pages the text appears on (see TranslatablePage). */
   pages: string[];
 };
