@@ -660,9 +660,8 @@ Sitemap: ${domain}/sitemap.xml
     const pageRoute = `${basePath}${cleanSlug}${queryText ? `?${queryText}` : ""}`;
 
     // Multi-tier L1 Memory + L2 Redis cached resolution with single-flight stampede protection
-    return siteCacheService.getOrRender(identifier, pageRoute, async () => {
-      return this.renderPageInternal(identifier, cleanSlug, basePath, selection, listQuery);
-    });
+    const render = () => this.renderPageInternal(identifier, cleanSlug, basePath, selection, listQuery);
+    return siteCacheService.getOrRender(identifier, pageRoute, render, undefined, siteRendererClient.currentVersion());
   }
 
   /**

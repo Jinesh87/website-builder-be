@@ -14,9 +14,20 @@ export type RenderedSitePage = {
 export type SiteAssets = { version: string; css: string; js: string; chat?: string };
 
 const RENDER_TIMEOUT_MS = 10_000;
+/** How often to ask the renderer whether a deploy gave it new CSS/JS. */
+const VERSION_CHECK_MS = 30_000;
 
 let assets: SiteAssets | null = null;
 let assetsRequest: Promise<SiteAssets> | null = null;
+let liveVersion: string | null = null;
+let versionCheckedAt = 0;
+
+/** A redeployed renderer ships new CSS/JS; drop ours so the next asset request refetches it. */
+function noteVersion(version: string): void {
+  liveVersion = version;
+  versionCheckedAt = Date.now();
+  if (assets && assets.version !== version) assets = null;
+}
 
 async function call<T>(path: string, init?: RequestInit): Promise<{ status: number; body: T }> {
   const response = await fetch(`${env.SITE_RENDERER_URL}${path}`, { ...init, signal: AbortSignal.timeout(RENDER_TIMEOUT_MS) });
@@ -33,9 +44,24 @@ export const siteRendererClient = {
     });
     if (status === 404) return null;
     if (status !== 200) throw new Error(`Site renderer returned ${status}: ${body.error ?? "unknown error"}`);
-    // A redeployed renderer ships new CSS/JS; drop ours so the next asset request refetches it.
-    if (assets && assets.version !== body.assetsVersion) assets = null;
+    noteVersion(body.assetsVersion);
     return body;
+  },
+
+  /**
+   * The version of the shared CSS/JS live pages should use now; null until known. Never waits: it answers from
+   * memory and checks the renderer in the background, so a slow or stopped renderer can't slow down cached pages.
+   */
+  currentVersion(): string | null {
+    if (Date.now() - versionCheckedAt > VERSION_CHECK_MS) {
+      versionCheckedAt = Date.now();
+      call<{ assetsVersion?: string }>("/health")
+        .then(({ status, body }) => {
+          if (status === 200 && body.assetsVersion) noteVersion(body.assetsVersion);
+        })
+        .catch(() => {});
+    }
+    return liveVersion;
   },
 
   async assets(): Promise<SiteAssets> {
@@ -44,6 +70,7 @@ export const siteRendererClient = {
       .then(({ status, body }) => {
         if (status !== 200) throw new Error(`Site renderer returned ${status} for assets`);
         assets = body;
+        noteVersion(body.version);
         return body;
       })
       .catch((error: unknown) => {
