@@ -1781,6 +1781,8 @@ const SECTION_DATA: Record<SectionType, Joi.ObjectSchema> = {
       showOption: Joi.boolean().optional(),
       dateLabel: optionalText(80),
       showDate: Joi.boolean().optional(),
+      showPhone: Joi.boolean().optional(),
+      phoneLabel: optionalText(80),
       countLabel: optionalText(80),
       totalLabel: optionalText(80),
       submitLabel: optionalText(80),
