@@ -144,3 +144,35 @@ test("SiteCacheService drops a render that finishes after a purge", async () => 
   assert.equal(fresh.html, "<p>new</p>");
   assert.equal((await cache.getPage("race-site", "/"))?.html, "<p>new</p>");
 });
+
+test("a page made before the latest deploy is rendered again, once", async () => {
+  const cache = new SiteCacheService();
+  const page = (version: string) => ({
+    html: `<link rel="stylesheet" href="/_wb/site.css?v=${version}" />`,
+    statusCode: 200,
+    contentType: "text/html",
+    cachedAt: Date.now(),
+  });
+  let renders = 0;
+  const render = async () => {
+    renders += 1;
+    return page("new");
+  };
+  await cache.setPage("deploy-site", "/", page("old"));
+  assert.match((await cache.getOrRender("deploy-site", "/", render, undefined, null)).html, /v=old/);
+  assert.match((await cache.getOrRender("deploy-site", "/", render, undefined, "new")).html, /v=new/);
+  assert.match((await cache.getOrRender("deploy-site", "/", render, undefined, "new")).html, /v=new/);
+  assert.equal(renders, 1);
+  await cache.purgeSite("deploy-site");
+});
+
+test("the older page is served while a new one can't be made", async () => {
+  const cache = new SiteCacheService();
+  const old = { html: `<link href="/_wb/site.css?v=old" />`, statusCode: 200, contentType: "text/html", cachedAt: Date.now() };
+  await cache.setPage("down-site", "/", old);
+  const fallback = await cache.getOrRender("down-site", "/", async () => ({ ...old, html: "plain", transient: true }), undefined, "new");
+  assert.equal(fallback.html, old.html);
+  const crashed = await cache.getOrRender("down-site", "/", () => Promise.reject(new Error("down")), undefined, "new");
+  assert.equal(crashed.html, old.html);
+  await cache.purgeSite("down-site");
+});

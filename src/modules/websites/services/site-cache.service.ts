@@ -55,6 +55,13 @@ function sameIstMonth(cachedAt: number | undefined, now: number): boolean {
   return month(cachedAt) === month(now);
 }
 
+/** True when a cached page links the shared CSS/JS of an older deploy (see siteRendererClient.currentVersion). */
+export function usesOldAssets(html: string, version: string | null): boolean {
+  if (!version) return false;
+  const used = /\/_wb\/site\.css\?v=([^"&]+)/.exec(html)?.[1];
+  return Boolean(used) && used !== version;
+}
+
 export class SiteCacheService {
   private readonly maxL1Entries: number;
   private readonly defaultTtlSeconds: number;
@@ -158,16 +165,20 @@ export class SiteCacheService {
   /**
    * Single-flight execution: Ensures only ONE render function executes concurrently
    * for the given identifier & path. Sibling requests wait for the same render promise.
+   *
+   * `assetsVersion`: pages made before the latest deploy are rendered again, so every published website gets
+   * the update without being published again. If that render fails, the older page is served.
    */
   async getOrRender(
     identifier: string,
     path: string,
     renderFn: () => Promise<CachedPagePayload>,
     ttlSeconds = this.defaultTtlSeconds,
+    assetsVersion: string | null = null,
   ): Promise<CachedPagePayload> {
     // 1. Fast cache check
     const existing = await this.getPage(identifier, path);
-    if (existing) {
+    if (existing && !usesOldAssets(existing.html, assetsVersion)) {
       return existing;
     }
 
@@ -192,7 +203,11 @@ export class SiteCacheService {
           if (payload.expiresAt) effectiveTtl = Math.max(1, Math.min(effectiveTtl, Math.ceil((payload.expiresAt - Date.now()) / 1000)));
           await this.setPage(identifier, path, payload, effectiveTtl);
         }
-        return payload;
+        const failed = payload.statusCode >= 500 || payload.transient;
+        return failed && existing && !purgedMeanwhile ? existing : payload;
+      } catch (error) {
+        if (existing) return existing;
+        throw error;
       } finally {
         // After a purge the key may already belong to a newer render; leave that one alone.
         if ((this.generations.get(cleanId) ?? 0) === generation) this.inFlightRenders.delete(key);
