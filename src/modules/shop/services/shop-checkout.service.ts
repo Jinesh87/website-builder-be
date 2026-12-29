@@ -1431,7 +1431,9 @@ export class ShopCheckoutService {
     });
     if (!order) {
       const { giftCardPurchaseService } = await import("../../shop-gift-cards/services/gift-card-purchase.service.js");
-      return giftCardPurchaseService.applyWebhook(websiteId, event);
+      if (await giftCardPurchaseService.applyWebhook(websiteId, event)) return true;
+      const { roomPaymentService } = await import("../../room-booking/services/room-payment.service.js");
+      return roomPaymentService.applyWebhook(websiteId, event);
     }
 
     if (event.event === "payment.captured" || event.event === "order.paid") {

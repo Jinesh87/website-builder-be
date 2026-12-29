@@ -70,6 +70,16 @@ export const MODULES: ModuleDef[] = [
     submodules: [],
   },
   {
+    key: "rooms",
+    name: "Room booking",
+    summary: "Guests check free rooms, book and pay online on your website. Set up your room types, prices and bookings under Rooms.",
+    category: "business",
+    onLiveSite: true,
+    installNote: "Guests pay through your Razorpay account: connect it under Rooms → Payments. Add the Room booking section to your website in the editor.",
+    removeNote: "Guests can't book rooms, and you can't see bookings while it's removed. Bookings are kept, so installing it again brings them back.",
+    submodules: [],
+  },
+  {
     key: "support",
     name: "Support tickets",
     summary: "Customers raise tickets on your website and your team answers them.",

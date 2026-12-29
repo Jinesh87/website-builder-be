@@ -2,6 +2,8 @@ import { APPOINTMENT_BOOKINGS_ENABLED } from "../../appointments/appointment-sit
 import { PRICE_ON_REQUEST_TEXT, priceRequestButton } from "../../shop/utils/shop-price-request.js";
 import { productPageSeo } from "./live-product-seo.js";
 import { supportTicketsOpen, withSupportPortalPage } from "../../support/utils/support-live-site.js";
+import { moduleActive, moduleStateSelect } from "../../client-modules/utils/module-state.js";
+import { ROOMS_MODULE } from "../../room-booking/services/room-site.js";
 import { applyTempleContent } from "../../temple-schedule/temple-schedule-render.js";
 import { applySchoolContent } from "../../school/school-live.js";
 import { applyInstituteContent } from "../../institute/institute-live.js";
@@ -65,6 +67,8 @@ type ShopRender = {
   appointments?: true;
   /** Support tickets are on: the account page shows My Tickets and Support sections take tickets. */
   supportTickets?: true;
+  /** Room booking is installed: the Room booking section takes bookings. */
+  rooms?: true;
   /** Visitor accounts without a shop (appointments or tickets only): no orders, cart or wishlist. */
   noShop?: true;
   /** The cart is off (Shop → Settings): every product gets this ask button (e.g. Request a quote) instead of Cart / Buy. */
@@ -282,7 +286,7 @@ const renderStateSelect = {
   jewelleryCollections: true,
   jewelleryPortfolio: true,
   templeProgrammes: true,
-  client: { select: { shopFeatureEnabled: true, appointmentsFeatureEnabled: true, supportTicketsFeatureEnabled: true } },
+  client: { select: { shopFeatureEnabled: true, appointmentsFeatureEnabled: true, supportTicketsFeatureEnabled: true, ...moduleStateSelect } },
   domains: {
     where: { status: DomainStatus.ACTIVE },
     orderBy: { isPrimary: "desc" as const },
@@ -735,6 +739,7 @@ Sitemap: ${domain}/sitemap.xml
     const pageSlug = jewellery.slug;
     const appointmentsOpen = APPOINTMENT_BOOKINGS_ENABLED && !shopOpen && Boolean(website.appointmentsEnabled && website.client.appointmentsFeatureEnabled);
     const ticketsOpen = supportTicketsOpen(website);
+    const roomsOpen = moduleActive(website.client, ROOMS_MODULE);
     const sitePages = shopOpen
       ? withShopperAuthPages(snapshot.pages, website.businessName || website.name)
       : appointmentsOpen
@@ -857,9 +862,10 @@ Sitemap: ${domain}/sitemap.xml
           ...(picked.length > 0 ? { picked: inPageLanguage(picked) } : {}),
           ...(Object.keys(selection).length > 0 ? { selection } : {}),
           ...(ticketsOpen ? { supportTickets: true as const } : {}),
+          ...(roomsOpen ? { rooms: true as const } : {}),
           live: true,
         }
-      : appointmentsOpen || ticketsOpen
+      : appointmentsOpen || ticketsOpen || roomsOpen
         ? {
             websiteId: website.id,
             authHref: authPage ? (authPage.slug === "/" ? "/" : authPage.slug) : "/login",
@@ -867,6 +873,7 @@ Sitemap: ${domain}/sitemap.xml
             products: [],
             ...(appointmentsOpen ? { appointments: true as const } : {}),
             ...(ticketsOpen ? { supportTickets: true as const } : {}),
+            ...(roomsOpen ? { rooms: true as const } : {}),
             noShop: true,
             live: true,
           }

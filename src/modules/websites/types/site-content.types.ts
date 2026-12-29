@@ -218,6 +218,8 @@ export const SECTION_TYPES = [
   "support_portal",
   "booking",
   "language_switcher",
+  "rooms",
+  "room_search",
 ] as const;
 
 /** Mirrors frontend/src/site-kit/types.ts. Stored in site data, so values are only ever appended. */
@@ -1335,6 +1337,8 @@ export type SectionDataMap = {
   support_portal: SupportPortalData;
   booking: BookingData;
   language_switcher: LanguageSwitcherData;
+  rooms: RoomsData;
+  room_search: RoomSearchData;
 };
 
 /** Mirrors frontend support-tickets-types.ts; values are only ever appended. */
@@ -1398,6 +1402,36 @@ export type SupportPortalData = {
 
 /** Mirrors frontend booking-types.ts; values are only ever appended. */
 export const BOOKING_VARIANTS = ["split", "stacked"] as const;
+
+/** Mirrors frontend room-booking-types.ts; values are only ever appended. */
+export const ROOMS_VARIANTS = ["cards", "rows", "gallery", "compact", "engine", "luxury", "dark"] as const;
+export const ROOM_SEARCH_VARIANTS = ["bar", "card", "photo", "slim"] as const;
+export const ROOM_FILTER_POSITIONS = ["top", "side"] as const;
+
+/** "Room booking": search, free rooms, guest details, payment and confirmation in one section. */
+export type RoomsData = {
+  variant?: (typeof ROOMS_VARIANTS)[number];
+  heading?: string;
+  text?: string;
+  searchLabel?: string;
+  continueLabel?: string;
+  payLabel?: string;
+  /** Guest filters; a missing key counts as on. */
+  filters?: { kind?: boolean; price?: boolean; facilities?: boolean; fits?: boolean; soldOut?: boolean };
+  filterPosition?: (typeof ROOM_FILTER_POSITIONS)[number];
+};
+
+/** "Room search bar": dates and guests that open the Room booking page with them filled in. */
+export type RoomSearchData = {
+  variant?: (typeof ROOM_SEARCH_VARIANTS)[number];
+  /** Photo behind the box (photo design). */
+  backgroundImage?: ImageRef;
+  heading?: string;
+  text?: string;
+  buttonLabel?: string;
+  /** The page with the Room booking section, e.g. "/rooms". */
+  targetPath?: string;
+};
 
 /** "Booking calendar": open appointment times for every visitor; sign-in only to book. */
 export type BookingData = {

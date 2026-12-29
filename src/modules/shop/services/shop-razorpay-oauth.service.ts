@@ -1,4 +1,5 @@
 import { AppError } from "../../../common/errors/AppError.js";
+import { moduleActive, moduleStateSelect } from "../../client-modules/utils/module-state.js";
 import type { AuthUser } from "../../../common/middleware/authenticate.js";
 import { decryptSecret, encryptSecret } from "../../../common/utils/secret-box.js";
 import { env } from "../../../config/env.js";
@@ -57,10 +58,11 @@ export class ShopRazorpayOAuthService {
   private async openShop(websiteId: string, actor: AuthUser) {
     const website = await prisma.website.findFirst({
       where: { id: websiteId, ...scopeFor(actor) },
-      select: { id: true, clientId: true, client: { select: { shopFeatureEnabled: true } } },
+      select: { id: true, clientId: true, client: { select: { shopFeatureEnabled: true, ...moduleStateSelect } } },
     });
     if (!website) throw new AppError(404, "Website not found", "WEBSITE_NOT_FOUND");
-    if (!website.client.shopFeatureEnabled) throw new AppError(403, "The shop isn't installed. You can install it under Apps.", "SHOP_NOT_ALLOWED");
+    // Room booking uses the same Razorpay connection, without a shop.
+    if (!website.client.shopFeatureEnabled && !moduleActive(website.client, "rooms")) throw new AppError(403, "The shop isn't installed. You can install it under Apps.", "SHOP_NOT_ALLOWED");
     return website;
   }
 

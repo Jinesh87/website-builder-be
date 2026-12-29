@@ -1,0 +1,124 @@
+/// Room booking app: a hotel's room types (e.g. AC, Non-AC), how many rooms of each, and their prices.
+model RoomType {
+  id          String   @id @default(uuid()) @db.Uuid
+  websiteId   String   @db.Uuid
+  clientId    String   @db.Uuid
+  name        String   @db.VarChar(120)
+  /// "AC" or "NON_AC".
+  kind        String   @default("AC") @db.VarChar(20)
+  description String?  @db.VarChar(2000)
+  /// Facilities shown on the room card, e.g. ["Wi-Fi", "TV", "Hot water"].
+  facilities  String[] @default([])
+  /// Photo URLs, first one is the cover.
+  images      String[] @default([])
+  /// Rooms of this type the hotel has. Bookings never take more than this on any night.
+  roomCount   Int
+  /// Price per room per night with one guest, and with two. Paise.
+  singlePaise Int
+  doublePaise Int
+  /// Children allowed in one room (they don't change the price).
+  maxChildren Int      @default(2)
+  /// Hidden types can't be booked; bookings already made keep it.
+  active      Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+
+  website Website           @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
+  lines   RoomBookingLine[]
+
+  @@index([websiteId, sortOrder])
+  @@map("room_types")
+}
+
+/// One website's room booking rules.
+model RoomSettings {
+  websiteId     String   @id @db.Uuid
+  clientId      String   @db.Uuid
+  /// Tax on the room charges in basis points: 1200 = 12%.
+  taxBps        Int      @default(0)
+  checkInTime   String   @default("12:00") @db.VarChar(5)
+  checkOutTime  String   @default("11:00") @db.VarChar(5)
+  /// Longest stay one booking can be.
+  maxNights     Int      @default(30)
+  /// How far ahead guests can book, in days.
+  advanceDays   Int      @default(365)
+  /// Shown to guests before they pay and in their confirmation email.
+  policy        String?  @db.VarChar(2000)
+  /// Where new-booking emails go. Empty = only the dashboard bell.
+  notifyEmail   String?  @db.VarChar(254)
+  updatedAt     DateTime @updatedAt @db.Timestamptz(6)
+
+  website Website @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
+
+  @@unique([websiteId, clientId])
+  @@map("room_settings")
+}
+
+/// A guest's booking. Rooms are held while PAYMENT_PENDING and the hold hasn't run out, and taken while CONFIRMED.
+model RoomBooking {
+  id                String    @id @default(uuid()) @db.Uuid
+  websiteId         String    @db.Uuid
+  clientId          String    @db.Uuid
+  /// What the guest and the hotel quote, e.g. "RB-7K3Q9X". Unique per website.
+  reference         String    @db.VarChar(20)
+  /// PAYMENT_PENDING, CONFIRMED, CANCELLED, EXPIRED (never paid).
+  status            String    @default("PAYMENT_PENDING") @db.VarChar(20)
+  checkIn           DateTime  @db.Date
+  checkOut          DateTime  @db.Date
+  nights            Int
+  adults            Int
+  children          Int       @default(0)
+  guestName         String    @db.VarChar(120)
+  guestPhone        String    @db.VarChar(20)
+  guestEmail        String    @db.VarChar(254)
+  guestAddress      String?   @db.VarChar(500)
+  requests          String?   @db.VarChar(1000)
+  roomsPaise        Int
+  taxBps            Int
+  taxPaise          Int
+  totalPaise        Int
+  /// Rooms stay held for the guest until this time while they pay.
+  holdExpiresAt     DateTime  @db.Timestamptz(6)
+  razorpayOrderId   String?   @db.VarChar(64)
+  razorpayPaymentId String?   @db.VarChar(64)
+  paidAt            DateTime? @db.Timestamptz(6)
+  cancelledAt       DateTime? @db.Timestamptz(6)
+  cancelReason      String?   @db.VarChar(500)
+  /// Set when the money was paid back (e.g. the rooms were taken while a late payment came in).
+  refundPaise       Int?
+  razorpayRefundId  String?   @db.VarChar(64)
+  /// For the hotel: what happened to the money when it needs their attention.
+  staffNote         String?   @db.VarChar(500)
+  createdAt         DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime  @updatedAt @db.Timestamptz(6)
+
+  website Website           @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
+  lines   RoomBookingLine[]
+
+  @@unique([websiteId, reference])
+  @@index([websiteId, status, checkIn])
+  @@index([websiteId, createdAt])
+  @@index([razorpayOrderId])
+  @@map("room_bookings")
+}
+
+/// Rooms of one type in a booking, with the price agreed at booking time.
+model RoomBookingLine {
+  id          String @id @default(uuid()) @db.Uuid
+  bookingId   String @db.Uuid
+  roomTypeId  String @db.Uuid
+  /// The type's name when booked, so old bookings read the same after a rename.
+  roomName    String @db.VarChar(120)
+  /// "SINGLE" or "DOUBLE".
+  occupancy   String @db.VarChar(10)
+  rooms       Int
+  ratePaise   Int
+  amountPaise Int
+
+  booking  RoomBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  roomType RoomType    @relation(fields: [roomTypeId], references: [id], onDelete: Restrict)
+
+  @@index([roomTypeId])
+  @@map("room_booking_lines")
+}

@@ -141,6 +141,9 @@ model Website {
   qrCodes                 QrCode[]
   productionJobs          ProductionJob[]
   productionConnectKeys   ProductionConnectKey[]
+  roomTypes               RoomType[]
+  roomSettings            RoomSettings?
+  roomBookings            RoomBooking[]
   shopStockAlerts         ShopStockAlert[]
   shopStockAlertTemplates ShopStockAlertTemplate[]
   shopStockAlertEmail     ShopStockAlertEmail?

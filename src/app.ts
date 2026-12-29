@@ -56,6 +56,7 @@ import productionRouter, { productionConnectRouter } from "./modules/production-
 import stockAlertsRouter from "./modules/shop-requests/stock-alerts.routes.js";
 import { loyaltyAdminRouter, loyaltyPublicRouter } from "./modules/shop-loyalty/shop-loyalty.routes.js";
 import { giftCardAdminRouter, giftCardShopRouter } from "./modules/shop-gift-cards/shop-gift-cards.routes.js";
+import { roomAdminRouter, roomGuestRouter } from "./modules/room-booking/room-booking.routes.js";
 import { accountsRouter } from "./modules/accounts/accounts.routes.js";
 import newsletterPublicRouter from "./modules/newsletter/newsletter-public.routes.js";
 import teamRouter from "./modules/team/team.routes.js";
@@ -195,6 +196,8 @@ app.use("/api/shop/:websiteId/loyalty", loyaltyPublicRouter);
 app.use("/api/websites/:id/gift-cards", giftCardAdminRouter);
 app.use("/api/websites/:id/accounts", accountsRouter);
 app.use("/api/shop/:websiteId/gift-cards", giftCardShopRouter);
+app.use("/api/websites/:id/rooms", roomAdminRouter);
+app.use("/api/shop/:websiteId/rooms", roomGuestRouter);
 app.use("/api/public/newsletter", newsletterPublicRouter);
 app.use("/api/websites/:id/languages", siteLanguagesRouter);
 app.use("/api/websites/:id/temple-schedule", templeScheduleRouter);

@@ -1,4 +1,5 @@
 import { AppError } from "../../../common/errors/AppError.js";
+import { moduleActive, moduleStateSelect } from "../../client-modules/utils/module-state.js";
 import { DomainStatus } from "../../../common/constants/website.js";
 import { decryptSecret, encryptSecret } from "../../../common/utils/secret-box.js";
 import { prisma } from "../../../config/prisma.js";
@@ -77,13 +78,14 @@ export class ShopPaymentService {
         id: true,
         clientId: true,
         subdomain: true,
-        client: { select: { shopFeatureEnabled: true } },
+        client: { select: { shopFeatureEnabled: true, ...moduleStateSelect } },
         domains: { where: { status: DomainStatus.ACTIVE }, orderBy: { isPrimary: "desc" }, select: { hostname: true }, take: 1 },
         shopPayment: true,
       },
     });
     if (!website) throw new AppError(404, "Website not found", "WEBSITE_NOT_FOUND");
-    if (!website.client.shopFeatureEnabled) {
+    // Room booking takes payments through the same Razorpay connection, without a shop.
+    if (!website.client.shopFeatureEnabled && !moduleActive(website.client, "rooms")) {
       throw new AppError(403, "The shop isn't installed. You can install it under Apps.", "SHOP_NOT_ALLOWED");
     }
     return website;
