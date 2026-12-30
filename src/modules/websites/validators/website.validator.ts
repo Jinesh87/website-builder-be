@@ -123,6 +123,8 @@ export const createAiWebsiteSchema = Joi.object({
   logoMediaId: Joi.string().guid().optional(),
 });
 
+export const mapLinkSchema = Joi.object({ url: Joi.string().trim().uri({ scheme: ["https"] }).max(500).required() });
+
 /** Multipart body fields for HTML/ZIP website import (file is validated separately). */
 export const importHtmlWebsiteSchema = Joi.object({
   clientId: Joi.string().guid().optional(),
