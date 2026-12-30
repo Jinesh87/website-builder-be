@@ -1,5 +1,17 @@
-import type { RoomBooking, RoomBookingLine, RoomType } from "../../../generated/prisma/client.js";
-import type { BookingLineView, Occupancy, RoomBookingStatus, RoomBookingView, RoomKind, RoomTypeView } from "../types/room-booking.types.js";
+import { env } from "../../../config/env.js";
+import type { RoomBooking, RoomBookingLine, RoomPayment, RoomType } from "../../../generated/prisma/client.js";
+import type {
+  BookingLineView,
+  Occupancy,
+  PayPlan,
+  RoomBookingStatus,
+  RoomBookingView,
+  RoomKind,
+  RoomPaymentKind,
+  RoomPaymentMethod,
+  RoomPaymentView,
+  RoomTypeView,
+} from "../types/room-booking.types.js";
 import { dayString } from "../utils/room-dates.js";
 
 export function roomTypeView(row: RoomType): RoomTypeView {
@@ -32,7 +44,26 @@ export function lineView(line: RoomBookingLine): BookingLineView {
   };
 }
 
-export function bookingView(row: RoomBooking & { lines: RoomBookingLine[] }): RoomBookingView {
+/** What every booking read loads: its rooms and its payments, oldest first. */
+export const BOOKING_INCLUDE = { lines: true, payments: { orderBy: { paidAt: "asc" } } } as const;
+
+export function paymentView(row: RoomPayment): RoomPaymentView {
+  return {
+    id: row.id,
+    kind: row.kind as RoomPaymentKind,
+    method: row.method as RoomPaymentMethod,
+    amountPaise: row.amountPaise,
+    razorpayPaymentId: row.razorpayPaymentId,
+    note: row.note,
+    recordedBy: row.recordedBy,
+    paidAt: row.paidAt.toISOString(),
+  };
+}
+
+/** The guest's "pay balance" page (served by the API, so it works for any site). */
+export const payLinkOf = (websiteId: string, token: string) => `${env.API_PUBLIC_URL}/api/shop/${websiteId}/rooms/pay/${token}`;
+
+export function bookingView(row: RoomBooking & { lines: RoomBookingLine[]; payments?: RoomPayment[] }): RoomBookingView {
   return {
     id: row.id,
     reference: row.reference,
@@ -52,6 +83,12 @@ export function bookingView(row: RoomBooking & { lines: RoomBookingLine[] }): Ro
     taxBps: row.taxBps,
     taxPaise: row.taxPaise,
     totalPaise: row.totalPaise,
+    payPlan: (row.payPlan === "ADVANCE" ? "ADVANCE" : "FULL") as PayPlan,
+    payNowPaise: row.payNowPaise,
+    paidPaise: row.paidPaise,
+    balancePaise: row.balancePaise,
+    payments: (row.payments ?? []).map(paymentView),
+    payLink: row.status === "CONFIRMED" && row.balancePaise > 0 && row.payToken ? payLinkOf(row.websiteId, row.payToken) : null,
     razorpayPaymentId: row.razorpayPaymentId,
     paidAt: row.paidAt?.toISOString() ?? null,
     cancelledAt: row.cancelledAt?.toISOString() ?? null,

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { checkGuests, checkStay, freeRooms, priceStay, roomsPerType } from "./room-pricing.js";
+import { advanceOf, checkGuests, checkStay, freeRooms, payNowOf, payPlanFor, priceStay, roomsPerType } from "./room-pricing.js";
 import { dayOf } from "./room-dates.js";
 
 const d = (value: string) => dayOf(value)!;
@@ -69,5 +69,23 @@ describe("freeRooms", () => {
       { roomTypeId: "ac", occupancy: "DOUBLE", rooms: 2 },
     ]);
     assert.equal(per.get("ac"), 3);
+  });
+});
+
+describe("advance payments", () => {
+  it("rounds the advance up to the rupee and keeps it within the total", () => {
+    assert.equal(advanceOf(672_000, 3000), 201_600);
+    assert.equal(advanceOf(100_050, 3000), 30_100);
+    assert.equal(advanceOf(50_000, 10_000), 50_000);
+    assert.equal(advanceOf(150, 1000), 100);
+    assert.equal(advanceOf(80, 1000), 80);
+  });
+  it("follows the hotel's mode and the guest's pick", () => {
+    assert.equal(payPlanFor("FULL", "ADVANCE"), "FULL");
+    assert.equal(payPlanFor("ADVANCE", "FULL"), "ADVANCE");
+    assert.equal(payPlanFor("CHOICE", "ADVANCE"), "ADVANCE");
+    assert.equal(payPlanFor("CHOICE", undefined), "FULL");
+    assert.equal(payNowOf("ADVANCE", 672_000, 3000), 201_600);
+    assert.equal(payNowOf("FULL", 672_000, 3000), 672_000);
   });
 });

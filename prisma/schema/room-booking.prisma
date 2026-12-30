@@ -26,6 +26,7 @@ model RoomType {
 
   website Website           @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
   lines   RoomBookingLine[]
+  blocks  RoomBlock[]
 
   @@index([websiteId, sortOrder])
   @@map("room_types")
@@ -47,6 +48,10 @@ model RoomSettings {
   policy        String?  @db.VarChar(2000)
   /// Where new-booking emails go. Empty = only the dashboard bell.
   notifyEmail   String?  @db.VarChar(254)
+  /// What guests pay when they book: FULL, ADVANCE (advanceBps of the total, the rest later) or CHOICE (guest picks).
+  paymentMode   String   @default("FULL") @db.VarChar(10)
+  /// Advance share of the total in basis points: 3000 = 30%.
+  advanceBps    Int      @default(3000)
   updatedAt     DateTime @updatedAt @db.Timestamptz(6)
 
   website Website @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
@@ -78,6 +83,18 @@ model RoomBooking {
   taxBps            Int
   taxPaise          Int
   totalPaise        Int
+  /// FULL or ADVANCE: what the guest chose to pay when booking.
+  payPlan           String    @default("FULL") @db.VarChar(10)
+  /// The first online payment: the whole total, or the advance.
+  payNowPaise       Int       @default(0)
+  /// Money received so far (online and at the hotel), and what is still to pay. Kept together.
+  paidPaise         Int       @default(0)
+  balancePaise      Int       @default(0)
+  /// Secret in the guest's "pay balance" link.
+  payToken          String?   @unique @db.VarChar(40)
+  /// The Razorpay order of the balance payment the guest last started online.
+  balanceOrderId    String?   @db.VarChar(64)
+  balanceOrderPaise Int?
   /// Rooms stay held for the guest until this time while they pay.
   holdExpiresAt     DateTime  @db.Timestamptz(6)
   razorpayOrderId   String?   @db.VarChar(64)
@@ -93,13 +110,15 @@ model RoomBooking {
   createdAt         DateTime  @default(now()) @db.Timestamptz(6)
   updatedAt         DateTime  @updatedAt @db.Timestamptz(6)
 
-  website Website           @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
-  lines   RoomBookingLine[]
+  website  Website           @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
+  lines    RoomBookingLine[]
+  payments RoomPayment[]
 
   @@unique([websiteId, reference])
   @@index([websiteId, status, checkIn])
   @@index([websiteId, createdAt])
   @@index([razorpayOrderId])
+  @@index([balanceOrderId])
   @@map("room_bookings")
 }
 
@@ -121,4 +140,45 @@ model RoomBookingLine {
 
   @@index([roomTypeId])
   @@map("room_booking_lines")
+}
+
+/// Money received for a booking: online through Razorpay, or taken at the hotel and recorded by staff.
+model RoomPayment {
+  id                String   @id @default(uuid()) @db.Uuid
+  bookingId         String   @db.Uuid
+  /// FULL, ADVANCE or BALANCE.
+  kind              String   @db.VarChar(10)
+  /// ONLINE, CASH, UPI, CARD or OTHER.
+  method            String   @db.VarChar(10)
+  amountPaise       Int
+  razorpayOrderId   String?  @db.VarChar(64)
+  /// Unique so the browser, the webhook and the sweep can't record one payment twice.
+  razorpayPaymentId String?  @unique @db.VarChar(64)
+  note              String?  @db.VarChar(300)
+  /// Who recorded a payment taken at the hotel.
+  recordedBy        String?  @db.VarChar(120)
+  paidAt            DateTime @default(now()) @db.Timestamptz(6)
+
+  booking RoomBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId, paidAt])
+  @@map("room_payments")
+}
+
+/// Rooms of a type taken out of sale for some nights (maintenance, painting, staff use): startDate ≤ night < endDate.
+model RoomBlock {
+  id         String   @id @default(uuid()) @db.Uuid
+  websiteId  String   @db.Uuid
+  roomTypeId String   @db.Uuid
+  startDate  DateTime @db.Date
+  endDate    DateTime @db.Date
+  rooms      Int
+  reason     String?  @db.VarChar(200)
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
+
+  roomType RoomType @relation(fields: [roomTypeId], references: [id], onDelete: Cascade)
+
+  @@index([roomTypeId, startDate])
+  @@index([websiteId, endDate])
+  @@map("room_blocks")
 }

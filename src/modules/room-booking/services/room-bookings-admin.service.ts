@@ -6,7 +6,7 @@ import { dayOf } from "../utils/room-dates.js";
 import { sendGuestEmail } from "./room-emails.js";
 import { roomSettingsService } from "./room-settings.service.js";
 import { openRoomSite } from "./room-site.js";
-import { bookingView } from "./room-views.js";
+import { BOOKING_INCLUDE, bookingView } from "./room-views.js";
 
 const PAGE_SIZE = 30;
 
@@ -19,7 +19,11 @@ export const roomBookingsAdminService = {
     const where: Prisma.RoomBookingWhereInput = {
       websiteId,
       // Unpaid attempts that ran out are noise; they show only when asked for.
-      ...(query.status === "ACTIVE" || !query.status ? { status: { in: ["CONFIRMED", "PAYMENT_PENDING", "CANCELLED"] } } : { status: query.status }),
+      ...(query.status === "ACTIVE" || !query.status
+        ? { status: { in: ["CONFIRMED", "PAYMENT_PENDING", "CANCELLED"] } }
+        : query.status === "BALANCE_DUE"
+          ? { status: "CONFIRMED", balancePaise: { gt: 0 } }
+          : { status: query.status }),
       ...(search
         ? {
             OR: [
@@ -37,14 +41,14 @@ export const roomBookingsAdminService = {
     };
     const page = Math.max(1, query.page ?? 1);
     const [rows, total] = await Promise.all([
-      prisma.roomBooking.findMany({ where, include: { lines: true }, orderBy: [{ checkIn: "desc" }, { createdAt: "desc" }], skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE }),
+      prisma.roomBooking.findMany({ where, include: BOOKING_INCLUDE, orderBy: [{ checkIn: "desc" }, { createdAt: "desc" }], skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE }),
       prisma.roomBooking.count({ where }),
     ]);
     return { bookings: rows.map(bookingView), total, page, pageSize: PAGE_SIZE };
   },
 
   async detail(websiteId: string, bookingId: string): Promise<RoomBookingView> {
-    const row = await prisma.roomBooking.findFirst({ where: { id: bookingId, websiteId }, include: { lines: true } });
+    const row = await prisma.roomBooking.findFirst({ where: { id: bookingId, websiteId }, include: BOOKING_INCLUDE });
     if (!row) throw new AppError(404, "Booking not found.", "ROOM_BOOKING_NOT_FOUND");
     return bookingView(row);
   },

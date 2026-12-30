@@ -8,7 +8,6 @@
  */
 import { logger } from "../../../config/logger.js";
 import { prisma } from "../../../config/prisma.js";
-import { Prisma } from "../../../generated/prisma/client.js";
 import { shopRazorpayAuth } from "../../shop/services/shop-razorpay-auth.js";
 import { razorpayErrorMessage, recordPaymentLog } from "../../shop/utils/shop-payment-log.js";
 import {
@@ -19,11 +18,12 @@ import {
 } from "../../wallet/services/razorpay.client.js";
 import type { RazorpayWebhookEvent } from "../../wallet/services/wallet.service.js";
 import { freeRooms, roomsPerType } from "../utils/room-pricing.js";
-import { lockRoomTypes, takenRooms } from "./room-availability.js";
+import { lockBooking, lockRoomTypes, takenRooms } from "./room-availability.js";
+import { roomBalanceService } from "./room-balance.service.js";
 import { notifyHotel, sendGuestEmail } from "./room-emails.js";
 import { roomSettingsService } from "./room-settings.service.js";
 import { openRoomSite } from "./room-site.js";
-import { bookingView } from "./room-views.js";
+import { BOOKING_INCLUDE, bookingView } from "./room-views.js";
 
 type Outcome = "confirmed" | "already" | "refund" | "ignored";
 
@@ -33,17 +33,13 @@ const SWEEP_GRACE_MS = 2 * 60 * 1000;
 /** Released holds (guest closed the payment window) are asked about once more within this time. */
 const RECHECK_RELEASED_MS = 60 * 60 * 1000;
 
-async function lockBooking(tx: Prisma.TransactionClient, bookingId: string): Promise<void> {
-  await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "room_bookings" WHERE "id" = ${bookingId}::uuid FOR UPDATE`);
-}
-
 export const roomPaymentService = {
   /** Confirms a paid booking, or marks it for a refund when its rooms are gone. Safe to call twice. */
   async markPaid(bookingId: string, razorpayPaymentId: string): Promise<Outcome> {
     const now = new Date();
     const outcome = await prisma.$transaction(async (tx) => {
       await lockBooking(tx, bookingId);
-      const booking = await tx.roomBooking.findUnique({ where: { id: bookingId }, include: { lines: true } });
+      const booking = await tx.roomBooking.findUnique({ where: { id: bookingId }, include: BOOKING_INCLUDE });
       if (!booking || booking.paidAt) return booking?.status === "CONFIRMED" ? "already" : "ignored";
       const typeIds = booking.lines.map((line) => line.roomTypeId);
       await lockRoomTypes(tx, typeIds);
@@ -61,8 +57,22 @@ export const roomPaymentService = {
           },
         );
       }
+      await tx.roomPayment.create({
+        data: {
+          bookingId: booking.id,
+          kind: booking.payPlan === "ADVANCE" ? "ADVANCE" : "FULL",
+          method: "ONLINE",
+          amountPaise: booking.payNowPaise,
+          razorpayOrderId: booking.razorpayOrderId,
+          razorpayPaymentId,
+          paidAt: now,
+        },
+      });
       if (fits) {
-        await tx.roomBooking.update({ where: { id: booking.id }, data: { status: "CONFIRMED", paidAt: now, razorpayPaymentId } });
+        await tx.roomBooking.update({
+          where: { id: booking.id },
+          data: { status: "CONFIRMED", paidAt: now, razorpayPaymentId, paidPaise: booking.payNowPaise, balancePaise: Math.max(0, booking.totalPaise - booking.payNowPaise) },
+        });
         return "confirmed";
       }
       await tx.roomBooking.update({
@@ -71,6 +81,8 @@ export const roomPaymentService = {
           status: "CANCELLED",
           paidAt: now,
           razorpayPaymentId,
+          paidPaise: booking.payNowPaise,
+          balancePaise: 0,
           cancelledAt: booking.cancelledAt ?? now,
           cancelReason: booking.status === "CANCELLED" ? booking.cancelReason : "The rooms were taken while the payment was pending.",
         },
@@ -83,7 +95,7 @@ export const roomPaymentService = {
 
   /** Emails and alerts once the transaction is saved, and the refund when the rooms were gone. */
   async afterPaid(bookingId: string, outcome: "confirmed" | "refund"): Promise<void> {
-    const row = await prisma.roomBooking.findUniqueOrThrow({ where: { id: bookingId }, include: { lines: true } });
+    const row = await prisma.roomBooking.findUniqueOrThrow({ where: { id: bookingId }, include: BOOKING_INCLUDE });
     const site = await openRoomSite(row.websiteId).catch(() => null);
     const settings = await roomSettingsService.get(row.websiteId);
     if (outcome === "confirmed") {
@@ -114,7 +126,7 @@ export const roomPaymentService = {
     const staffNote = refunded
       ? "Paid after the hold ran out and the rooms were taken: refunded in full automatically."
       : "Paid after the hold ran out and the rooms were taken. The automatic refund failed: refund it from your Razorpay dashboard, or offer the guest other rooms.";
-    const after = await prisma.roomBooking.update({ where: { id: row.id }, data: { staffNote }, include: { lines: true } });
+    const after = await prisma.roomBooking.update({ where: { id: row.id }, data: { staffNote }, include: BOOKING_INCLUDE });
     logger.warn({ bookingId, websiteId: row.websiteId, refunded }, "Room booking paid after its rooms were taken");
     if (!site) return;
     const view = bookingView(after);
@@ -127,7 +139,14 @@ export const roomPaymentService = {
     const payment = event.payload?.payment?.entity;
     if (!payment?.order_id || !payment.id) return false;
     const booking = await prisma.roomBooking.findFirst({ where: { websiteId, razorpayOrderId: payment.order_id }, select: { id: true } });
-    if (!booking) return false;
+    if (!booking) {
+      const balance = await prisma.roomBooking.findFirst({ where: { websiteId, balanceOrderId: payment.order_id }, select: { id: true } });
+      if (!balance) return false;
+      if (event.event === "payment.captured" || event.event === "order.paid") {
+        await roomBalanceService.record(balance.id, payment.order_id, payment.id, payment.amount);
+      }
+      return true;
+    }
     if (event.event === "payment.captured" || event.event === "order.paid") await this.markPaid(booking.id, payment.id);
     return true;
   },
@@ -144,13 +163,13 @@ export const roomPaymentService = {
           { status: "EXPIRED", paidAt: null, razorpayOrderId: { not: null }, staffNote: null, updatedAt: { gt: new Date(now.getTime() - RECHECK_RELEASED_MS), lt: new Date(now.getTime() - SWEEP_GRACE_MS) } },
         ],
       },
-      select: { id: true, websiteId: true, status: true, razorpayOrderId: true, totalPaise: true },
+      select: { id: true, websiteId: true, status: true, razorpayOrderId: true, payNowPaise: true },
       take: SWEEP_BATCH,
     });
     let confirmed = 0;
     let expired = 0;
     for (const booking of due) {
-      const paid = booking.razorpayOrderId ? await paidPayment(booking.websiteId, booking.razorpayOrderId, booking.totalPaise) : null;
+      const paid = booking.razorpayOrderId ? await paidPayment(booking.websiteId, booking.razorpayOrderId, booking.payNowPaise) : null;
       if (paid) {
         if ((await this.markPaid(booking.id, paid.id)) === "confirmed") confirmed += 1;
         continue;

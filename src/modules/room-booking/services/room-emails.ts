@@ -11,7 +11,7 @@ import { clockLabel, dayLabel } from "../utils/room-dates.js";
 import { occupancyLabel, rupees } from "./room-views.js";
 import type { RoomSite } from "./room-site.js";
 
-export type GuestEmailKind = "confirmed" | "cancelled" | "refunded";
+export type GuestEmailKind = "confirmed" | "cancelled" | "refunded" | "balance-due" | "balance-paid";
 
 const COPY: Record<GuestEmailKind, { subject: string; heading: string; body: string }> = {
   confirmed: {
@@ -23,6 +23,16 @@ const COPY: Record<GuestEmailKind, { subject: string; heading: string; body: str
     subject: "Booking cancelled {ref} – {site}",
     heading: "Your booking is cancelled",
     body: "Your booking with {site} has been cancelled. If you paid and are due a refund, {site} will contact you.",
+  },
+  "balance-due": {
+    subject: "Balance due for booking {ref} – {site}",
+    heading: "Pay the balance for your stay",
+    body: "Thank you for booking with {site}. Part of your booking is still to be paid. You can pay it online with the button below, or at the hotel when you arrive.",
+  },
+  "balance-paid": {
+    subject: "Payment received {ref} – {site}",
+    heading: "Payment received",
+    body: "Thank you. We've received your payment for your booking with {site}.",
   },
   refunded: {
     subject: "Payment refunded {ref} – {site}",
@@ -48,7 +58,13 @@ function stayLines(booking: RoomBookingView, settings: Pick<RoomSettingsView, "c
     ["Guests", guests],
     ["Room charges", rupees(booking.roomsPaise)],
     ...(booking.taxPaise ? ([[`Tax (${booking.taxBps / 100}%)`, rupees(booking.taxPaise)]] as [string, string][]) : []),
-    ["Total paid", rupees(booking.totalPaise)],
+    ...(booking.balancePaise > 0 || booking.paidPaise !== booking.totalPaise
+      ? ([
+          ["Total", rupees(booking.totalPaise)],
+          ["Paid", rupees(booking.paidPaise)],
+          ["Balance due", rupees(booking.balancePaise)],
+        ] as [string, string][])
+      : ([["Total paid", rupees(booking.totalPaise)]] as [string, string][])),
   ];
   return facts;
 }
@@ -59,18 +75,24 @@ function render(kind: GuestEmailKind, site: RoomSite, booking: RoomBookingView, 
   const facts = stayLines(booking, settings);
   const reason = kind === "cancelled" && booking.cancelReason ? `Reason: ${booking.cancelReason}` : "";
   const policy = kind === "confirmed" && settings.policy ? settings.policy : "";
+  const payLink = (kind === "confirmed" || kind === "balance-due") && booking.payLink ? booking.payLink : "";
+  const payNote = payLink ? `Balance due: ${rupees(booking.balancePaise)}. Pay it online, or at the hotel when you arrive.` : "";
+  const payButton = payLink
+    ? `${p(escapeHtml(payNote))}<p style="margin:0 0 18px;"><a href="${escapeHtml(payLink)}" style="display:inline-block;background:#1f6feb;color:#fff;text-decoration:none;padding:11px 20px;border-radius:8px;font-weight:bold;">Pay ${escapeHtml(rupees(booking.balancePaise))} online</a></p>`
+    : "";
   const html = `<div style="font-family:Arial,sans-serif;color:#1f2430;max-width:560px;margin:0 auto;padding:24px;">
 <p style="margin:0 0 18px;font-weight:bold;font-size:16px;">${escapeHtml(site.name)}</p>
 <h1 style="margin:0 0 16px;font-size:20px;">${escapeHtml(copy.heading)}</h1>
 ${p(escapeHtml(`Hi ${booking.guestName || "there"},`))}${p(escapeHtml(fill(copy.body)))}${reason ? p(escapeHtml(reason)) : ""}
 <table style="width:100%;border-collapse:collapse;margin:0 0 16px;padding:12px 14px;background:#f3f5f9;border-radius:8px;font-size:14px;">${facts.map(([label, value]) => row(label, value)).join("")}</table>
-${policy ? p(`<b>Booking policy:</b> ${escapeHtml(policy)}`) : ""}${p(`Please quote your booking ID <b>${escapeHtml(booking.reference)}</b> when you contact us or check in.`)}
+${payButton}${policy ? p(`<b>Booking policy:</b> ${escapeHtml(policy)}`) : ""}${p(`Please quote your booking ID <b>${escapeHtml(booking.reference)}</b> when you contact us or check in.`)}
 </div>`;
   const text = [
     `Hi ${booking.guestName || "there"},`,
     fill(copy.body),
     reason,
     facts.map(([label, value]) => `${label}: ${value}`).join("\n"),
+    payLink ? `${payNote}\nPay online: ${payLink}` : "",
     policy ? `Booking policy: ${policy}` : "",
     `Please quote your booking ID ${booking.reference} when you contact us or check in.`,
   ]
@@ -90,11 +112,12 @@ export async function sendGuestEmail(kind: GuestEmailKind, site: RoomSite, booki
 }
 
 /** Bell notification for the hotel, and an email when they set one under Rooms → Settings. */
-export function notifyHotel(site: RoomSite, booking: RoomBookingView, settings: RoomSettingsView, event: "booked" | "late-refund" | "late-paid"): void {
-  const title = { booked: "New room booking", "late-refund": "Late payment refunded", "late-paid": "Room booking needs attention" }[event];
-  const body = `${booking.reference} · ${booking.guestName} · ${dayLabel(booking.checkIn)} → ${dayLabel(booking.checkOut)} · ${rupees(booking.totalPaise)}`;
+export function notifyHotel(site: RoomSite, booking: RoomBookingView, settings: RoomSettingsView, event: "booked" | "late-refund" | "late-paid" | "balance-paid"): void {
+  const title = { booked: "New room booking", "late-refund": "Late payment refunded", "late-paid": "Room booking needs attention", "balance-paid": "Balance paid online" }[event];
+  const money = booking.balancePaise > 0 ? `${rupees(booking.paidPaise)} paid of ${rupees(booking.totalPaise)}` : rupees(booking.totalPaise);
+  const body = `${booking.reference} · ${booking.guestName} · ${dayLabel(booking.checkIn)} → ${dayLabel(booking.checkOut)} · ${money}`;
   void notificationService
-    .notifyClient(site.clientId, { kind: `room_${event.replace("-", "_")}`, title, body, link: "/rooms" })
+    .notifyClient(site.clientId, { kind: `room_${event.replaceAll("-", "_")}`, title, body, link: "/rooms" })
     .catch((error: unknown) => logger.warn({ err: error, websiteId: site.id }, "Room booking notification not saved"));
   if (!settings.notifyEmail) return;
   const facts = stayLines(booking, settings);

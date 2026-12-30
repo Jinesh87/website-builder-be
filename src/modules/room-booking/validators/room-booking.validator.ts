@@ -1,5 +1,5 @@
 import Joi from "joi";
-import { BOOKING_STATUSES, OCCUPANCIES, ROOM_KINDS } from "../types/room-booking.types.js";
+import { BOOKING_STATUSES, HOTEL_PAYMENT_METHODS, OCCUPANCIES, PAY_PLANS, PAYMENT_MODES, ROOM_KINDS } from "../types/room-booking.types.js";
 
 const RUPEE = 100;
 const MAX_RATE_PAISE = 10_000_000 * RUPEE;
@@ -36,11 +36,13 @@ export const roomSettingsSchema = Joi.object({
   advanceDays: Joi.number().integer().min(1).max(730),
   policy: Joi.string().trim().max(2000).allow("", null),
   notifyEmail: Joi.string().trim().email({ tlds: { allow: false } }).max(254).allow("", null).messages({ "string.email": "Enter a valid email address." }),
+  paymentMode: Joi.string().valid(...PAYMENT_MODES),
+  advanceBps: Joi.number().integer().min(500).max(9500).messages({ "number.min": "The advance must be at least 5%.", "number.max": "The advance can be up to 95%." }),
 }).min(1);
 
 export const roomBookingListSchema = Joi.object({
   search: Joi.string().trim().max(120).allow(""),
-  status: Joi.string().valid("ACTIVE", ...BOOKING_STATUSES),
+  status: Joi.string().valid("ACTIVE", "BALANCE_DUE", ...BOOKING_STATUSES),
   from: date,
   to: date,
   page: Joi.number().integer().min(1).max(10_000),
@@ -68,6 +70,7 @@ export const roomStartSchema = Joi.object({
     .max(20)
     .required()
     .messages({ "array.min": "Choose at least one room." }),
+  payPlan: Joi.string().valid(...PAY_PLANS),
   guest: Joi.object({
     name: Joi.string().trim().min(2).max(120).required().messages({ "string.empty": "Enter your name.", "string.min": "Enter your name.", "any.required": "Enter your name." }),
     phone: Joi.string().trim().pattern(/^\+?[0-9][0-9 -]{6,18}$/).required().messages({ "string.pattern.base": "Enter a valid mobile number.", "string.empty": "Enter your mobile number.", "any.required": "Enter your mobile number." }),
@@ -85,3 +88,29 @@ export const roomConfirmSchema = Joi.object({
 });
 
 export const roomReleaseSchema = Joi.object({ bookingId: guid.required(), razorpayOrderId: Joi.string().trim().max(64).required() });
+
+export const roomHotelPaymentSchema = Joi.object({
+  amountPaise: Joi.number().integer().min(100).max(MAX_RATE_PAISE).required().messages({ "number.min": "Enter the amount received.", "any.required": "Enter the amount received." }),
+  method: Joi.string().valid(...HOTEL_PAYMENT_METHODS).required(),
+  note: Joi.string().trim().max(300).allow("", null),
+});
+
+export const roomPayTokenParamsSchema = Joi.object({ websiteId: guid.required(), token: Joi.string().trim().pattern(/^[A-Za-z0-9_-]{16,40}$/).required() });
+
+export const roomBalanceConfirmSchema = Joi.object({
+  razorpayOrderId: Joi.string().trim().max(64).required(),
+  razorpayPaymentId: Joi.string().trim().max(64).required(),
+  razorpaySignature: Joi.string().trim().max(256).allow("").default(""),
+});
+
+export const roomCalendarSchema = Joi.object({ from: date.required(), days: Joi.number().integer().min(1).max(62).default(31) });
+export const roomNightSchema = Joi.object({ date: date.required() });
+export const roomBlockParamsSchema = Joi.object({ id: guid.required(), blockId: guid.required() });
+
+export const roomBlockSchema = Joi.object({
+  roomTypeId: guid.required().messages({ "any.required": "Choose the room type." }),
+  from: date.required(),
+  to: date.required(),
+  rooms: Joi.number().integer().min(1).max(1000).required().messages({ "number.min": "Block at least one room.", "any.required": "Enter how many rooms to block." }),
+  reason: Joi.string().trim().max(200).allow("", null),
+});

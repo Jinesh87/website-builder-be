@@ -1,6 +1,6 @@
 import { prisma } from "../../../config/prisma.js";
 import type { RoomSettings } from "../../../generated/prisma/client.js";
-import type { RoomSettingsInput, RoomSettingsView } from "../types/room-booking.types.js";
+import type { PaymentMode, RoomSettingsInput, RoomSettingsView } from "../types/room-booking.types.js";
 
 export const DEFAULT_ROOM_SETTINGS: RoomSettingsView = {
   taxBps: 0,
@@ -10,7 +10,11 @@ export const DEFAULT_ROOM_SETTINGS: RoomSettingsView = {
   advanceDays: 365,
   policy: null,
   notifyEmail: null,
+  paymentMode: "FULL",
+  advanceBps: 3000,
 };
+
+const modeOf = (value: string): PaymentMode => (value === "ADVANCE" || value === "CHOICE" ? value : "FULL");
 
 const view = (row: RoomSettings | null): RoomSettingsView =>
   row
@@ -22,6 +26,8 @@ const view = (row: RoomSettings | null): RoomSettingsView =>
         advanceDays: row.advanceDays,
         policy: row.policy,
         notifyEmail: row.notifyEmail,
+        paymentMode: modeOf(row.paymentMode),
+        advanceBps: row.advanceBps,
       }
     : { ...DEFAULT_ROOM_SETTINGS };
 
@@ -41,6 +47,8 @@ export const roomSettingsService = {
       ...(input.maxNights !== undefined ? { maxNights: input.maxNights } : {}),
       ...(input.advanceDays !== undefined ? { advanceDays: input.advanceDays } : {}),
       ...(input.policy !== undefined ? { policy: clean(input.policy) } : {}),
+      ...(input.paymentMode !== undefined ? { paymentMode: input.paymentMode } : {}),
+      ...(input.advanceBps !== undefined ? { advanceBps: input.advanceBps } : {}),
       ...(input.notifyEmail !== undefined ? { notifyEmail: clean(input.notifyEmail)?.toLowerCase() ?? null } : {}),
     };
     const row = await prisma.roomSettings.upsert({ where: { websiteId }, create: { websiteId, clientId, ...data }, update: data });

@@ -1,6 +1,6 @@
 /**
  * Rooms already taken, read inside the booking transaction. A booking takes rooms while CONFIRMED, and holds them
- * while PAYMENT_PENDING until its hold runs out. Callers lock the room types first (lockRoomTypes), so two guests
+ * while PAYMENT_PENDING until its hold runs out; a block the hotel made takes them for its nights. Callers lock the room types first (lockRoomTypes), so two guests
  * booking the same type at once are checked one after the other and can't both get the last room.
  */
 import { Prisma } from "../../../generated/prisma/client.js";
@@ -17,12 +17,17 @@ export async function lockRoomTypes(tx: Tx, roomTypeIds: string[]): Promise<void
   );
 }
 
+/** Row lock on one booking until the transaction ends: payments for it are saved one at a time. */
+export async function lockBooking(tx: Tx, bookingId: string): Promise<void> {
+  await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "room_bookings" WHERE "id" = ${bookingId}::uuid FOR UPDATE`);
+}
+
 /** Where a booking counts against the rooms: confirmed, or still held while its guest pays. */
 export const holdingRooms = (now: Date): Prisma.RoomBookingWhereInput => ({
   OR: [{ status: "CONFIRMED" }, { status: "PAYMENT_PENDING", holdExpiresAt: { gt: now } }],
 });
 
-/** Rooms of each type taken by other bookings on any night between checkIn and checkOut. */
+/** Rooms of each type taken by other bookings and by blocks on any night between checkIn and checkOut. */
 export async function takenRooms(
   tx: Tx | Prisma.DefaultPrismaClient,
   websiteId: string,
@@ -45,11 +50,14 @@ export async function takenRooms(
     },
     select: { roomTypeId: true, rooms: true, booking: { select: { checkIn: true, checkOut: true } } },
   });
+  // Rooms the hotel blocked (maintenance and the like) are taken the same way.
+  const blocks = await (tx as Tx).roomBlock.findMany({
+    where: { websiteId, roomTypeId: { in: roomTypeIds }, startDate: { lt: checkOut }, endDate: { gt: checkIn } },
+    select: { roomTypeId: true, rooms: true, startDate: true, endDate: true },
+  });
   const taken = new Map<string, TakenRooms[]>();
-  for (const line of lines) {
-    const list = taken.get(line.roomTypeId) ?? [];
-    list.push({ checkIn: line.booking.checkIn, checkOut: line.booking.checkOut, rooms: line.rooms });
-    taken.set(line.roomTypeId, list);
-  }
+  const add = (typeId: string, entry: TakenRooms) => taken.set(typeId, [...(taken.get(typeId) ?? []), entry]);
+  for (const line of lines) add(line.roomTypeId, { checkIn: line.booking.checkIn, checkOut: line.booking.checkOut, rooms: line.rooms });
+  for (const block of blocks) add(block.roomTypeId, { checkIn: block.startDate, checkOut: block.endDate, rooms: block.rooms });
   return taken;
 }

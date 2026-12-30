@@ -2,7 +2,7 @@
  * The pure rules of a booking: which stays are allowed, how many guests fit, what it costs, and how many rooms of
  * a type are free on every night. The services feed these from the database.
  */
-import { OCCUPANCY_ADULTS, type BookingLineInput, type Occupancy } from "../types/room-booking.types.js";
+import { OCCUPANCY_ADULTS, type BookingLineInput, type Occupancy, type PaymentMode, type PayPlan } from "../types/room-booking.types.js";
 import { addDays, dayOf, nightsBetween, todayInIndia } from "./room-dates.js";
 
 export type StayCheck = { ok: true; checkIn: Date; checkOut: Date; nights: number } | { ok: false; message: string };
@@ -79,3 +79,19 @@ export function roomsPerType(lines: BookingLineInput[]): Map<string, number> {
   for (const line of lines) per.set(line.roomTypeId, (per.get(line.roomTypeId) ?? 0) + line.rooms);
   return per;
 }
+
+/** The plan a booking is paid on: the hotel's rule, or the guest's pick when the hotel lets them choose. */
+export function payPlanFor(mode: PaymentMode, requested: PayPlan | undefined): PayPlan {
+  if (mode === "FULL") return "FULL";
+  if (mode === "ADVANCE") return "ADVANCE";
+  return requested === "ADVANCE" ? "ADVANCE" : "FULL";
+}
+
+/** The advance on a total: its share rounded up to the rupee, never more than the total. */
+export function advanceOf(totalPaise: number, advanceBps: number): number {
+  const share = Math.ceil((totalPaise * advanceBps) / 10_000 / 100) * 100;
+  return Math.min(totalPaise, Math.max(100, share));
+}
+
+/** What the guest pays online when booking. */
+export const payNowOf = (plan: PayPlan, totalPaise: number, advanceBps: number): number => (plan === "ADVANCE" ? advanceOf(totalPaise, advanceBps) : totalPaise);

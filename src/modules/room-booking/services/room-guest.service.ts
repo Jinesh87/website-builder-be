@@ -2,6 +2,7 @@
  * What guests do on the website: see the room types, check which are free for their dates, book (rooms are held
  * while they pay with the hotel's Razorpay), and come back from Razorpay to a confirmation.
  */
+import { randomBytes } from "node:crypto";
 import { AppError } from "../../../common/errors/AppError.js";
 import { prisma } from "../../../config/prisma.js";
 import { Prisma } from "../../../generated/prisma/client.js";
@@ -20,17 +21,20 @@ import type {
   StayQuery,
 } from "../types/room-booking.types.js";
 import { dayString } from "../utils/room-dates.js";
-import { checkGuests, checkStay, freeRooms, priceStay, roomsPerType } from "../utils/room-pricing.js";
+import { checkGuests, checkStay, freeRooms, payNowOf, payPlanFor, priceStay, roomsPerType } from "../utils/room-pricing.js";
 import { newBookingReference } from "../utils/room-reference.js";
 import { lockRoomTypes, takenRooms } from "./room-availability.js";
 import { roomPaymentService } from "./room-payment.service.js";
 import { roomSettingsService } from "./room-settings.service.js";
 import { openRoomSite } from "./room-site.js";
-import { bookingView, kindOf } from "./room-views.js";
+import { BOOKING_INCLUDE, bookingView, kindOf } from "./room-views.js";
 
 /** How long rooms stay held while the guest pays. */
 export const HOLD_MINUTES = 15;
 const REFERENCE_ATTEMPTS = 5;
+
+/** Secret for the guest's "pay balance" link. */
+export const newPayToken = () => randomBytes(18).toString("base64url");
 
 const offerOf = (type: Prisma.RoomTypeGetPayload<object>, free: number | null): RoomOffer => ({
   id: type.id,
@@ -67,6 +71,8 @@ export const roomGuestService = {
       checkInTime: settings.checkInTime,
       checkOutTime: settings.checkOutTime,
       policy: settings.policy,
+      paymentMode: settings.paymentMode,
+      advanceBps: settings.advanceBps,
       rooms: types.map((type) => offerOf(type, null)),
     };
   },
@@ -86,6 +92,8 @@ export const roomGuestService = {
       checkInTime: settings.checkInTime,
       checkOutTime: settings.checkOutTime,
       policy: settings.policy,
+      paymentMode: settings.paymentMode,
+      advanceBps: settings.advanceBps,
       rooms: types.map((type) => offerOf(type, freeRooms(type.roomCount, taken.get(type.id) ?? [], stay.checkIn, stay.checkOut))),
     };
   },
@@ -114,6 +122,8 @@ export const roomGuestService = {
       stay.nights,
       settings.taxBps,
     );
+    const payPlan = payPlanFor(settings.paymentMode, input.payPlan);
+    const payNowPaise = payNowOf(payPlan, price.totalPaise, settings.advanceBps);
     const now = new Date();
     const holdExpiresAt = new Date(now.getTime() + HOLD_MINUTES * 60 * 1000);
     const guest = input.guest;
@@ -149,6 +159,10 @@ export const roomGuestService = {
               taxBps: settings.taxBps,
               taxPaise: price.taxPaise,
               totalPaise: price.totalPaise,
+              payPlan,
+              payNowPaise,
+              balancePaise: price.totalPaise,
+              payToken: newPayToken(),
               holdExpiresAt,
               lines: { create: price.lines.map((line) => ({ roomTypeId: line.roomTypeId, roomName: line.roomName, occupancy: line.occupancy, rooms: line.rooms, ratePaise: line.ratePaise, amountPaise: line.amountPaise })) },
             },
@@ -163,18 +177,18 @@ export const roomGuestService = {
     let razorpay;
     try {
       razorpay = await createRazorpayOrder(keys, {
-        amountPaise: price.totalPaise,
+        amountPaise: payNowPaise,
         currency: PAYMENT_CURRENCY,
         receipt: `rb_${booking.id.replace(/-/g, "").slice(0, 32)}`,
         notes: { purpose: "room_booking", websiteId, bookingId: booking.id, reference: booking.reference },
       });
     } catch (error) {
-      void recordPaymentLog({ websiteId, kind: "order_created", success: false, amountPaise: price.totalPaise, message: `Room booking: ${razorpayErrorMessage(error)}` });
+      void recordPaymentLog({ websiteId, kind: "order_created", success: false, amountPaise: payNowPaise, message: `Room booking: ${razorpayErrorMessage(error)}` });
       await prisma.roomBooking.update({ where: { id: booking.id }, data: { status: "EXPIRED", staffNote: "Payment couldn't be started." } });
       throw error;
     }
     await prisma.roomBooking.update({ where: { id: booking.id }, data: { razorpayOrderId: razorpay.id } });
-    void recordPaymentLog({ websiteId, orderId: booking.id, kind: "order_created", success: true, amountPaise: price.totalPaise, razorpayRef: razorpay.id, message: `Room booking ${booking.reference} for ${booking.guestName}: payment started.` });
+    void recordPaymentLog({ websiteId, orderId: booking.id, kind: "order_created", success: true, amountPaise: payNowPaise, razorpayRef: razorpay.id, message: `Room booking ${booking.reference} for ${booking.guestName}: ${payPlan === "ADVANCE" ? "advance " : ""}payment started.` });
 
     const contact = toRazorpayContact(guest.phone);
     return {
@@ -182,7 +196,7 @@ export const roomGuestService = {
       reference: booking.reference,
       keyId: checkoutKeyOf(keys),
       razorpayOrderId: razorpay.id,
-      amountPaise: price.totalPaise,
+      amountPaise: payNowPaise,
       currency: PAYMENT_CURRENCY,
       businessName: site.name,
       holdExpiresAt: holdExpiresAt.toISOString(),
@@ -201,7 +215,7 @@ export const roomGuestService = {
       const payment = await verifyCheckoutPayment(
         websiteId,
         keys,
-        { id: booking.id, razorpayOrderId: booking.razorpayOrderId, totalPaise: booking.totalPaise, currency: PAYMENT_CURRENCY },
+        { id: booking.id, razorpayOrderId: booking.razorpayOrderId, totalPaise: booking.payNowPaise, currency: PAYMENT_CURRENCY },
         proof,
       );
       await roomPaymentService.markPaid(booking.id, payment.id);
@@ -218,12 +232,14 @@ export const roomGuestService = {
   },
 
   async confirmation(bookingId: string): Promise<GuestConfirmation> {
-    const row = await prisma.roomBooking.findUniqueOrThrow({ where: { id: bookingId }, include: { lines: true } });
+    const row = await prisma.roomBooking.findUniqueOrThrow({ where: { id: bookingId }, include: BOOKING_INCLUDE });
     const settings = await roomSettingsService.get(row.websiteId);
     const view = bookingView(row);
     const message =
       view.status === "CONFIRMED"
-        ? `Your booking is confirmed. We've emailed the details to ${view.guestEmail}.`
+        ? view.balancePaise > 0
+          ? `Your booking is confirmed. We've emailed the details to ${view.guestEmail}, with a link to pay the balance online. You can also pay it at the hotel.`
+          : `Your booking is confirmed. We've emailed the details to ${view.guestEmail}.`
         : view.refundPaise
           ? "Sorry, these rooms were booked by someone else while your payment was pending. Your payment has been refunded in full."
           : "We received your payment but couldn't confirm the rooms. The hotel will contact you shortly.";
@@ -242,6 +258,10 @@ export const roomGuestService = {
       taxBps: view.taxBps,
       taxPaise: view.taxPaise,
       totalPaise: view.totalPaise,
+      payPlan: view.payPlan,
+      paidPaise: view.paidPaise,
+      balancePaise: view.balancePaise,
+      payLink: view.payLink,
       checkInTime: settings.checkInTime,
       checkOutTime: settings.checkOutTime,
       message,
