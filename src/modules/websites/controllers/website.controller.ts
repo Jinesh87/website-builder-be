@@ -11,6 +11,7 @@ import { aiSiteCopilotService } from "../services/ai-site-copilot.service.js";
 import { isEditableSectionType } from "../services/site-generator.js";
 import { liveSiteEngineService } from "../services/live-site-engine.service.js";
 import { rebuildImportedBlock } from "../services/html-import-code.js";
+import { openMapLink } from "../services/google-map-link.js";
 import { htmlImportService } from "../services/html-import.service.js";
 import { websiteGenerationService } from "../services/website-generation.service.js";
 import { websiteService } from "../services/website.service.js";
@@ -158,6 +159,14 @@ export class WebsiteController {
         req.user!,
       );
       res.status(201).json({ website });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  openMapLink = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      res.json({ url: await openMapLink((req.body as { url: string }).url) });
     } catch (error) {
       next(error);
     }
