@@ -13,6 +13,11 @@ import {
   roomBlockParamsSchema,
   roomBlockSchema,
   roomBookingCancelSchema,
+  roomBookingEditSchema,
+  roomDeskAvailabilitySchema,
+  roomDeskBookingSchema,
+  roomRefundParamsSchema,
+  roomRefundSchema,
   roomCalendarSchema,
   roomHotelPaymentSchema,
   roomNightSchema,
@@ -42,8 +47,17 @@ roomAdminRouter.put("/types/:roomTypeId", validate(roomTypeParamsSchema, "params
 roomAdminRouter.delete("/types/:roomTypeId", validate(roomTypeParamsSchema, "params"), admin.removeType);
 roomAdminRouter.patch("/settings", validate(roomSettingsSchema), admin.saveSettings);
 roomAdminRouter.get("/bookings", validate(roomBookingListSchema, "query"), admin.bookings);
+roomAdminRouter.post("/bookings", validate(roomDeskBookingSchema), admin.createBooking);
+roomAdminRouter.get("/today", admin.today);
+roomAdminRouter.get("/desk-availability", validate(roomDeskAvailabilitySchema, "query"), admin.deskAvailability);
 roomAdminRouter.get("/bookings/:bookingId", validate(roomBookingParamsSchema, "params"), admin.booking);
 roomAdminRouter.post("/bookings/:bookingId/cancel", validate(roomBookingParamsSchema, "params"), validate(roomBookingCancelSchema), admin.cancel);
+roomAdminRouter.patch("/bookings/:bookingId", validate(roomBookingParamsSchema, "params"), validate(roomBookingEditSchema), admin.editBooking);
+roomAdminRouter.post("/bookings/:bookingId/refunds", validate(roomBookingParamsSchema, "params"), validate(roomRefundSchema), admin.refund);
+roomAdminRouter.post("/bookings/:bookingId/refunds/:refundId/done", validate(roomRefundParamsSchema, "params"), admin.refundDone);
+roomAdminRouter.post("/bookings/:bookingId/check-in", validate(roomBookingParamsSchema, "params"), admin.checkIn);
+roomAdminRouter.post("/bookings/:bookingId/undo-check-in", validate(roomBookingParamsSchema, "params"), admin.undoCheckIn);
+roomAdminRouter.post("/bookings/:bookingId/check-out", validate(roomBookingParamsSchema, "params"), admin.checkOut);
 roomAdminRouter.post("/bookings/:bookingId/payments", validate(roomBookingParamsSchema, "params"), validate(roomHotelPaymentSchema), admin.recordPayment);
 roomAdminRouter.post("/bookings/:bookingId/pay-link-email", validate(roomBookingParamsSchema, "params"), admin.emailPayLink);
 roomAdminRouter.get("/calendar", validate(roomCalendarSchema, "query"), admin.calendar);

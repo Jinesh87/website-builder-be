@@ -42,7 +42,8 @@ export const roomSettingsSchema = Joi.object({
 
 export const roomBookingListSchema = Joi.object({
   search: Joi.string().trim().max(120).allow(""),
-  status: Joi.string().valid("ACTIVE", "BALANCE_DUE", ...BOOKING_STATUSES),
+  status: Joi.string().valid("ACTIVE", "BALANCE_DUE", "REFUND_PENDING", ...BOOKING_STATUSES),
+  today: Joi.string().valid("ARRIVALS", "DEPARTURES", "IN_HOUSE"),
   from: date,
   to: date,
   page: Joi.number().integer().min(1).max(10_000),
@@ -51,6 +52,7 @@ export const roomBookingListSchema = Joi.object({
 export const roomBookingCancelSchema = Joi.object({
   reason: Joi.string().trim().max(500).allow("", null),
   notifyGuest: Joi.boolean().default(true),
+  refundPaise: Joi.number().integer().min(0).max(MAX_RATE_PAISE).default(0),
 });
 
 const guests = {
@@ -114,3 +116,54 @@ export const roomBlockSchema = Joi.object({
   rooms: Joi.number().integer().min(1).max(1000).required().messages({ "number.min": "Block at least one room.", "any.required": "Enter how many rooms to block." }),
   reason: Joi.string().trim().max(200).allow("", null),
 });
+
+export const roomRefundSchema = Joi.object({
+  amountPaise: Joi.number().integer().min(100).max(MAX_RATE_PAISE).required().messages({ "number.min": "Enter the amount to refund.", "any.required": "Enter the amount to refund." }),
+  note: Joi.string().trim().max(300).allow("", null),
+});
+
+export const roomRefundParamsSchema = Joi.object({ id: guid.required(), bookingId: guid.required(), refundId: guid.required() });
+
+const lineList = Joi.array()
+  .items(Joi.object({ roomTypeId: guid.required(), occupancy: Joi.string().valid(...OCCUPANCIES).required(), rooms: Joi.number().integer().min(0).max(50).required() }))
+  .min(1)
+  .max(20)
+  .required()
+  .messages({ "array.min": "Choose at least one room." });
+
+const deskGuest = Joi.object({
+  name: Joi.string().trim().min(2).max(120).required().messages({ "string.empty": "Enter the guest's name.", "string.min": "Enter the guest's name.", "any.required": "Enter the guest's name." }),
+  phone: Joi.string().trim().pattern(/^\+?[0-9][0-9 -]{6,18}$/).required().messages({ "string.pattern.base": "Enter a valid mobile number.", "string.empty": "Enter the mobile number.", "any.required": "Enter the mobile number." }),
+  email: Joi.string().trim().email({ tlds: { allow: false } }).max(254).allow("", null).messages({ "string.email": "Enter a valid email address." }),
+  address: Joi.string().trim().max(500).allow("", null),
+  requests: Joi.string().trim().max(1000).allow("", null),
+});
+
+export const roomDeskAvailabilitySchema = Joi.object({ checkIn: date.required(), checkOut: date.required(), ...guests, exceptBookingId: guid });
+
+export const roomDeskBookingSchema = Joi.object({
+  checkIn: date.required(),
+  checkOut: date.required(),
+  ...guests,
+  lines: lineList,
+  guest: deskGuest.required(),
+  payment: Joi.alternatives()
+    .try(
+      Joi.object({
+        mode: Joi.string().valid("DESK").required(),
+        amountPaise: Joi.number().integer().min(100).max(MAX_RATE_PAISE).required().messages({ "number.min": "Enter the amount paid.", "any.required": "Enter the amount paid." }),
+        method: Joi.string().valid(...HOTEL_PAYMENT_METHODS).required(),
+        note: Joi.string().trim().max(300).allow("", null),
+      }),
+      Joi.object({ mode: Joi.string().valid("LINK").required(), plan: Joi.string().valid(...PAY_PLANS).required() }),
+      Joi.object({ mode: Joi.string().valid("LATER").required() }),
+    )
+    .required(),
+  notifyGuest: Joi.boolean().default(true),
+});
+
+export const roomBookingEditSchema = Joi.object({
+  guest: deskGuest,
+  stay: Joi.object({ checkIn: date.required(), checkOut: date.required(), ...guests, lines: lineList }),
+  notifyGuest: Joi.boolean().default(false),
+}).or("guest", "stay");

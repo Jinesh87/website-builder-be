@@ -3,7 +3,7 @@
  * shows what is paid and what is due, and opens Razorpay Checkout for the balance.
  */
 import { escapeHtml } from "../../email/templates/email.templates.js";
-import type { BalanceView } from "../types/room-booking.types.js";
+import { isStaying, type BalanceView } from "../types/room-booking.types.js";
 import { dayLabel } from "./room-dates.js";
 
 /** Razorpay Checkout needs its script, frames and its own API hosts; nothing else is loaded. */
@@ -23,8 +23,8 @@ export const PAY_PAGE_CSP = [
 const rupees = (paise: number) => `₹${(paise / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 
 function stateText(view: BalanceView): string {
-  if (view.status !== "CONFIRMED") return "This booking isn't active any more, so there's nothing to pay. Please contact the hotel if you have questions.";
-  if (view.balancePaise <= 0) return "Thank you, this booking is paid in full. See you soon!";
+  if (!isStaying(view.status)) return "This booking isn't active any more, so there's nothing to pay. Please contact the hotel if you have questions.";
+  if (view.dueNowPaise <= 0) return "Thank you, this booking is paid in full. See you soon!";
   return "";
 }
 
@@ -60,10 +60,11 @@ button[disabled]{opacity:.6;cursor:wait}.msg{margin:14px 0 0;font-size:14px;line
 </style></head><body><main>
 <h1>${escapeHtml(view?.siteName ?? "")}</h1>
 <div class="card">
-<h2>${due ? "Pay the balance for your stay" : "Your booking"}</h2>
+<h2>${due ? (view!.dueIsAdvance ? "Pay the advance for your stay" : "Pay the balance for your stay") : "Your booking"}</h2>
 ${rows}
-${due ? `<div class="due"><span>Balance due</span><b data-due>${escapeHtml(rupees(view!.balancePaise))}</b></div>
-<button type="button" data-pay>Pay ${escapeHtml(rupees(view!.balancePaise))}</button>
+${due ? `<div class="due"><span>${view!.dueIsAdvance ? "Advance due now" : "Balance due"}</span><b data-due>${escapeHtml(rupees(view!.dueNowPaise))}</b></div>
+${view!.dueIsAdvance ? `<p class="note" style="margin:-8px 0 16px;font-size:13px;color:#6b7280">The rest, ${escapeHtml(rupees(view!.balancePaise - view!.dueNowPaise))}, can be paid later.</p>` : ""}
+<button type="button" data-pay>Pay ${escapeHtml(rupees(view!.dueNowPaise))}</button>
 <p class="msg" data-msg role="status"></p>
 <small>Secure payment by Razorpay. You can also pay at the hotel.</small>` : `<p class="note">${escapeHtml(note)}</p>`}
 </div></main>
@@ -78,7 +79,7 @@ ${due ? `<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
     post("/start").then(function(d){
       var c=d.checkout;
       if(!window.Razorpay)throw new Error("The payment window couldn't load. Check your connection and try again.");
-      var rz=new window.Razorpay({key:c.keyId,order_id:c.razorpayOrderId,amount:c.amountPaise,currency:c.currency,name:c.businessName,description:"Balance for booking "+c.reference,prefill:c.prefill,
+      var rz=new window.Razorpay({key:c.keyId,order_id:c.razorpayOrderId,amount:c.amountPaise,currency:c.currency,name:c.businessName,description:"Booking "+c.reference,prefill:c.prefill,
         handler:function(p){say("Confirming your payment…");post("/confirm",{razorpayOrderId:p.razorpay_order_id,razorpayPaymentId:p.razorpay_payment_id,razorpaySignature:p.razorpay_signature||""}).then(function(){location.reload();}).catch(function(e){btn.disabled=false;say(e.message,"bad");});},
         modal:{ondismiss:function(){btn.disabled=false;say("");}}});
       rz.on("payment.failed",function(r){btn.disabled=false;say((r&&r.error&&r.error.description)||"The payment didn't go through. Please try again.","bad");});

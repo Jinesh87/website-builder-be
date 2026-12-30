@@ -64,8 +64,8 @@ export const roomCalendarService = {
           let held = 0;
           for (const line of lines) {
             if (line.roomTypeId !== type.id || !covers(line.booking.checkIn, line.booking.checkOut)) continue;
-            if (line.booking.status === "CONFIRMED") booked += line.rooms;
-            else held += line.rooms;
+            if (line.booking.status === "PAYMENT_PENDING") held += line.rooms;
+            else booked += line.rooms;
           }
           const blocked = blocks.filter((block) => block.roomTypeId === type.id && covers(block.startDate, block.endDate)).reduce((sum, block) => sum + block.rooms, 0);
           return { booked, held, blocked, free: Math.max(0, type.roomCount - booked - held - blocked) };
@@ -100,7 +100,7 @@ export const roomCalendarService = {
           roomTypeId: line.roomTypeId,
           roomName: line.roomName,
           rooms: line.rooms,
-          held: booking.status !== "CONFIRMED",
+          held: booking.status === "PAYMENT_PENDING",
         })),
       ),
       blocks: blocks.map(blockView),

@@ -17,8 +17,10 @@ import {
   type RazorpayPayment,
 } from "../../wallet/services/razorpay.client.js";
 import type { RazorpayWebhookEvent } from "../../wallet/services/wallet.service.js";
+import { isStaying } from "../types/room-booking.types.js";
 import { freeRooms, roomsPerType } from "../utils/room-pricing.js";
 import { lockBooking, lockRoomTypes, takenRooms } from "./room-availability.js";
+import { recomputeMoney } from "./room-money.js";
 import { roomBalanceService } from "./room-balance.service.js";
 import { notifyHotel, sendGuestEmail } from "./room-emails.js";
 import { roomSettingsService } from "./room-settings.service.js";
@@ -40,7 +42,7 @@ export const roomPaymentService = {
     const outcome = await prisma.$transaction(async (tx) => {
       await lockBooking(tx, bookingId);
       const booking = await tx.roomBooking.findUnique({ where: { id: bookingId }, include: BOOKING_INCLUDE });
-      if (!booking || booking.paidAt) return booking?.status === "CONFIRMED" ? "already" : "ignored";
+      if (!booking || booking.paidAt) return booking && isStaying(booking.status) ? "already" : "ignored";
       const typeIds = booking.lines.map((line) => line.roomTypeId);
       await lockRoomTypes(tx, typeIds);
 
@@ -69,10 +71,8 @@ export const roomPaymentService = {
         },
       });
       if (fits) {
-        await tx.roomBooking.update({
-          where: { id: booking.id },
-          data: { status: "CONFIRMED", paidAt: now, razorpayPaymentId, paidPaise: booking.payNowPaise, balancePaise: Math.max(0, booking.totalPaise - booking.payNowPaise) },
-        });
+        await tx.roomBooking.update({ where: { id: booking.id }, data: { status: "CONFIRMED", paidAt: now, razorpayPaymentId } });
+        await recomputeMoney(tx, booking.id);
         return "confirmed";
       }
       await tx.roomBooking.update({
@@ -81,12 +81,11 @@ export const roomPaymentService = {
           status: "CANCELLED",
           paidAt: now,
           razorpayPaymentId,
-          paidPaise: booking.payNowPaise,
-          balancePaise: 0,
           cancelledAt: booking.cancelledAt ?? now,
           cancelReason: booking.status === "CANCELLED" ? booking.cancelReason : "The rooms were taken while the payment was pending.",
         },
       });
+      await recomputeMoney(tx, booking.id);
       return "refund";
     });
     if (outcome === "confirmed" || outcome === "refund") await this.afterPaid(bookingId, outcome);
@@ -116,7 +115,23 @@ export const roomPaymentService = {
           receipt: `rb_${row.id.replace(/-/g, "").slice(0, 30)}`,
           notes: { purpose: "room_booking_rooms_taken", bookingId: row.id },
         });
-        await prisma.roomBooking.update({ where: { id: row.id }, data: { refundPaise: refund.amount, razorpayRefundId: refund.id } });
+        await prisma.$transaction(async (tx) => {
+          await lockBooking(tx, row.id);
+          await tx.roomRefund.create({
+            data: {
+              bookingId: row.id,
+              method: "ONLINE",
+              amountPaise: refund.amount,
+              status: refund.status === "processed" ? "PROCESSED" : "PENDING",
+              razorpayPaymentId: row.razorpayPaymentId,
+              razorpayRefundId: refund.id,
+              note: "Rooms taken while the payment was pending",
+              processedAt: refund.status === "processed" ? new Date() : null,
+            },
+          });
+          await tx.roomBooking.update({ where: { id: row.id }, data: { razorpayRefundId: refund.id } });
+          await recomputeMoney(tx, row.id);
+        });
         void recordPaymentLog({ websiteId: row.websiteId, orderId: row.id, kind: "refund", success: true, amountPaise: refund.amount, razorpayRef: refund.id, message: `Room booking ${row.reference}: rooms taken while payment was pending, refunded.` });
         refunded = true;
       } catch (error) {

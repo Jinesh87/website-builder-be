@@ -5,6 +5,7 @@
 import { logger } from "../../../config/logger.js";
 import { redis } from "../../../config/redis.js";
 import { roomPaymentService } from "./room-payment.service.js";
+import { roomRefundService } from "./room-refund.service.js";
 
 const INTERVAL_MS = 2 * 60 * 1000;
 const FIRST_RUN_DELAY_MS = 45 * 1000;
@@ -17,6 +18,8 @@ async function runOnce(): Promise<void> {
   try {
     const { confirmed, expired } = await roomPaymentService.sweep();
     if (confirmed || expired) logger.info({ confirmed, expired }, "Room booking holds swept");
+    const refunds = await roomRefundService.sweep();
+    if (refunds) logger.info({ refunds }, "Room booking refunds settled");
   } catch (error) {
     logger.error({ err: error }, "Room booking sweep failed");
   } finally {

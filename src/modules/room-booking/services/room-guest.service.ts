@@ -22,8 +22,8 @@ import type {
 } from "../types/room-booking.types.js";
 import { dayString } from "../utils/room-dates.js";
 import { checkGuests, checkStay, freeRooms, payNowOf, payPlanFor, priceStay, roomsPerType } from "../utils/room-pricing.js";
-import { newBookingReference } from "../utils/room-reference.js";
-import { lockRoomTypes, takenRooms } from "./room-availability.js";
+import { takenRooms } from "./room-availability.js";
+import { assertRoomsFree, createBookingRow } from "./room-booking-rows.js";
 import { roomPaymentService } from "./room-payment.service.js";
 import { roomSettingsService } from "./room-settings.service.js";
 import { openRoomSite } from "./room-site.js";
@@ -31,7 +31,6 @@ import { BOOKING_INCLUDE, bookingView, kindOf } from "./room-views.js";
 
 /** How long rooms stay held while the guest pays. */
 export const HOLD_MINUTES = 15;
-const REFERENCE_ATTEMPTS = 5;
 
 /** Secret for the guest's "pay balance" link. */
 export const newPayToken = () => randomBytes(18).toString("base64url");
@@ -129,49 +128,31 @@ export const roomGuestService = {
     const guest = input.guest;
 
     const booking = await prisma.$transaction(async (tx) => {
-      await lockRoomTypes(tx, [...wanted.keys()]);
-      const taken = await takenRooms(tx, websiteId, [...wanted.keys()], stay.checkIn, stay.checkOut, now);
-      for (const [typeId, rooms] of wanted) {
-        const free = freeRooms(typeOf(typeId).roomCount, taken.get(typeId) ?? [], stay.checkIn, stay.checkOut);
-        if (free < rooms) {
-          const name = typeOf(typeId).name;
-          throw new AppError(409, free === 0 ? `${name} is fully booked for these dates.` : `Only ${free} ${name} room${free === 1 ? " is" : "s are"} free for these dates.`, "ROOMS_NOT_FREE");
-        }
-      }
-      for (let attempt = 1; ; attempt += 1) {
-        try {
-          return await tx.roomBooking.create({
-            data: {
-              websiteId,
-              clientId: site.clientId,
-              reference: newBookingReference(),
-              checkIn: stay.checkIn,
-              checkOut: stay.checkOut,
-              nights: stay.nights,
-              adults: input.adults,
-              children: input.children,
-              guestName: guest.name.trim(),
-              guestPhone: guest.phone.trim(),
-              guestEmail: guest.email.trim().toLowerCase(),
-              guestAddress: guest.address?.trim() || null,
-              requests: guest.requests?.trim() || null,
-              roomsPaise: price.roomsPaise,
-              taxBps: settings.taxBps,
-              taxPaise: price.taxPaise,
-              totalPaise: price.totalPaise,
-              payPlan,
-              payNowPaise,
-              balancePaise: price.totalPaise,
-              payToken: newPayToken(),
-              holdExpiresAt,
-              lines: { create: price.lines.map((line) => ({ roomTypeId: line.roomTypeId, roomName: line.roomName, occupancy: line.occupancy, rooms: line.rooms, ratePaise: line.ratePaise, amountPaise: line.amountPaise })) },
-            },
-          });
-        } catch (error) {
-          const clash = error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
-          if (!clash || attempt >= REFERENCE_ATTEMPTS) throw error;
-        }
-      }
+      await assertRoomsFree(tx, websiteId, wanted, types, stay.checkIn, stay.checkOut, now);
+      return createBookingRow(tx, {
+        websiteId,
+        clientId: site.clientId,
+        checkIn: stay.checkIn,
+        checkOut: stay.checkOut,
+        nights: stay.nights,
+        adults: input.adults,
+        children: input.children,
+        guestName: guest.name.trim(),
+        guestPhone: guest.phone.trim(),
+        guestEmail: guest.email.trim().toLowerCase(),
+        guestAddress: guest.address?.trim() || null,
+        requests: guest.requests?.trim() || null,
+        roomsPaise: price.roomsPaise,
+        taxBps: settings.taxBps,
+        taxPaise: price.taxPaise,
+        totalPaise: price.totalPaise,
+        payPlan,
+        payNowPaise,
+        balancePaise: price.totalPaise,
+        payToken: newPayToken(),
+        holdExpiresAt,
+        lines: { create: price.lines.map((line) => ({ roomTypeId: line.roomTypeId, roomName: line.roomName, occupancy: line.occupancy, rooms: line.rooms, ratePaise: line.ratePaise, amountPaise: line.amountPaise })) },
+      });
     });
 
     let razorpay;

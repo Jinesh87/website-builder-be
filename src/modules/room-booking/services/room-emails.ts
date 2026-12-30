@@ -11,7 +11,7 @@ import { clockLabel, dayLabel } from "../utils/room-dates.js";
 import { occupancyLabel, rupees } from "./room-views.js";
 import type { RoomSite } from "./room-site.js";
 
-export type GuestEmailKind = "confirmed" | "cancelled" | "refunded" | "balance-due" | "balance-paid";
+export type GuestEmailKind = "confirmed" | "cancelled" | "refunded" | "balance-due" | "balance-paid" | "refund" | "updated";
 
 const COPY: Record<GuestEmailKind, { subject: string; heading: string; body: string }> = {
   confirmed: {
@@ -23,6 +23,16 @@ const COPY: Record<GuestEmailKind, { subject: string; heading: string; body: str
     subject: "Booking cancelled {ref} – {site}",
     heading: "Your booking is cancelled",
     body: "Your booking with {site} has been cancelled. If you paid and are due a refund, {site} will contact you.",
+  },
+  refund: {
+    subject: "Refund for booking {ref} – {site}",
+    heading: "Your refund is on its way",
+    body: "{site} has refunded money for your booking.",
+  },
+  updated: {
+    subject: "Booking updated {ref} – {site}",
+    heading: "Your booking has been updated",
+    body: "{site} has updated your booking. Here are the new details.",
   },
   "balance-due": {
     subject: "Balance due for booking {ref} – {site}",
@@ -45,6 +55,17 @@ const p = (html: string) => `<p style="margin:0 0 14px;line-height:1.55;">${html
 const row = (label: string, value: string) =>
   `<tr><td style="padding:6px 0;color:#6b7280;">${escapeHtml(label)}</td><td style="padding:6px 0;text-align:right;">${escapeHtml(value)}</td></tr>`;
 
+function moneyFacts(booking: RoomBookingView): [string, string][] {
+  const refunded = booking.paidPaise - booking.netPaidPaise;
+  if (booking.balancePaise === 0 && refunded === 0 && booking.paidPaise === booking.totalPaise) return [["Total paid", rupees(booking.totalPaise)]];
+  return [
+    ["Total", rupees(booking.totalPaise)],
+    ["Paid", rupees(booking.paidPaise)],
+    ...(refunded > 0 ? ([["Refunded", rupees(refunded)]] as [string, string][]) : []),
+    ...(booking.balancePaise > 0 ? ([["Balance due", rupees(booking.balancePaise)]] as [string, string][]) : []),
+  ];
+}
+
 /** The stay and money table shared by every email. */
 function stayLines(booking: RoomBookingView, settings: Pick<RoomSettingsView, "checkInTime" | "checkOutTime">) {
   const rooms = booking.lines.map((line) => `${line.rooms} × ${line.roomName} (${occupancyLabel(line.occupancy)})`);
@@ -58,20 +79,15 @@ function stayLines(booking: RoomBookingView, settings: Pick<RoomSettingsView, "c
     ["Guests", guests],
     ["Room charges", rupees(booking.roomsPaise)],
     ...(booking.taxPaise ? ([[`Tax (${booking.taxBps / 100}%)`, rupees(booking.taxPaise)]] as [string, string][]) : []),
-    ...(booking.balancePaise > 0 || booking.paidPaise !== booking.totalPaise
-      ? ([
-          ["Total", rupees(booking.totalPaise)],
-          ["Paid", rupees(booking.paidPaise)],
-          ["Balance due", rupees(booking.balancePaise)],
-        ] as [string, string][])
-      : ([["Total paid", rupees(booking.totalPaise)]] as [string, string][])),
+    ...moneyFacts(booking),
   ];
   return facts;
 }
 
-function render(kind: GuestEmailKind, site: RoomSite, booking: RoomBookingView, settings: RoomSettingsView) {
+function render(kind: GuestEmailKind, site: RoomSite, booking: RoomBookingView, settings: RoomSettingsView, note?: string) {
   const fill = (text: string) => text.replaceAll("{site}", site.name).replaceAll("{ref}", booking.reference);
-  const copy = COPY[kind];
+  // A booking made at the desk may have nothing paid yet: it is reserved, not paid.
+  const copy = kind === "confirmed" && booking.paidPaise === 0 ? { ...COPY.confirmed, body: "Thank you for booking with {site}. Your rooms are reserved." } : COPY[kind];
   const facts = stayLines(booking, settings);
   const reason = kind === "cancelled" && booking.cancelReason ? `Reason: ${booking.cancelReason}` : "";
   const policy = kind === "confirmed" && settings.policy ? settings.policy : "";
@@ -83,13 +99,14 @@ function render(kind: GuestEmailKind, site: RoomSite, booking: RoomBookingView, 
   const html = `<div style="font-family:Arial,sans-serif;color:#1f2430;max-width:560px;margin:0 auto;padding:24px;">
 <p style="margin:0 0 18px;font-weight:bold;font-size:16px;">${escapeHtml(site.name)}</p>
 <h1 style="margin:0 0 16px;font-size:20px;">${escapeHtml(copy.heading)}</h1>
-${p(escapeHtml(`Hi ${booking.guestName || "there"},`))}${p(escapeHtml(fill(copy.body)))}${reason ? p(escapeHtml(reason)) : ""}
+${p(escapeHtml(`Hi ${booking.guestName || "there"},`))}${p(escapeHtml(fill(copy.body)))}${note ? p(escapeHtml(note)) : ""}${reason ? p(escapeHtml(reason)) : ""}
 <table style="width:100%;border-collapse:collapse;margin:0 0 16px;padding:12px 14px;background:#f3f5f9;border-radius:8px;font-size:14px;">${facts.map(([label, value]) => row(label, value)).join("")}</table>
 ${payButton}${policy ? p(`<b>Booking policy:</b> ${escapeHtml(policy)}`) : ""}${p(`Please quote your booking ID <b>${escapeHtml(booking.reference)}</b> when you contact us or check in.`)}
 </div>`;
   const text = [
     `Hi ${booking.guestName || "there"},`,
     fill(copy.body),
+    note ?? "",
     reason,
     facts.map(([label, value]) => `${label}: ${value}`).join("\n"),
     payLink ? `${payNote}\nPay online: ${payLink}` : "",
@@ -101,9 +118,11 @@ ${payButton}${policy ? p(`<b>Booking policy:</b> ${escapeHtml(policy)}`) : ""}${
   return { subject: fill(copy.subject), html, text };
 }
 
-export async function sendGuestEmail(kind: GuestEmailKind, site: RoomSite, booking: RoomBookingView, settings: RoomSettingsView): Promise<boolean> {
+export async function sendGuestEmail(kind: GuestEmailKind, site: RoomSite, booking: RoomBookingView, settings: RoomSettingsView, note?: string): Promise<boolean> {
+  // Walk-in guests may have no email.
+  if (!booking.guestEmail) return false;
   try {
-    await emailService.sendRendered({ to: booking.guestEmail, ...render(kind, site, booking, settings) });
+    await emailService.sendRendered({ to: booking.guestEmail, ...render(kind, site, booking, settings, note) });
     return true;
   } catch (error) {
     logger.warn({ err: error, kind, websiteId: site.id, bookingId: booking.id }, "Room booking email not sent");

@@ -5,14 +5,29 @@ import { websiteService } from "../../websites/services/website.service.js";
 import { roomBalanceService } from "../services/room-balance.service.js";
 import { roomBookingsAdminService } from "../services/room-bookings-admin.service.js";
 import { roomCalendarService } from "../services/room-calendar.service.js";
+import { roomDeskService } from "../services/room-desk.service.js";
+import { roomFrontDeskService } from "../services/room-frontdesk.service.js";
+import { roomRefundService } from "../services/room-refund.service.js";
 import { roomSettingsService } from "../services/room-settings.service.js";
 import { roomTypesService } from "../services/room-types.service.js";
-import type { BookingListQuery, HotelPaymentInput, RoomBlockInput, RoomSettingsInput, RoomTypeInput } from "../types/room-booking.types.js";
+import type {
+  BookingEditInput,
+  BookingListQuery,
+  CancelInput,
+  DeskBookingInput,
+  HotelPaymentInput,
+  RefundInput,
+  RoomBlockInput,
+  RoomSettingsInput,
+  RoomTypeInput,
+  StayQuery,
+} from "../types/room-booking.types.js";
 
 type SiteParams = { id: string };
 type TypeParams = SiteParams & { roomTypeId: string };
 type BookingParams = SiteParams & { bookingId: string };
 type BlockParams = SiteParams & { blockId: string };
+type RefundParams = BookingParams & { refundId: string };
 
 async function siteFor(req: Request<SiteParams>): Promise<{ id: string; clientId: string }> {
   await websiteService.assertAccessible(req.params.id, req.user!);
@@ -52,8 +67,7 @@ export const roomAdminController = {
   },
   cancel: async (req: Request<BookingParams>, res: Response) => {
     const site = await siteFor(req);
-    const body = req.body as { reason?: string | null; notifyGuest: boolean };
-    res.json({ booking: await roomBookingsAdminService.cancel(site.id, req.params.bookingId, body.reason ?? null, body.notifyGuest) });
+    res.json(await roomBookingsAdminService.cancel(site.id, req.params.bookingId, req.body as CancelInput, req.user?.email ?? null));
   },
   recordPayment: async (req: Request<BookingParams>, res: Response) => {
     const site = await siteFor(req);
@@ -63,6 +77,43 @@ export const roomAdminController = {
   emailPayLink: async (req: Request<BookingParams>, res: Response) => {
     const site = await siteFor(req);
     res.json({ sent: await roomBalanceService.emailLink(site.id, req.params.bookingId) });
+  },
+  refund: async (req: Request<BookingParams>, res: Response) => {
+    const site = await siteFor(req);
+    const result = await roomRefundService.refund(site.id, req.params.bookingId, req.body as RefundInput, req.user?.email ?? null);
+    res.json({ booking: result.booking, warning: result.warning });
+  },
+  refundDone: async (req: Request<RefundParams>, res: Response) => {
+    const site = await siteFor(req);
+    res.json({ booking: await roomRefundService.markHotelRefundDone(site.id, req.params.bookingId, req.params.refundId) });
+  },
+  checkIn: async (req: Request<BookingParams>, res: Response) => {
+    const site = await siteFor(req);
+    res.json({ booking: await roomFrontDeskService.checkIn(site.id, req.params.bookingId) });
+  },
+  undoCheckIn: async (req: Request<BookingParams>, res: Response) => {
+    const site = await siteFor(req);
+    res.json({ booking: await roomFrontDeskService.undoCheckIn(site.id, req.params.bookingId) });
+  },
+  checkOut: async (req: Request<BookingParams>, res: Response) => {
+    const site = await siteFor(req);
+    res.json({ booking: await roomFrontDeskService.checkOut(site.id, req.params.bookingId) });
+  },
+  today: async (req: Request<SiteParams>, res: Response) => {
+    const site = await siteFor(req);
+    res.json({ today: await roomFrontDeskService.todayCounts(site.id) });
+  },
+  deskAvailability: async (req: Request<SiteParams>, res: Response) => {
+    const site = await siteFor(req);
+    res.json({ availability: await roomDeskService.availability(site.id, req.query as unknown as StayQuery & { exceptBookingId?: string }) });
+  },
+  createBooking: async (req: Request<SiteParams>, res: Response) => {
+    const site = await siteFor(req);
+    res.status(201).json({ booking: await roomDeskService.create(site.id, site.clientId, req.body as DeskBookingInput, req.user?.email ?? null) });
+  },
+  editBooking: async (req: Request<BookingParams>, res: Response) => {
+    const site = await siteFor(req);
+    res.json({ booking: await roomDeskService.edit(site.id, req.params.bookingId, req.body as BookingEditInput & { notifyGuest?: boolean }) });
   },
   calendar: async (req: Request<SiteParams>, res: Response) => {
     const site = await siteFor(req);

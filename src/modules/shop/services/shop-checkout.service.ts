@@ -1045,7 +1045,10 @@ export class ShopCheckoutService {
       where: { websiteId, razorpayPaymentId: refund.payment_id },
       select: { id: true, refundStatus: true },
     });
-    if (!order) return false;
+    if (!order) {
+      const { roomRefundService } = await import("../../room-booking/services/room-refund.service.js");
+      return roomRefundService.applyWebhook(event);
+    }
 
     if (event.event === "refund.processed") {
       await prisma.shopOrder.update({

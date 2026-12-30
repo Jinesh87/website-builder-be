@@ -67,8 +67,10 @@ model RoomBooking {
   clientId          String    @db.Uuid
   /// What the guest and the hotel quote, e.g. "RB-7K3Q9X". Unique per website.
   reference         String    @db.VarChar(20)
-  /// PAYMENT_PENDING, CONFIRMED, CANCELLED, EXPIRED (never paid).
+  /// PAYMENT_PENDING, CONFIRMED, CHECKED_IN, CHECKED_OUT, CANCELLED, EXPIRED (never paid).
   status            String    @default("PAYMENT_PENDING") @db.VarChar(20)
+  /// WEBSITE (the guest booked online) or DESK (staff booked it for a walk-in or phone guest).
+  source            String    @default("WEBSITE") @db.VarChar(10)
   checkIn           DateTime  @db.Date
   checkOut          DateTime  @db.Date
   nights            Int
@@ -100,9 +102,13 @@ model RoomBooking {
   razorpayOrderId   String?   @db.VarChar(64)
   razorpayPaymentId String?   @db.VarChar(64)
   paidAt            DateTime? @db.Timestamptz(6)
+  checkedInAt       DateTime? @db.Timestamptz(6)
+  checkedOutAt      DateTime? @db.Timestamptz(6)
+  /// The booked check-out when the guest left early (checkOut then moves to the day they left, freeing the rest).
+  originalCheckOut  DateTime? @db.Date
   cancelledAt       DateTime? @db.Timestamptz(6)
   cancelReason      String?   @db.VarChar(500)
-  /// Set when the money was paid back (e.g. the rooms were taken while a late payment came in).
+  /// Money paid back so far (pending and done refunds), kept with paidPaise and balancePaise.
   refundPaise       Int?
   razorpayRefundId  String?   @db.VarChar(64)
   /// For the hotel: what happened to the money when it needs their attention.
@@ -113,6 +119,7 @@ model RoomBooking {
   website  Website           @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
   lines    RoomBookingLine[]
   payments RoomPayment[]
+  refunds  RoomRefund[]
 
   @@unique([websiteId, reference])
   @@index([websiteId, status, checkIn])
@@ -181,4 +188,27 @@ model RoomBlock {
   @@index([roomTypeId, startDate])
   @@index([websiteId, endDate])
   @@map("room_blocks")
+}
+
+/// Money paid back to a guest: through Razorpay against one online payment, or handed back at the hotel.
+model RoomRefund {
+  id                String    @id @default(uuid()) @db.Uuid
+  bookingId         String    @db.Uuid
+  /// ONLINE (Razorpay) or HOTEL (staff give it back in cash/UPI and mark it done).
+  method            String    @db.VarChar(10)
+  amountPaise       Int
+  /// PENDING, PROCESSED or FAILED.
+  status            String    @default("PENDING") @db.VarChar(10)
+  razorpayPaymentId String?   @db.VarChar(64)
+  razorpayRefundId  String?   @unique @db.VarChar(64)
+  note              String?   @db.VarChar(300)
+  recordedBy        String?   @db.VarChar(120)
+  createdAt         DateTime  @default(now()) @db.Timestamptz(6)
+  processedAt       DateTime? @db.Timestamptz(6)
+
+  booking RoomBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId, createdAt])
+  @@index([status, createdAt])
+  @@map("room_refunds")
 }

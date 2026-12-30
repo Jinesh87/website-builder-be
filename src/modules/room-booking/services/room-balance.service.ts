@@ -11,9 +11,10 @@ import { verifyCheckoutPayment } from "../../shop/services/shop-payment-verify.j
 import { razorpayErrorMessage, recordPaymentLog } from "../../shop/utils/shop-payment-log.js";
 import { checkoutKeyOf, createRazorpayOrder, toRazorpayContact } from "../../wallet/services/razorpay.client.js";
 import { PAYMENT_CURRENCY } from "../../wallet/services/wallet.service.js";
-import type { BalanceCheckout, BalanceView, HotelPaymentInput, RoomBookingStatus, RoomBookingView } from "../types/room-booking.types.js";
+import { isStaying, type BalanceCheckout, type BalanceView, type HotelPaymentInput, type RoomBookingStatus, type RoomBookingView } from "../types/room-booking.types.js";
 import { dayString } from "../utils/room-dates.js";
 import { lockBooking } from "./room-availability.js";
+import { dueNowOf, recomputeMoney } from "./room-money.js";
 import { notifyHotel, sendGuestEmail } from "./room-emails.js";
 import { roomSettingsService } from "./room-settings.service.js";
 import { openRoomSite } from "./room-site.js";
@@ -44,6 +45,7 @@ export const roomBalanceService = {
   async view(websiteId: string, token: string): Promise<BalanceView> {
     const site = await openRoomSite(websiteId);
     const row = await byToken(websiteId, token);
+    const dueNowPaise = dueNowOf(row);
     return {
       siteName: site.name,
       reference: row.reference,
@@ -53,8 +55,10 @@ export const roomBalanceService = {
       nights: row.nights,
       rooms: row.lines.map((line) => `${line.rooms} × ${line.roomName} (${occupancyLabel(line.occupancy)})`).join(", "),
       totalPaise: row.totalPaise,
-      paidPaise: row.paidPaise,
-      balancePaise: row.status === "CONFIRMED" ? row.balancePaise : 0,
+      paidPaise: row.paidPaise - (row.refundPaise ?? 0),
+      balancePaise: isStaying(row.status) ? row.balancePaise : 0,
+      dueNowPaise,
+      dueIsAdvance: dueNowPaise > 0 && dueNowPaise < row.balancePaise,
       status: row.status as RoomBookingStatus,
     };
   },
@@ -63,11 +67,11 @@ export const roomBalanceService = {
   async start(websiteId: string, token: string): Promise<BalanceCheckout> {
     const site = await openRoomSite(websiteId);
     const row = await byToken(websiteId, token);
-    if (row.status !== "CONFIRMED") throw new AppError(400, "This booking isn't active, so there's nothing to pay.", "ROOM_BALANCE_NOT_DUE");
+    if (!isStaying(row.status)) throw new AppError(400, "This booking isn't active, so there's nothing to pay.", "ROOM_BALANCE_NOT_DUE");
     if (row.balancePaise <= 0) throw new AppError(400, "This booking is already paid in full.", "ROOM_BALANCE_NOT_DUE");
     const keys = await shopRazorpayAuth(websiteId);
     if (!keys) throw new AppError(400, "Online payment isn't available right now. Please pay at the hotel.", "PAYMENTS_NOT_CONFIGURED");
-    const amountPaise = row.balancePaise;
+    const amountPaise = dueNowOf(row);
     let order;
     try {
       order = await createRazorpayOrder(keys, {
@@ -118,10 +122,10 @@ export const roomBalanceService = {
     const saved = await prisma.$transaction(async (tx) => {
       await lockBooking(tx, bookingId);
       if (await tx.roomPayment.findUnique({ where: { razorpayPaymentId }, select: { id: true } })) return false;
-      const booking = await tx.roomBooking.findUniqueOrThrow({ where: { id: bookingId }, select: { totalPaise: true, paidPaise: true } });
-      const paidPaise = booking.paidPaise + amountPaise;
-      await tx.roomPayment.create({ data: { bookingId, kind: "BALANCE", method: "ONLINE", amountPaise, razorpayOrderId, razorpayPaymentId } });
-      await tx.roomBooking.update({ where: { id: bookingId }, data: { paidPaise, balancePaise: Math.max(0, booking.totalPaise - paidPaise) } });
+      const booking = await tx.roomBooking.findUniqueOrThrow({ where: { id: bookingId }, select: { paidPaise: true, refundPaise: true } });
+      const kind = booking.paidPaise - (booking.refundPaise ?? 0) <= 0 ? "ADVANCE" : "BALANCE";
+      await tx.roomPayment.create({ data: { bookingId, kind, method: "ONLINE", amountPaise, razorpayOrderId, razorpayPaymentId } });
+      await recomputeMoney(tx, bookingId);
       return true;
     });
     if (saved) {
@@ -137,14 +141,14 @@ export const roomBalanceService = {
       await lockBooking(tx, bookingId);
       const booking = await tx.roomBooking.findFirst({ where: { id: bookingId, websiteId }, select: { status: true, totalPaise: true, paidPaise: true, balancePaise: true } });
       if (!booking) throw new AppError(404, "Booking not found.", "ROOM_BOOKING_NOT_FOUND");
-      if (booking.status !== "CONFIRMED") throw new AppError(400, "Payments can be added only to confirmed bookings.", "ROOM_BALANCE_NOT_DUE");
+      if (!isStaying(booking.status)) throw new AppError(400, "Payments can be added only to confirmed bookings.", "ROOM_BALANCE_NOT_DUE");
       if (booking.balancePaise <= 0) throw new AppError(400, "This booking is already paid in full.", "ROOM_BALANCE_NOT_DUE");
       if (input.amountPaise > booking.balancePaise) {
         throw new AppError(400, `Only ₹${(booking.balancePaise / 100).toLocaleString("en-IN")} is due on this booking.`, "ROOM_PAYMENT_TOO_MUCH");
       }
-      const paidPaise = booking.paidPaise + input.amountPaise;
-      await tx.roomPayment.create({ data: { bookingId, kind: "BALANCE", method: input.method, amountPaise: input.amountPaise, note: input.note?.trim() || null, recordedBy } });
-      await tx.roomBooking.update({ where: { id: bookingId }, data: { paidPaise, balancePaise: Math.max(0, booking.totalPaise - paidPaise) } });
+      const kind = booking.paidPaise === 0 ? "FULL" : "BALANCE";
+      await tx.roomPayment.create({ data: { bookingId, kind: kind === "FULL" && input.amountPaise < booking.balancePaise ? "ADVANCE" : kind, method: input.method, amountPaise: input.amountPaise, note: input.note?.trim() || null, recordedBy } });
+      await recomputeMoney(tx, bookingId);
     });
     const row = await prisma.roomBooking.findUniqueOrThrow({ where: { id: bookingId }, include: BOOKING_INCLUDE });
     return bookingView(row);

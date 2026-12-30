@@ -4,6 +4,7 @@
  * booking the same type at once are checked one after the other and can't both get the last room.
  */
 import { Prisma } from "../../../generated/prisma/client.js";
+import { STAYING_STATUSES } from "../types/room-booking.types.js";
 import type { TakenRooms } from "../utils/room-pricing.js";
 
 type Tx = Prisma.TransactionClient;
@@ -22,9 +23,9 @@ export async function lockBooking(tx: Tx, bookingId: string): Promise<void> {
   await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "room_bookings" WHERE "id" = ${bookingId}::uuid FOR UPDATE`);
 }
 
-/** Where a booking counts against the rooms: confirmed, or still held while its guest pays. */
+/** Where a booking counts against the rooms: confirmed (or the guest is in, or has been), or held while its guest pays. */
 export const holdingRooms = (now: Date): Prisma.RoomBookingWhereInput => ({
-  OR: [{ status: "CONFIRMED" }, { status: "PAYMENT_PENDING", holdExpiresAt: { gt: now } }],
+  OR: [{ status: { in: [...STAYING_STATUSES] } }, { status: "PAYMENT_PENDING", holdExpiresAt: { gt: now } }],
 });
 
 /** Rooms of each type taken by other bookings and by blocks on any night between checkIn and checkOut. */
