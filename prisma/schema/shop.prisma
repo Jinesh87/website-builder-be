@@ -119,6 +119,7 @@ model ProductVariant {
   shopCoupons ShopCoupon[]
   purchaseItems PurchaseItem[]
   quotationItems AccountsQuotationItem[]
+  projectStock   ProjectStockItem[]
 
   @@index([productId, sortOrder])
   @@index([barcode])
@@ -466,6 +467,7 @@ model ShopOrder {
   accountsParty    AccountsParty?         @relation(fields: [accountsPartyId], references: [id], onDelete: SetNull)
   accountsPayments AccountsPayment[]
   accountsQuotation AccountsQuotation?
+  projectInvoice    ProjectInvoice?
   accountsVersions AccountsInvoiceVersion[]
 
   @@index([accountsPartyId])

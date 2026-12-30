@@ -59,6 +59,17 @@ export const MODULES: ModuleDef[] = [
     ],
   },
   {
+    key: "projects",
+    name: "Projects",
+    summary: "Run each job step by step, with your own workflow: site visit, design, approval, work, handover.",
+    category: "business",
+    column: "projectsFeatureEnabled",
+    onLiveSite: false,
+    installNote: "You set up your own steps under Projects → Workflow templates. Nothing changes on your website.",
+    removeNote: "The Projects menu is hidden. Your workflows are kept and come back when you install it again.",
+    submodules: [],
+  },
+  {
     key: "appointments",
     name: "Appointments",
     summary: "Visitors book a time with you on your website.",

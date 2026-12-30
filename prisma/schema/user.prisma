@@ -48,6 +48,9 @@ model User {
   accountsPayments   AccountsPayment[]
   accountsQuotations AccountsQuotation[]
   accountsExpenses   AccountsExpense[]
+  projectWorkflows   ProjectWorkflow[]
+  projectsCreated    Project[]
+  projectStagesOwned ProjectStage[]
   shopOrderStatusEvents ShopOrderStatusEvent[]
   enquiryActivity      ContactInquiryActivity[] @relation("ContactInquiryActivityActor")
   websiteEnquiryActivity WebsiteEnquiryActivity[] @relation("WebsiteEnquiryActivityActor")

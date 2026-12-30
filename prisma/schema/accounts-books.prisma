@@ -27,6 +27,7 @@ model AccountsParty {
   shopCustomer ShopCustomer?       @relation(fields: [shopCustomerId], references: [id], onDelete: SetNull)
   invoices     ShopOrder[]
   purchases    Purchase[]
+  projects     Project[]
   quotations   AccountsQuotation[]
 
   @@index([websiteId, kind, name])
@@ -113,6 +114,7 @@ model AccountsQuotation {
   createdBy User?                   @relation(fields: [createdById], references: [id], onDelete: SetNull)
   items     AccountsQuotationItem[]
   versions  AccountsQuotationVersion[]
+  project   Project?
 
   @@unique([websiteId, number])
   @@index([websiteId, createdAt])

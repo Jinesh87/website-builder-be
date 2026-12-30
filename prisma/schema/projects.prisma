@@ -1,0 +1,197 @@
+/// A client's own steps for one kind of job, e.g. "Kitchen interior": Site visit → Design → Approval → Work → Handover.
+/// Nothing is fixed by industry. A project copies the stages when it starts, so editing a workflow changes only later projects.
+model ProjectWorkflow {
+  id          String   @id @default(uuid()) @db.Uuid
+  websiteId   String   @db.Uuid
+  clientId    String   @db.Uuid
+  name        String   @db.VarChar(80)
+  description String?  @db.VarChar(300)
+  /// The stages in order (see WorkflowStage in projects.types.ts).
+  stages      Json
+  createdById String?  @db.Uuid
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+
+  website   Website @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
+  createdBy User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  projects  Project[]
+
+  @@unique([websiteId, name])
+  @@index([clientId])
+  @@map("project_workflows")
+}
+
+enum ProjectStatus {
+  ACTIVE
+  ON_HOLD
+  COMPLETED
+  CANCELLED
+}
+
+enum ProjectStageStatus {
+  /// Earlier stages are not finished yet.
+  WAITING
+  IN_PROGRESS
+  /// Work is done; the team or the customer still has to approve it.
+  AWAITING_APPROVAL
+  DONE
+}
+
+/// One job run step by step. It keeps its own copy of the workflow's stages, so editing the workflow later doesn't change it.
+model Project {
+  id            String        @id @default(uuid()) @db.Uuid
+  websiteId     String        @db.Uuid
+  clientId      String        @db.Uuid
+  /// P-1, P-2 … per website.
+  number        Int
+  name          String        @db.VarChar(120)
+  customerName  String?       @db.VarChar(120)
+  customerPhone String?       @db.VarChar(32)
+  customerEmail String?       @db.VarChar(255)
+  /// The agreed scope of work.
+  scope         String?       @db.VarChar(2000)
+  /// The agreed price; milestone bills are a part of it.
+  valuePaise    Int?
+  /// What the job may cost: purchases and stock used are counted against it.
+  budgetPaise   Int?
+  /// The day the job has to be finished.
+  deadline      DateTime?     @db.Date
+  workflowId    String?       @db.Uuid
+  /// The accepted quotation the project was started from (one project per quotation).
+  quotationId   String?       @unique @db.Uuid
+  /// The customer in Accounts, so its bills go to the same customer.
+  partyId       String?       @db.Uuid
+  /// The workflow's name when the project started (the workflow may be renamed or deleted later).
+  workflowName  String        @db.VarChar(80)
+  status        ProjectStatus @default(ACTIVE)
+  startDate     DateTime      @db.Date
+  completedAt   DateTime?     @db.Timestamptz(6)
+  /// Who gave the final approval and closed it.
+  closedBy      String?       @db.VarChar(160)
+  createdById   String?       @db.Uuid
+  createdAt     DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt     DateTime      @updatedAt @db.Timestamptz(6)
+
+  website   Website          @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
+  workflow  ProjectWorkflow?   @relation(fields: [workflowId], references: [id], onDelete: SetNull)
+  quotation AccountsQuotation? @relation(fields: [quotationId], references: [id], onDelete: SetNull)
+  party     AccountsParty?     @relation(fields: [partyId], references: [id], onDelete: SetNull)
+  invoices  ProjectInvoice[]
+  purchases ProjectPurchase[]
+  stock     ProjectStockItem[]
+  createdBy User?            @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  stages    ProjectStage[]
+
+  @@unique([websiteId, number])
+  @@index([websiteId, status])
+  @@index([clientId])
+  @@map("projects")
+}
+
+/// A project's own stage, copied from the workflow and changed only for this project.
+model ProjectStage {
+  id               String             @id @default(uuid()) @db.Uuid
+  projectId        String             @db.Uuid
+  position         Int
+  name             String             @db.VarChar(60)
+  days             Int?
+  ownerUserId      String?            @db.Uuid
+  ownerTeam        String?            @db.VarChar(60)
+  /// none | team | customer
+  approval         String             @db.VarChar(10)
+  waitsForPrevious Boolean            @default(true)
+  /// off | allowed | required
+  files            String             @db.VarChar(10)
+  /// none | milestone | wip | claim
+  billing          String             @db.VarChar(10)
+  billPercent      Int                @default(0)
+  remindBeforeDays Int?
+  remindOverdue    Boolean            @default(true)
+  /// [{ id, text, done }]
+  tasks            Json
+  /// [{ mediaId, name, url, addedAt }] from the media library.
+  attachments      Json               @default("[]")
+  status           ProjectStageStatus @default(WAITING)
+  startedAt        DateTime?          @db.Timestamptz(6)
+  dueOn            DateTime?          @db.Date
+  doneAt           DateTime?          @db.Timestamptz(6)
+  /// Who approved it, e.g. "Customer, recorded by Anu".
+  approvedBy       String?            @db.VarChar(160)
+  note             String?            @db.VarChar(1000)
+  /// WIP billing: how much of the stage's work is done, 0–100.
+  progressPercent  Int                @default(0)
+  /// Claim sheet lines: [{ id, description, quantity, unit, ratePaise, invoiced }].
+  claimLines       Json               @default("[]")
+  /// The last India day a reminder went out for this stage, so it goes once a day at most.
+  remindedOn       DateTime?          @db.Date
+
+  invoices ProjectInvoice[]
+  stock    ProjectStockItem[]
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  owner   User?   @relation(fields: [ownerUserId], references: [id], onDelete: SetNull)
+
+  @@index([projectId, position])
+  @@index([ownerUserId])
+  @@map("project_stages")
+}
+
+/// A bill made from a project (Accounts invoice): a milestone, WIP or claim sheet bill of a stage, or a bill for the whole job.
+model ProjectInvoice {
+  id        String   @id @default(uuid()) @db.Uuid
+  projectId String   @db.Uuid
+  stageId   String?  @db.Uuid
+  invoiceId String   @unique @db.Uuid
+  /// milestone | wip | claim | other (the quotation's own invoice) | order (the shop order it started from)
+  kind      String   @db.VarChar(10)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  project Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  stage   ProjectStage? @relation(fields: [stageId], references: [id], onDelete: SetNull)
+  invoice ShopOrder     @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+  @@map("project_invoices")
+}
+
+/// An Accounts purchase (materials, work bought in) counted against a project. One project per purchase.
+model ProjectPurchase {
+  id         String   @id @default(uuid()) @db.Uuid
+  projectId  String   @db.Uuid
+  purchaseId String   @unique @db.Uuid
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
+
+  project  Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  purchase Purchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+  @@map("project_purchases")
+}
+
+/// Stock taken from the shop's inventory for a project. The variant's stock goes down when it is taken and back up when it is returned.
+model ProjectStockItem {
+  id          String   @id @default(uuid()) @db.Uuid
+  projectId   String   @db.Uuid
+  stageId     String?  @db.Uuid
+  productId   String?  @db.Uuid
+  variantId   String?  @db.Uuid
+  /// As it was when taken, so the list still reads after the product is deleted.
+  productName String   @db.VarChar(160)
+  variantName String   @db.VarChar(160)
+  unit        String?  @db.VarChar(20)
+  /// Still with the project: taken less returned.
+  quantity    Int
+  /// Cost per unit when taken (the variant's cost price), for the project's costs. Null when no cost was set.
+  costPaise   Int?
+  note        String?  @db.VarChar(300)
+  createdById String?  @db.Uuid
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+
+  project Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  stage   ProjectStage?   @relation(fields: [stageId], references: [id], onDelete: SetNull)
+  variant ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+
+  @@index([projectId])
+  @@index([variantId])
+  @@map("project_stock_items")
+}
