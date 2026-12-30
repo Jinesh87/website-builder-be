@@ -160,6 +160,8 @@ model Website {
   accountsPayments        AccountsPayment[]
   accountsQuotations      AccountsQuotation[]
   accountsExpenses        AccountsExpense[]
+  projectWorkflows        ProjectWorkflow[]
+  projects                Project[]
 
   /// Target for (websiteId, clientId) foreign keys, which guarantee child rows
   /// can never point at a website owned by a different client.

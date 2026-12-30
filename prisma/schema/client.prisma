@@ -36,6 +36,8 @@ model Client {
   giftCardFeatureEnabled Boolean @default(false)
   /// When true, the client can bill, keep stock and record purchases in Accounts, with or without a shop (Super Admin switch).
   accountsFeatureEnabled Boolean @default(false)
+  /// When true, the client can run jobs as projects with their own workflow steps (Apps → Projects).
+  projectsFeatureEnabled Boolean @default(false)
   /// The client's own OpenAI key, encrypted (secret-box). Used instead of the platform key while the switch is on; no connects charged.
   openaiApiKeyCipher String?
   /// When the client's own key was last saved.

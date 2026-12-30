@@ -68,6 +68,7 @@ model Purchase {
   items     PurchaseItem[]
   supplier  AccountsParty?    @relation(fields: [supplierId], references: [id], onDelete: SetNull)
   payments  AccountsPayment[]
+  project   ProjectPurchase?
 
   @@unique([websiteId, number])
   @@index([websiteId, purchasedOn])
