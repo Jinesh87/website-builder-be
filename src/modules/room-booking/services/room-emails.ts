@@ -9,6 +9,7 @@ import { notificationService } from "../../notifications/services/notification.s
 import type { RoomBookingView, RoomSettingsView } from "../types/room-booking.types.js";
 import { clockLabel, dayLabel } from "../utils/room-dates.js";
 import { occupancyLabel, rupees } from "./room-views.js";
+import { roomReceiptService } from "./room-receipt.service.js";
 import type { RoomSite } from "./room-site.js";
 
 export type GuestEmailKind = "confirmed" | "cancelled" | "refunded" | "balance-due" | "balance-paid" | "refund" | "updated";
@@ -51,6 +52,9 @@ const COPY: Record<GuestEmailKind, { subject: string; heading: string; body: str
   },
 };
 
+/** Emails that carry the receipt: as a PDF attachment and a download link. */
+const WITH_RECEIPT: GuestEmailKind[] = ["confirmed", "balance-paid", "updated", "refund"];
+
 const p = (html: string) => `<p style="margin:0 0 14px;line-height:1.55;">${html}</p>`;
 const row = (label: string, value: string) =>
   `<tr><td style="padding:6px 0;color:#6b7280;">${escapeHtml(label)}</td><td style="padding:6px 0;text-align:right;">${escapeHtml(value)}</td></tr>`;
@@ -76,8 +80,11 @@ function stayLines(booking: RoomBookingView, settings: Pick<RoomSettingsView, "c
     ["Check-out", `${dayLabel(booking.checkOut)}, by ${clockLabel(settings.checkOutTime)}`],
     ["Nights", String(booking.nights)],
     ["Rooms", rooms.join(", ")],
+    ...(booking.assignedRooms.length ? ([["Room numbers", booking.assignedRooms.map((room) => room.number).join(", ")]] as [string, string][]) : []),
     ["Guests", guests],
     ["Room charges", rupees(booking.roomsPaise)],
+    ...booking.extras.map((extra): [string, string] => [extra.name, rupees(extra.amountPaise)]),
+    ...(booking.discountPaise ? ([[booking.promotionName ? `Offer: ${booking.promotionName}` : "Offer", `− ${rupees(booking.discountPaise)}`]] as [string, string][]) : []),
     ...(booking.taxPaise ? ([[`Tax (${booking.taxBps / 100}%)`, rupees(booking.taxPaise)]] as [string, string][]) : []),
     ...moneyFacts(booking),
   ];
@@ -96,12 +103,14 @@ function render(kind: GuestEmailKind, site: RoomSite, booking: RoomBookingView, 
   const payButton = payLink
     ? `${p(escapeHtml(payNote))}<p style="margin:0 0 18px;"><a href="${escapeHtml(payLink)}" style="display:inline-block;background:#1f6feb;color:#fff;text-decoration:none;padding:11px 20px;border-radius:8px;font-weight:bold;">Pay ${escapeHtml(rupees(booking.balancePaise))} online</a></p>`
     : "";
+  const receiptLink = WITH_RECEIPT.includes(kind) && booking.receiptLink ? booking.receiptLink : "";
+  const receipt = receiptLink ? p(`<a href="${escapeHtml(receiptLink)}" style="color:#1f6feb;">Download your receipt (PDF)</a>`) : "";
   const html = `<div style="font-family:Arial,sans-serif;color:#1f2430;max-width:560px;margin:0 auto;padding:24px;">
 <p style="margin:0 0 18px;font-weight:bold;font-size:16px;">${escapeHtml(site.name)}</p>
 <h1 style="margin:0 0 16px;font-size:20px;">${escapeHtml(copy.heading)}</h1>
 ${p(escapeHtml(`Hi ${booking.guestName || "there"},`))}${p(escapeHtml(fill(copy.body)))}${note ? p(escapeHtml(note)) : ""}${reason ? p(escapeHtml(reason)) : ""}
 <table style="width:100%;border-collapse:collapse;margin:0 0 16px;padding:12px 14px;background:#f3f5f9;border-radius:8px;font-size:14px;">${facts.map(([label, value]) => row(label, value)).join("")}</table>
-${payButton}${policy ? p(`<b>Booking policy:</b> ${escapeHtml(policy)}`) : ""}${p(`Please quote your booking ID <b>${escapeHtml(booking.reference)}</b> when you contact us or check in.`)}
+${payButton}${receipt}${policy ? p(`<b>Booking policy:</b> ${escapeHtml(policy)}`) : ""}${p(`Please quote your booking ID <b>${escapeHtml(booking.reference)}</b> when you contact us or check in.`)}
 </div>`;
   const text = [
     `Hi ${booking.guestName || "there"},`,
@@ -110,6 +119,7 @@ ${payButton}${policy ? p(`<b>Booking policy:</b> ${escapeHtml(policy)}`) : ""}${
     reason,
     facts.map(([label, value]) => `${label}: ${value}`).join("\n"),
     payLink ? `${payNote}\nPay online: ${payLink}` : "",
+    receiptLink ? `Your receipt: ${receiptLink}` : "",
     policy ? `Booking policy: ${policy}` : "",
     `Please quote your booking ID ${booking.reference} when you contact us or check in.`,
   ]
@@ -121,13 +131,23 @@ ${payButton}${policy ? p(`<b>Booking policy:</b> ${escapeHtml(policy)}`) : ""}${
 export async function sendGuestEmail(kind: GuestEmailKind, site: RoomSite, booking: RoomBookingView, settings: RoomSettingsView, note?: string): Promise<boolean> {
   // Walk-in guests may have no email.
   if (!booking.guestEmail) return false;
-  try {
-    await emailService.sendRendered({ to: booking.guestEmail, ...render(kind, site, booking, settings, note) });
+  const to = booking.guestEmail;
+  const send = async () => {
+    try {
+      const receipt = WITH_RECEIPT.includes(kind) ? await roomReceiptService.attachment(site.id, booking) : null;
+      await emailService.sendRendered({ to, ...render(kind, site, booking, settings, note), ...(receipt ? { attachments: [receipt] } : {}) });
+      return true;
+    } catch (error) {
+      logger.warn({ err: error, kind, websiteId: site.id, bookingId: booking.id }, "Room booking email not sent");
+      return false;
+    }
+  };
+  // Printing the receipt takes a browser a moment: those emails go out in the background.
+  if (WITH_RECEIPT.includes(kind)) {
+    void send();
     return true;
-  } catch (error) {
-    logger.warn({ err: error, kind, websiteId: site.id, bookingId: booking.id }, "Room booking email not sent");
-    return false;
   }
+  return send();
 }
 
 /** Bell notification for the hotel, and an email when they set one under Rooms → Settings. */

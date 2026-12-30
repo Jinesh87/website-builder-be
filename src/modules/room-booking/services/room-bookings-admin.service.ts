@@ -43,6 +43,8 @@ export const roomBookingsAdminService = {
             ],
           }
         : {}),
+      ...(query.roomTypeId ? { lines: { some: { roomTypeId: query.roomTypeId } } } : {}),
+      ...(query.roomId ? { assignments: { some: { roomId: query.roomId } } } : {}),
       // Stays that overlap the chosen dates.
       ...(from && !query.today ? { checkOut: { gt: from } } : {}),
       ...(to && !query.today ? { checkIn: { lte: to } } : {}),

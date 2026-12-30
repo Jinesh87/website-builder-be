@@ -21,6 +21,7 @@ import { isStaying } from "../types/room-booking.types.js";
 import { freeRooms, roomsPerType } from "../utils/room-pricing.js";
 import { lockBooking, lockRoomTypes, takenRooms } from "./room-availability.js";
 import { recomputeMoney } from "./room-money.js";
+import { autoAssignRooms } from "./room-numbers.js";
 import { roomBalanceService } from "./room-balance.service.js";
 import { notifyHotel, sendGuestEmail } from "./room-emails.js";
 import { roomSettingsService } from "./room-settings.service.js";
@@ -73,6 +74,7 @@ export const roomPaymentService = {
       if (fits) {
         await tx.roomBooking.update({ where: { id: booking.id }, data: { status: "CONFIRMED", paidAt: now, razorpayPaymentId } });
         await recomputeMoney(tx, booking.id);
+        await autoAssignRooms(tx, booking.id);
         return "confirmed";
       }
       await tx.roomBooking.update({

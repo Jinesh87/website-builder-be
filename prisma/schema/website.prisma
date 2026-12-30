@@ -144,6 +144,9 @@ model Website {
   roomTypes               RoomType[]
   roomSettings            RoomSettings?
   roomBookings            RoomBooking[]
+  roomRates               RoomRate[]
+  roomPromotions          RoomPromotion[]
+  roomExtras              RoomExtra[]
   shopStockAlerts         ShopStockAlert[]
   shopStockAlertTemplates ShopStockAlertTemplate[]
   shopStockAlertEmail     ShopStockAlertEmail?

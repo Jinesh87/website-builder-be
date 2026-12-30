@@ -10,11 +10,15 @@ import type { CalendarNight, NightDetail, RoomBlockInput, RoomBlockView, RoomCal
 import { addDays, dayOf, dayString, todayInIndia } from "../utils/room-dates.js";
 import { freeRooms } from "../utils/room-pricing.js";
 import { holdingRooms, lockRoomTypes, takenRooms } from "./room-availability.js";
+import { busyRoomIds } from "./room-numbers.js";
 import { kindOf } from "./room-views.js";
 
 const MAX_BLOCK_NIGHTS = 366;
 
-function blockView(row: RoomBlock & { roomType: { name: string } }): RoomBlockView {
+type BlockRow = RoomBlock & { roomType: { name: string; rooms: { id: string; number: string }[] } };
+const BLOCK_INCLUDE = { roomType: { select: { name: true, rooms: { select: { id: true, number: true }, orderBy: { sortOrder: "asc" } } } } } as const;
+
+function blockView(row: BlockRow): RoomBlockView {
   return {
     id: row.id,
     roomTypeId: row.roomTypeId,
@@ -23,6 +27,7 @@ function blockView(row: RoomBlock & { roomType: { name: string } }): RoomBlockVi
     // Stored up to the morning after the last night; the hotel thinks in nights.
     to: dayString(addDays(row.endDate, -1)),
     rooms: row.rooms,
+    numbers: row.roomType.rooms.filter((room) => row.roomIds.includes(room.id)).map((room) => room.number),
     reason: row.reason,
     createdAt: row.createdAt.toISOString(),
   };
@@ -85,7 +90,7 @@ export const roomCalendarService = {
         include: { lines: true },
         orderBy: { checkIn: "asc" },
       }),
-      prisma.roomBlock.findMany({ where: { websiteId, startDate: { lte: night }, endDate: { gte: next } }, include: { roomType: { select: { name: true } } } }),
+      prisma.roomBlock.findMany({ where: { websiteId, startDate: { lte: night }, endDate: { gte: next } }, include: BLOCK_INCLUDE }),
     ]);
     return {
       date: dayString(night),
@@ -112,7 +117,7 @@ export const roomCalendarService = {
     const today = dayOf(todayInIndia())!;
     const rows = await prisma.roomBlock.findMany({
       where: { websiteId, endDate: { gt: today } },
-      include: { roomType: { select: { name: true } } },
+      include: BLOCK_INCLUDE,
       orderBy: [{ startDate: "asc" }, { createdAt: "asc" }],
     });
     return rows.map(blockView);
@@ -126,15 +131,26 @@ export const roomCalendarService = {
     const end = addDays(lastNight, 1);
     if ((end.getTime() - start.getTime()) / 86_400_000 > MAX_BLOCK_NIGHTS) throw new AppError(400, "A block can be up to a year long.", "ROOM_DATE_INVALID");
     if (end <= dayOf(todayInIndia())!) throw new AppError(400, "These nights are already over.", "ROOM_DATE_INVALID");
-    const type = await prisma.roomType.findFirst({ where: { id: input.roomTypeId, websiteId } });
+    const type = await prisma.roomType.findFirst({ where: { id: input.roomTypeId, websiteId }, include: { rooms: true } });
     if (!type) throw new AppError(404, "Room type not found.", "ROOM_TYPE_NOT_FOUND");
-    if (input.rooms > type.roomCount) throw new AppError(400, `${type.name} has only ${type.roomCount} room${type.roomCount === 1 ? "" : "s"}.`, "ROOMS_NOT_FREE");
+    // By number: those rooms, which must be the type's. Else a count of rooms.
+    const roomIds = [...new Set(input.roomIds ?? [])];
+    const named = type.rooms.filter((room) => roomIds.includes(room.id));
+    if (named.length !== roomIds.length) throw new AppError(400, "Choose rooms of this room type.", "ROOM_BLOCK_INVALID");
+    const count = roomIds.length || (input.rooms ?? 0);
+    if (count < 1) throw new AppError(400, "Choose the rooms to block.", "ROOM_BLOCK_INVALID");
+    if (count > type.roomCount) throw new AppError(400, `${type.name} has only ${type.roomCount} room${type.roomCount === 1 ? "" : "s"}.`, "ROOMS_NOT_FREE");
 
     const row = await prisma.$transaction(async (tx) => {
       await lockRoomTypes(tx, [type.id]);
       const taken = await takenRooms(tx, websiteId, [type.id], start, end, new Date());
       const free = freeRooms(type.roomCount, taken.get(type.id) ?? [], start, end);
-      if (free < input.rooms) {
+      if (named.length) {
+        const busy = await busyRoomIds(tx, websiteId, start, end);
+        const clash = named.find((room) => busy.has(room.id));
+        if (clash) throw new AppError(409, `Room ${clash.number} isn't free on all these nights (${busy.get(clash.id)}).`, "ROOMS_NOT_FREE");
+      }
+      if (free < count) {
         throw new AppError(
           409,
           free === 0
@@ -144,8 +160,8 @@ export const roomCalendarService = {
         );
       }
       return tx.roomBlock.create({
-        data: { websiteId, roomTypeId: type.id, startDate: start, endDate: end, rooms: input.rooms, reason: input.reason?.trim() || null },
-        include: { roomType: { select: { name: true } } },
+        data: { websiteId, roomTypeId: type.id, startDate: start, endDate: end, rooms: count, roomIds, reason: input.reason?.trim() || null },
+        include: BLOCK_INCLUDE,
       });
     });
     return blockView(row);

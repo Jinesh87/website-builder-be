@@ -11,7 +11,7 @@ model RoomType {
   facilities  String[] @default([])
   /// Photo URLs, first one is the cover.
   images      String[] @default([])
-  /// Rooms of this type the hotel has. Bookings never take more than this on any night.
+  /// Rooms of this type the hotel has (always the number of its rooms). Bookings never take more than this on any night.
   roomCount   Int
   /// Price per room per night with one guest, and with two. Paise.
   singlePaise Int
@@ -27,6 +27,7 @@ model RoomType {
   website Website           @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
   lines   RoomBookingLine[]
   blocks  RoomBlock[]
+  rooms   Room[]
 
   @@index([websiteId, sortOrder])
   @@map("room_types")
@@ -110,6 +111,13 @@ model RoomBooking {
   cancelReason      String?   @db.VarChar(500)
   /// Money paid back so far (pending and done refunds), kept with paidPaise and balancePaise.
   refundPaise       Int?
+  /// Optional extras the guest chose and charges always added (breakfast, extra bed, pickup), before the offer and tax.
+  extrasPaise       Int       @default(0)
+  /// The offer taken off the room charges, and which offer it was (copied, so a renamed or deleted offer reads the same).
+  discountPaise     Int       @default(0)
+  promotionId       String?   @db.Uuid
+  promotionName     String?   @db.VarChar(120)
+  promotionCode     String?   @db.VarChar(30)
   razorpayRefundId  String?   @db.VarChar(64)
   /// For the hotel: what happened to the money when it needs their attention.
   staffNote         String?   @db.VarChar(500)
@@ -117,9 +125,11 @@ model RoomBooking {
   updatedAt         DateTime  @updatedAt @db.Timestamptz(6)
 
   website  Website           @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
-  lines    RoomBookingLine[]
-  payments RoomPayment[]
-  refunds  RoomRefund[]
+  lines       RoomBookingLine[]
+  payments    RoomPayment[]
+  refunds     RoomRefund[]
+  extras      RoomBookingExtra[]
+  assignments RoomAssignment[]
 
   @@unique([websiteId, reference])
   @@index([websiteId, status, checkIn])
@@ -139,8 +149,11 @@ model RoomBookingLine {
   /// "SINGLE" or "DOUBLE".
   occupancy   String @db.VarChar(10)
   rooms       Int
+  /// Average price per room per night; nightRates has the real ones when they differ by night.
   ratePaise   Int
   amountPaise Int
+  /// Nights at each price, in order: [{ "ratePaise": 200000, "nights": 2 }, { "ratePaise": 250000, "nights": 1 }].
+  nightRates  Json?
 
   booking  RoomBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
   roomType RoomType    @relation(fields: [roomTypeId], references: [id], onDelete: Restrict)
@@ -180,6 +193,8 @@ model RoomBlock {
   startDate  DateTime @db.Date
   endDate    DateTime @db.Date
   rooms      Int
+  /// The rooms blocked by number. Empty on blocks made before rooms had numbers (they block a count).
+  roomIds    String[] @default([]) @db.Uuid
   reason     String?  @db.VarChar(200)
   createdAt  DateTime @default(now()) @db.Timestamptz(6)
 
@@ -211,4 +226,132 @@ model RoomRefund {
   @@index([bookingId, createdAt])
   @@index([status, createdAt])
   @@map("room_refunds")
+}
+
+/// One room the hotel has, by its number ("101"), in a room type. Numbers are unique on a website.
+model Room {
+  id         String   @id @default(uuid()) @db.Uuid
+  websiteId  String   @db.Uuid
+  roomTypeId String   @db.Uuid
+  number     String   @db.VarChar(20)
+  sortOrder  Int      @default(0)
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
+
+  roomType    RoomType         @relation(fields: [roomTypeId], references: [id], onDelete: Cascade)
+  assignments RoomAssignment[]
+
+  @@unique([websiteId, number])
+  @@index([roomTypeId, sortOrder])
+  @@map("rooms")
+}
+
+/// A room given to a booking for its whole stay. The number is copied so old bookings keep it if the room is removed.
+model RoomAssignment {
+  id         String   @id @default(uuid()) @db.Uuid
+  bookingId  String   @db.Uuid
+  roomId     String?  @db.Uuid
+  roomTypeId String   @db.Uuid
+  number     String   @db.VarChar(20)
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
+
+  booking RoomBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  room    Room?       @relation(fields: [roomId], references: [id], onDelete: SetNull)
+
+  @@index([bookingId])
+  @@index([roomId])
+  @@map("room_assignments")
+}
+
+/// A price for some nights: a season, a festival, weekends. startDate <= night < endDate, on the weekdays listed (0 = Sunday; empty = every day).
+/// When several cover one night, the one with the shortest date range wins (newest on a tie).
+model RoomRate {
+  id          String   @id @default(uuid()) @db.Uuid
+  websiteId   String   @db.Uuid
+  clientId    String   @db.Uuid
+  name        String   @db.VarChar(120)
+  /// Room types it applies to; empty = all.
+  roomTypeIds String[] @default([]) @db.Uuid
+  startDate   DateTime @db.Date
+  endDate     DateTime @db.Date
+  weekdays    Int[]    @default([])
+  singlePaise Int
+  doublePaise Int
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+
+  website Website @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
+
+  @@index([websiteId, endDate])
+  @@map("room_rates")
+}
+
+/// A discount on the room charges: applied by itself (no code) or when the guest enters its code. One per booking, the best one.
+model RoomPromotion {
+  id          String    @id @default(uuid()) @db.Uuid
+  websiteId   String    @db.Uuid
+  clientId    String    @db.Uuid
+  name        String    @db.VarChar(120)
+  /// Upper case. Null = automatic.
+  code        String?   @db.VarChar(30)
+  /// PERCENT (value in basis points, 1000 = 10%) or FLAT (value in paise off the booking).
+  kind        String    @db.VarChar(10)
+  value       Int
+  minNights   Int       @default(1)
+  /// Room types whose charges it takes off; empty = all.
+  roomTypeIds String[]  @default([]) @db.Uuid
+  /// Check-in must fall in these days (inclusive) when set.
+  stayFrom    DateTime? @db.Date
+  stayTo      DateTime? @db.Date
+  /// Bookings that can use it; null = no limit.
+  maxUses     Int?
+  active      Boolean   @default(true)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(6)
+
+  website Website @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
+
+  @@unique([websiteId, code])
+  @@index([websiteId, active])
+  @@map("room_promotions")
+}
+
+/// Something charged on top of the rooms. Optional ones the guest ticks; the rest are always added.
+model RoomExtra {
+  id          String   @id @default(uuid()) @db.Uuid
+  websiteId   String   @db.Uuid
+  clientId    String   @db.Uuid
+  name        String   @db.VarChar(120)
+  description String?  @db.VarChar(300)
+  pricePaise  Int
+  /// BOOKING, NIGHT, ROOM_NIGHT, GUEST_NIGHT or CHILD_NIGHT: what the price is multiplied by.
+  per         String   @db.VarChar(12)
+  optional    Boolean  @default(true)
+  active      Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+
+  website Website @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
+
+  @@index([websiteId, sortOrder])
+  @@map("room_extras")
+}
+
+/// An extra on one booking, as charged then.
+model RoomBookingExtra {
+  id          String  @id @default(uuid()) @db.Uuid
+  bookingId   String  @db.Uuid
+  extraId     String? @db.Uuid
+  name        String  @db.VarChar(120)
+  per         String  @db.VarChar(12)
+  pricePaise  Int
+  /// What the price was multiplied by (nights, guests × nights …).
+  units       Int
+  amountPaise Int
+
+  booking RoomBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId])
+  @@map("room_booking_extras")
 }

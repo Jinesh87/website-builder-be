@@ -14,17 +14,23 @@ import { PAYMENT_CURRENCY } from "../../wallet/services/wallet.service.js";
 import type {
   BookingCheckout,
   GuestConfirmation,
+  GuestQuote,
   PaymentProof,
+  QuoteRequest,
   RoomAvailability,
   RoomOffer,
   StartBookingInput,
   StayQuery,
 } from "../types/room-booking.types.js";
+import type { PricingRules } from "../types/room-prices.types.js";
 import { dayString } from "../utils/room-dates.js";
-import { checkGuests, checkStay, freeRooms, payNowOf, payPlanFor, priceStay, roomsPerType } from "../utils/room-pricing.js";
+import { checkGuests, checkStay, freeRooms, payNowOf, payPlanFor, roomsPerType } from "../utils/room-pricing.js";
+import { nightRatesOf } from "../utils/room-quote.js";
 import { takenRooms } from "./room-availability.js";
 import { assertRoomsFree, createBookingRow } from "./room-booking-rows.js";
 import { roomPaymentService } from "./room-payment.service.js";
+import { roomPricesService } from "./room-prices.service.js";
+import { assertCodeApplied, quoteColumns, quoteExtras, quoteFor, quoteLines } from "./room-quote.service.js";
 import { roomSettingsService } from "./room-settings.service.js";
 import { openRoomSite } from "./room-site.js";
 import { BOOKING_INCLUDE, bookingView, kindOf } from "./room-views.js";
@@ -35,18 +41,30 @@ export const HOLD_MINUTES = 15;
 /** Secret for the guest's "pay balance" link. */
 export const newPayToken = () => randomBytes(18).toString("base64url");
 
-const offerOf = (type: Prisma.RoomTypeGetPayload<object>, free: number | null): RoomOffer => ({
-  id: type.id,
-  name: type.name,
-  kind: kindOf(type.kind),
-  description: type.description,
-  facilities: type.facilities,
-  images: type.images,
-  singlePaise: type.singlePaise,
-  doublePaise: type.doublePaise,
-  maxChildren: type.maxChildren,
-  free,
-});
+type Stay = { checkIn: Date; nights: number };
+
+/** The type as guests see it; with a stay, its prices are those nights' (average per night, and the whole stay). */
+export function offerOf(type: Prisma.RoomTypeGetPayload<object>, free: number | null, stay?: Stay, rates?: PricingRules["rates"]): RoomOffer {
+  const whole = (occupancy: "SINGLE" | "DOUBLE") =>
+    nightRatesOf(rates ?? [], { roomTypeId: type.id, occupancy, singlePaise: type.singlePaise, doublePaise: type.doublePaise }, stay!.checkIn, stay!.nights).reduce(
+      (sum, run) => sum + run.ratePaise * run.nights,
+      0,
+    );
+  const stayPaise = stay && stay.nights > 0 ? { SINGLE: whole("SINGLE"), DOUBLE: whole("DOUBLE") } : null;
+  return {
+    id: type.id,
+    name: type.name,
+    kind: kindOf(type.kind),
+    description: type.description,
+    facilities: type.facilities,
+    images: type.images,
+    singlePaise: stayPaise ? Math.round(stayPaise.SINGLE / stay!.nights) : type.singlePaise,
+    doublePaise: stayPaise ? Math.round(stayPaise.DOUBLE / stay!.nights) : type.doublePaise,
+    maxChildren: type.maxChildren,
+    free,
+    stayPaise,
+  };
+}
 
 const activeTypes = (websiteId: string) =>
   prisma.roomType.findMany({ where: { websiteId, active: true }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] });
@@ -61,7 +79,12 @@ export const roomGuestService = {
   /** The room types before dates are picked. */
   async catalog(websiteId: string): Promise<RoomAvailability> {
     await openRoomSite(websiteId);
-    const [settings, types] = await Promise.all([roomSettingsService.get(websiteId), activeTypes(websiteId)]);
+    const [settings, types, extras, hasCodes] = await Promise.all([
+      roomSettingsService.get(websiteId),
+      activeTypes(websiteId),
+      roomPricesService.guestExtras(websiteId),
+      roomPricesService.hasCodes(websiteId),
+    ]);
     return {
       checkIn: null,
       checkOut: null,
@@ -73,6 +96,8 @@ export const roomGuestService = {
       paymentMode: settings.paymentMode,
       advanceBps: settings.advanceBps,
       rooms: types.map((type) => offerOf(type, null)),
+      extras,
+      hasCodes,
     };
   },
 
@@ -81,7 +106,12 @@ export const roomGuestService = {
     await openRoomSite(websiteId);
     const settings = await roomSettingsService.get(websiteId);
     const stay = stayOrThrow(query.checkIn, query.checkOut, settings);
-    const types = await activeTypes(websiteId);
+    const [types, extras, hasCodes, rules] = await Promise.all([
+      activeTypes(websiteId),
+      roomPricesService.guestExtras(websiteId),
+      roomPricesService.hasCodes(websiteId),
+      roomPricesService.rules(prisma, websiteId, stay.checkIn, stay.checkOut),
+    ]);
     const taken = await takenRooms(prisma, websiteId, types.map((type) => type.id), stay.checkIn, stay.checkOut, new Date());
     return {
       checkIn: dayString(stay.checkIn),
@@ -93,8 +123,20 @@ export const roomGuestService = {
       policy: settings.policy,
       paymentMode: settings.paymentMode,
       advanceBps: settings.advanceBps,
-      rooms: types.map((type) => offerOf(type, freeRooms(type.roomCount, taken.get(type.id) ?? [], stay.checkIn, stay.checkOut))),
+      rooms: types.map((type) => offerOf(type, freeRooms(type.roomCount, taken.get(type.id) ?? [], stay.checkIn, stay.checkOut), stay, rules.rates)),
+      extras,
+      hasCodes,
     };
+  },
+
+  /** The full price before paying: rooms night by night, extras, the best offer, tax. */
+  async quote(websiteId: string, input: QuoteRequest): Promise<GuestQuote> {
+    await openRoomSite(websiteId);
+    const settings = await roomSettingsService.get(websiteId);
+    const stay = stayOrThrow(input.checkIn, input.checkOut, settings);
+    const lines = input.lines.filter((line) => line.rooms > 0);
+    const types = await prisma.roomType.findMany({ where: { websiteId, active: true, id: { in: [...roomsPerType(lines).keys()] } } });
+    return quoteFor(prisma, websiteId, { ...stay, adults: input.adults, children: input.children }, lines, types, { extraIds: input.extraIds, code: input.code, taxBps: settings.taxBps });
   },
 
   /** Holds the rooms (checked under a lock, so two guests can't take the last one) and opens a Razorpay payment. */
@@ -116,11 +158,12 @@ export const roomGuestService = {
     const keys = await shopRazorpayAuth(websiteId);
     if (!keys) throw new AppError(400, "Online payment isn't set up yet. Please contact the hotel to book.", "PAYMENTS_NOT_CONFIGURED");
 
-    const price = priceStay(
-      lines.map((line) => ({ ...line, roomName: typeOf(line.roomTypeId).name, singlePaise: typeOf(line.roomTypeId).singlePaise, doublePaise: typeOf(line.roomTypeId).doublePaise })),
-      stay.nights,
-      settings.taxBps,
-    );
+    const price = await quoteFor(prisma, websiteId, { ...stay, adults: input.adults, children: input.children }, lines, types, {
+      extraIds: input.extraIds,
+      code: input.code,
+      taxBps: settings.taxBps,
+    });
+    assertCodeApplied(price, input.code);
     const payPlan = payPlanFor(settings.paymentMode, input.payPlan);
     const payNowPaise = payNowOf(payPlan, price.totalPaise, settings.advanceBps);
     const now = new Date();
@@ -142,16 +185,14 @@ export const roomGuestService = {
         guestEmail: guest.email.trim().toLowerCase(),
         guestAddress: guest.address?.trim() || null,
         requests: guest.requests?.trim() || null,
-        roomsPaise: price.roomsPaise,
-        taxBps: settings.taxBps,
-        taxPaise: price.taxPaise,
-        totalPaise: price.totalPaise,
+        ...quoteColumns(price),
         payPlan,
         payNowPaise,
         balancePaise: price.totalPaise,
         payToken: newPayToken(),
         holdExpiresAt,
-        lines: { create: price.lines.map((line) => ({ roomTypeId: line.roomTypeId, roomName: line.roomName, occupancy: line.occupancy, rooms: line.rooms, ratePaise: line.ratePaise, amountPaise: line.amountPaise })) },
+        lines: { create: quoteLines(price) },
+        extras: { create: quoteExtras(price) },
       });
     });
 
@@ -235,7 +276,12 @@ export const roomGuestService = {
       guestName: view.guestName,
       guestEmail: view.guestEmail,
       lines: view.lines,
+      assignedRooms: view.assignedRooms,
       roomsPaise: view.roomsPaise,
+      extras: view.extras,
+      extrasPaise: view.extrasPaise,
+      discountPaise: view.discountPaise,
+      promotionName: view.promotionName,
       taxBps: view.taxBps,
       taxPaise: view.taxPaise,
       totalPaise: view.totalPaise,
@@ -243,6 +289,7 @@ export const roomGuestService = {
       paidPaise: view.paidPaise,
       balancePaise: view.balancePaise,
       payLink: view.payLink,
+      receiptLink: view.receiptLink,
       checkInTime: settings.checkInTime,
       checkOutTime: settings.checkOutTime,
       message,

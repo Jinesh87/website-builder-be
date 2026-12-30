@@ -7,7 +7,8 @@ import { prisma } from "../../../config/prisma.js";
 import type { Prisma } from "../../../generated/prisma/client.js";
 import type { RoomBookingView, TodayCounts } from "../types/room-booking.types.js";
 import { addDays, dayLabel, dayOf, todayInIndia } from "../utils/room-dates.js";
-import { lockBooking } from "./room-availability.js";
+import { lockBooking, lockRoomTypes } from "./room-availability.js";
+import { autoAssignRooms } from "./room-numbers.js";
 import { BOOKING_INCLUDE, bookingView } from "./room-views.js";
 
 /** Where clauses for the three "today" views. */
@@ -42,6 +43,10 @@ export const roomFrontDeskService = {
       if (today < booking.checkIn) throw new AppError(400, `Check-in opens on ${dayLabel(booking.checkIn)}. Edit the booking's dates if the guest came early.`, "ROOM_CHECK_IN_EARLY");
       if (today >= booking.checkOut) throw new AppError(400, "This stay has already ended. Edit the dates if the guest is staying on.", "ROOM_CHECK_IN_LATE");
       await tx.roomBooking.update({ where: { id: bookingId }, data: { status: "CHECKED_IN", checkedInAt: new Date() } });
+      // A guest walking in gets room numbers for any booked room that has none yet.
+      const lines = await tx.roomBookingLine.findMany({ where: { bookingId }, select: { roomTypeId: true } });
+      await lockRoomTypes(tx, lines.map((line) => line.roomTypeId));
+      await autoAssignRooms(tx, bookingId);
     });
     return readView(bookingId);
   },

@@ -1,3 +1,6 @@
+import type { AssignedRoom, RoomNumberInput, RoomNumberView } from "./room-numbers.types.js";
+import type { NightRate, StayQuote } from "./room-prices.types.js";
+
 export const ROOM_KINDS = ["AC", "NON_AC"] as const;
 export type RoomKind = (typeof ROOM_KINDS)[number];
 export const OCCUPANCIES = ["SINGLE", "DOUBLE"] as const;
@@ -33,7 +36,8 @@ export type RoomTypeInput = {
   description?: string | null;
   facilities: string[];
   images: string[];
-  roomCount: number;
+  /** The rooms by number; how many rooms the type has follows from them. */
+  rooms: RoomNumberInput[];
   singlePaise: number;
   doublePaise: number;
   maxChildren: number;
@@ -41,7 +45,7 @@ export type RoomTypeInput = {
   sortOrder?: number;
 };
 
-export type RoomTypeView = RoomTypeInput & { id: string; description: string | null; sortOrder: number };
+export type RoomTypeView = Omit<RoomTypeInput, "rooms"> & { id: string; description: string | null; sortOrder: number; roomCount: number; rooms: RoomNumberView[] };
 
 export type RoomSettingsView = {
   taxBps: number;
@@ -72,7 +76,12 @@ export type RoomOffer = {
   maxChildren: number;
   /** Rooms free on every night of the stay; null before the guest picks dates. */
   free: number | null;
+  /** One room for the whole stay at that occupancy (date prices included); null before dates are picked. */
+  stayPaise: { SINGLE: number; DOUBLE: number } | null;
 };
+
+/** An extra charge as guests see it. */
+export type GuestExtra = { id: string; name: string; description: string | null; pricePaise: number; per: string; optional: boolean };
 
 export type RoomAvailability = {
   checkIn: string | null;
@@ -85,13 +94,20 @@ export type RoomAvailability = {
   paymentMode: PaymentMode;
   advanceBps: number;
   rooms: RoomOffer[];
+  extras: GuestExtra[];
+  /** Some offer needs a code: the booking form shows a code box. */
+  hasCodes: boolean;
 };
 
 export type BookingLineInput = { roomTypeId: string; occupancy: Occupancy; rooms: number };
 
 export type GuestInput = { name: string; phone: string; email: string; address?: string | null; requests?: string | null };
 
-export type StartBookingInput = StayQuery & { lines: BookingLineInput[]; guest: GuestInput; payPlan?: PayPlan };
+/** extraIds: optional extras the guest ticked; code: an offer code they typed. */
+export type PriceChoices = { extraIds?: string[]; code?: string | null };
+export type StartBookingInput = StayQuery & PriceChoices & { lines: BookingLineInput[]; guest: GuestInput; payPlan?: PayPlan };
+export type QuoteRequest = StayQuery & PriceChoices & { lines: BookingLineInput[] };
+export type GuestQuote = StayQuote;
 
 export type BookingCheckout = {
   bookingId: string;
@@ -133,7 +149,18 @@ export type RoomRefundView = {
   processedAt: string | null;
 };
 
-export type BookingLineView = { roomTypeId: string; roomName: string; occupancy: Occupancy; rooms: number; ratePaise: number; amountPaise: number };
+export type BookingLineView = {
+  roomTypeId: string;
+  roomName: string;
+  occupancy: Occupancy;
+  rooms: number;
+  /** Average per room per night; nightRates has each price when they differ. */
+  ratePaise: number;
+  amountPaise: number;
+  nightRates: NightRate[];
+};
+
+export type BookingExtraView = { extraId: string | null; name: string; per: string; pricePaise: number; units: number; amountPaise: number };
 
 export type RoomBookingView = {
   id: string;
@@ -153,7 +180,15 @@ export type RoomBookingView = {
   guestAddress: string | null;
   requests: string | null;
   lines: BookingLineView[];
+  /** Room numbers given to the booking, and how many of its rooms still have none. */
+  assignedRooms: AssignedRoom[];
+  roomsToAssign: number;
   roomsPaise: number;
+  extras: BookingExtraView[];
+  extrasPaise: number;
+  discountPaise: number;
+  promotionName: string | null;
+  promotionCode: string | null;
   taxBps: number;
   taxPaise: number;
   totalPaise: number;
@@ -173,6 +208,8 @@ export type RoomBookingView = {
   checkedOutAt: string | null;
   /** The guest's "pay balance" page while money is still due on a confirmed booking. */
   payLink: string | null;
+  /** The guest's receipt PDF; null until the booking is confirmed. */
+  receiptLink: string | null;
   razorpayPaymentId: string | null;
   paidAt: string | null;
   cancelledAt: string | null;
@@ -185,7 +222,7 @@ export type RoomBookingView = {
 /** What the guest sees after paying. */
 export type GuestConfirmation = Pick<
   RoomBookingView,
-  "reference" | "status" | "checkIn" | "checkOut" | "nights" | "adults" | "children" | "guestName" | "guestEmail" | "lines" | "roomsPaise" | "taxBps" | "taxPaise" | "totalPaise" | "payPlan" | "paidPaise" | "balancePaise" | "payLink"
+  "reference" | "status" | "checkIn" | "checkOut" | "nights" | "adults" | "children" | "guestName" | "guestEmail" | "lines" | "assignedRooms" | "roomsPaise" | "extras" | "extrasPaise" | "discountPaise" | "promotionName" | "taxBps" | "taxPaise" | "totalPaise" | "payPlan" | "paidPaise" | "balancePaise" | "payLink" | "receiptLink"
 > & { checkInTime: string; checkOutTime: string; message: string };
 
 export type BookingListQuery = {
@@ -193,6 +230,9 @@ export type BookingListQuery = {
   status?: RoomBookingStatus | "ACTIVE" | "BALANCE_DUE" | "REFUND_PENDING";
   /** Front desk views for today: arriving, leaving, or staying tonight. */
   today?: "ARRIVALS" | "DEPARTURES" | "IN_HOUSE";
+  /** Bookings with this room type, or that were given this room number. */
+  roomTypeId?: string;
+  roomId?: string;
   from?: string;
   to?: string;
   page?: number;
@@ -211,16 +251,24 @@ export type DeskPayment =
   | { mode: "LATER" };
 
 export type DeskGuestInput = { name: string; phone: string; email?: string | null; address?: string | null; requests?: string | null };
-export type DeskBookingInput = StayQuery & { lines: BookingLineInput[]; guest: DeskGuestInput; payment: DeskPayment; notifyGuest?: boolean };
+export type DeskBookingInput = StayQuery & PriceChoices & { lines: BookingLineInput[]; guest: DeskGuestInput; payment: DeskPayment; notifyGuest?: boolean };
 
 /** Edit: guest details always; dates and rooms only when given. */
 export type BookingEditInput = {
   guest?: DeskGuestInput;
-  stay?: StayQuery & { lines: BookingLineInput[] };
+  stay?: StayQuery & PriceChoices & { lines: BookingLineInput[] };
 };
 
 /** Rooms free for staff: like the guest search, but past the website's rules and ignoring one booking (when editing it). */
-export type DeskAvailability = { checkIn: string; checkOut: string; nights: number; taxBps: number; advanceBps: number; rooms: (RoomOffer & { roomCount: number })[] };
+export type DeskAvailability = {
+  checkIn: string;
+  checkOut: string;
+  nights: number;
+  taxBps: number;
+  advanceBps: number;
+  rooms: (RoomOffer & { roomCount: number })[];
+  extras: GuestExtra[];
+};
 
 export type HotelPaymentInput = { amountPaise: number; method: (typeof HOTEL_PAYMENT_METHODS)[number]; note?: string | null };
 
@@ -252,9 +300,21 @@ export type RoomCalendar = {
   types: { id: string; name: string; kind: RoomKind; roomCount: number; active: boolean; nights: CalendarNight[] }[];
 };
 
-export type RoomBlockInput = { roomTypeId: string; from: string; to: string; rooms: number; reason?: string | null };
+/** roomIds blocks those rooms by number (rooms then follows from them); without them a count is blocked. */
+export type RoomBlockInput = { roomTypeId: string; from: string; to: string; rooms?: number; roomIds?: string[]; reason?: string | null };
 /** to is the last blocked night (inclusive) as the hotel sees it. */
-export type RoomBlockView = { id: string; roomTypeId: string; roomName: string; from: string; to: string; rooms: number; reason: string | null; createdAt: string };
+export type RoomBlockView = {
+  id: string;
+  roomTypeId: string;
+  roomName: string;
+  from: string;
+  to: string;
+  rooms: number;
+  /** The blocked room numbers, when blocked by number. */
+  numbers: string[];
+  reason: string | null;
+  createdAt: string;
+};
 
 /** Who is in on one night: bookings (confirmed or held) and blocks. */
 export type NightDetail = {

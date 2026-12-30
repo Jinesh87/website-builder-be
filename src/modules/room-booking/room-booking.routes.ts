@@ -6,9 +6,18 @@ import { validate } from "../../common/middleware/validate.js";
 import { requireModule } from "../client-modules/services/require-module.js";
 import { roomAdminController as admin } from "./controllers/room-admin.controller.js";
 import { roomGuestController as guest } from "./controllers/room-guest.controller.js";
+import { roomNumbersController as numbers } from "./controllers/room-numbers.controller.js";
 import { roomPayController as pay } from "./controllers/room-pay.controller.js";
+import { roomPricesController as prices } from "./controllers/room-prices.controller.js";
 import { ROOMS_MODULE } from "./services/room-site.js";
 import {
+  roomAssignSchema,
+  roomDeskQuoteSchema,
+  roomExtraSchema,
+  roomPricingParamsSchema,
+  roomPromotionSchema,
+  roomQuoteSchema,
+  roomRateSchema,
   roomBalanceConfirmSchema,
   roomBlockParamsSchema,
   roomBlockSchema,
@@ -51,6 +60,7 @@ roomAdminRouter.post("/bookings", validate(roomDeskBookingSchema), admin.createB
 roomAdminRouter.get("/today", admin.today);
 roomAdminRouter.get("/desk-availability", validate(roomDeskAvailabilitySchema, "query"), admin.deskAvailability);
 roomAdminRouter.get("/bookings/:bookingId", validate(roomBookingParamsSchema, "params"), admin.booking);
+roomAdminRouter.get("/bookings/:bookingId/receipt", validate(roomBookingParamsSchema, "params"), rateLimit({ name: "rooms-receipt-staff", max: 30, windowSeconds: MINUTE }), admin.receipt);
 roomAdminRouter.post("/bookings/:bookingId/cancel", validate(roomBookingParamsSchema, "params"), validate(roomBookingCancelSchema), admin.cancel);
 roomAdminRouter.patch("/bookings/:bookingId", validate(roomBookingParamsSchema, "params"), validate(roomBookingEditSchema), admin.editBooking);
 roomAdminRouter.post("/bookings/:bookingId/refunds", validate(roomBookingParamsSchema, "params"), validate(roomRefundSchema), admin.refund);
@@ -65,12 +75,29 @@ roomAdminRouter.get("/calendar/night", validate(roomNightSchema, "query"), admin
 roomAdminRouter.get("/blocks", admin.blocks);
 roomAdminRouter.post("/blocks", validate(roomBlockSchema), admin.block);
 roomAdminRouter.delete("/blocks/:blockId", validate(roomBlockParamsSchema, "params"), admin.unblock);
+roomAdminRouter.get("/room-chart", validate(roomCalendarSchema, "query"), numbers.chart);
+roomAdminRouter.get("/bookings/:bookingId/rooms", validate(roomBookingParamsSchema, "params"), numbers.choices);
+roomAdminRouter.put("/bookings/:bookingId/rooms", validate(roomBookingParamsSchema, "params"), validate(roomAssignSchema), numbers.set);
+roomAdminRouter.post("/bookings/:bookingId/rooms/auto", validate(roomBookingParamsSchema, "params"), numbers.auto);
+roomAdminRouter.get("/pricing", prices.list);
+roomAdminRouter.post("/quote", validate(roomDeskQuoteSchema), prices.quote);
+const item = validate(roomPricingParamsSchema, "params");
+roomAdminRouter.post("/rates", validate(roomRateSchema), prices.saveRate);
+roomAdminRouter.put("/rates/:itemId", item, validate(roomRateSchema), prices.saveRate);
+roomAdminRouter.delete("/rates/:itemId", item, prices.removeRate);
+roomAdminRouter.post("/offers", validate(roomPromotionSchema), prices.savePromotion);
+roomAdminRouter.put("/offers/:itemId", item, validate(roomPromotionSchema), prices.savePromotion);
+roomAdminRouter.delete("/offers/:itemId", item, prices.removePromotion);
+roomAdminRouter.post("/extras", validate(roomExtraSchema), prices.saveExtra);
+roomAdminRouter.put("/extras/:itemId", item, validate(roomExtraSchema), prices.saveExtra);
+roomAdminRouter.delete("/extras/:itemId", item, prices.removeExtra);
 
 /** Live site: /api/shop/:websiteId/rooms — guests search, book and pay without an account. */
 export const roomGuestRouter = Router({ mergeParams: true });
 roomGuestRouter.use(validate(roomGuestParamsSchema.unknown(true), "params"));
 roomGuestRouter.get("/", rateLimit({ name: "rooms-catalog", max: 120, windowSeconds: MINUTE }), guest.catalog);
 roomGuestRouter.get("/availability", rateLimit({ name: "rooms-availability", max: 60, windowSeconds: MINUTE }), validate(roomStaySchema, "query"), guest.availability);
+roomGuestRouter.post("/quote", rateLimit({ name: "rooms-quote", max: 90, windowSeconds: MINUTE }), validate(roomQuoteSchema), guest.quote);
 // Each attempt holds rooms for a while, so starting is slowed down hard.
 roomGuestRouter.post("/bookings", rateLimit({ name: "rooms-book", max: 8, windowSeconds: 10 * MINUTE }), validate(roomStartSchema), guest.start);
 roomGuestRouter.post("/bookings/confirm", rateLimit({ name: "rooms-confirm", max: 30, windowSeconds: MINUTE }), validate(roomConfirmSchema), guest.confirm);
@@ -80,4 +107,6 @@ const payLimit = rateLimit({ name: "rooms-pay", max: 30, windowSeconds: MINUTE }
 roomGuestRouter.get("/pay/:token", payLimit, validate(roomPayTokenParamsSchema, "params"), pay.page);
 roomGuestRouter.get("/pay/:token/state", payLimit, validate(roomPayTokenParamsSchema, "params"), pay.state);
 roomGuestRouter.post("/pay/:token/start", payLimit, validate(roomPayTokenParamsSchema, "params"), pay.start);
+// Each receipt is printed by a browser, so downloads are slowed down.
+roomGuestRouter.get("/receipt/:token", rateLimit({ name: "rooms-receipt", max: 10, windowSeconds: MINUTE }), validate(roomPayTokenParamsSchema, "params"), pay.receipt);
 roomGuestRouter.post("/pay/:token/confirm", payLimit, validate(roomPayTokenParamsSchema, "params"), validate(roomBalanceConfirmSchema), pay.confirm);

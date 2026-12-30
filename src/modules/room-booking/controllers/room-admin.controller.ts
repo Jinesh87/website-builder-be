@@ -1,3 +1,5 @@
+import { roomReceiptService } from "../services/room-receipt.service.js";
+import { sendReceipt } from "./room-pay.controller.js";
 import type { Request, Response } from "express";
 import { prisma } from "../../../config/prisma.js";
 import { shopRazorpayAuth } from "../../shop/services/shop-razorpay-auth.js";
@@ -29,7 +31,7 @@ type BookingParams = SiteParams & { bookingId: string };
 type BlockParams = SiteParams & { blockId: string };
 type RefundParams = BookingParams & { refundId: string };
 
-async function siteFor(req: Request<SiteParams>): Promise<{ id: string; clientId: string }> {
+export async function siteFor(req: Request<SiteParams>): Promise<{ id: string; clientId: string }> {
   await websiteService.assertAccessible(req.params.id, req.user!);
   return prisma.website.findUniqueOrThrow({ where: { id: req.params.id }, select: { id: true, clientId: true } });
 }
@@ -64,6 +66,10 @@ export const roomAdminController = {
   booking: async (req: Request<BookingParams>, res: Response) => {
     const site = await siteFor(req);
     res.json({ booking: await roomBookingsAdminService.detail(site.id, req.params.bookingId) });
+  },
+  receipt: async (req: Request<BookingParams>, res: Response) => {
+    const site = await siteFor(req);
+    sendReceipt(res, await roomReceiptService.forStaff(site.id, req.params.bookingId));
   },
   cancel: async (req: Request<BookingParams>, res: Response) => {
     const site = await siteFor(req);

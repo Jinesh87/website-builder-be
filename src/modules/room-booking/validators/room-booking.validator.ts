@@ -1,5 +1,6 @@
 import Joi from "joi";
 import { BOOKING_STATUSES, HOTEL_PAYMENT_METHODS, OCCUPANCIES, PAY_PLANS, PAYMENT_MODES, ROOM_KINDS } from "../types/room-booking.types.js";
+import { EXTRA_UNITS, PROMOTION_KINDS } from "../types/room-prices.types.js";
 
 const RUPEE = 100;
 const MAX_RATE_PAISE = 10_000_000 * RUPEE;
@@ -8,6 +9,12 @@ const time = Joi.string().pattern(/^([01]\d|2[0-3]):[0-5]\d$/).messages({ "strin
 const guid = Joi.string().guid();
 const price = (label: string) =>
   Joi.number().integer().min(0).max(MAX_RATE_PAISE).required().messages({ "number.base": `Enter the ${label} price.`, "any.required": `Enter the ${label} price.`, "number.max": "That price is too large." });
+
+/** Optional extras ticked and an offer code typed, on every booking that is priced. */
+const priceChoices = {
+  extraIds: Joi.array().items(guid).max(50).default([]),
+  code: Joi.string().trim().max(30).allow("", null),
+};
 
 export const roomSiteParamsSchema = Joi.object({ id: guid.required() });
 export const roomTypeParamsSchema = Joi.object({ id: guid.required(), roomTypeId: guid.required() });
@@ -20,7 +27,12 @@ export const roomTypeSchema = Joi.object({
   description: Joi.string().trim().max(2000).allow("", null),
   facilities: Joi.array().items(Joi.string().trim().max(60)).max(30).default([]),
   images: Joi.array().items(Joi.string().trim().uri({ scheme: ["http", "https"] }).max(1000)).max(12).default([]).messages({ "array.max": "Add up to 12 photos." }),
-  roomCount: Joi.number().integer().min(1).max(1000).required().messages({ "number.min": "A room type needs at least one room.", "any.required": "Enter how many rooms of this type you have." }),
+  rooms: Joi.array()
+    .items(Joi.object({ id: guid, number: Joi.string().trim().min(1).max(20).required().messages({ "string.max": "A room number can be up to 20 characters." }) }))
+    .min(1)
+    .max(1000)
+    .required()
+    .messages({ "array.min": "Add at least one room number.", "any.required": "Add the room numbers." }),
   singlePaise: price("single"),
   doublePaise: price("double"),
   maxChildren: Joi.number().integer().min(0).max(10).default(2),
@@ -44,6 +56,8 @@ export const roomBookingListSchema = Joi.object({
   search: Joi.string().trim().max(120).allow(""),
   status: Joi.string().valid("ACTIVE", "BALANCE_DUE", "REFUND_PENDING", ...BOOKING_STATUSES),
   today: Joi.string().valid("ARRIVALS", "DEPARTURES", "IN_HOUSE"),
+  roomTypeId: guid,
+  roomId: guid,
   from: date,
   to: date,
   page: Joi.number().integer().min(1).max(10_000),
@@ -73,6 +87,7 @@ export const roomStartSchema = Joi.object({
     .required()
     .messages({ "array.min": "Choose at least one room." }),
   payPlan: Joi.string().valid(...PAY_PLANS),
+  ...priceChoices,
   guest: Joi.object({
     name: Joi.string().trim().min(2).max(120).required().messages({ "string.empty": "Enter your name.", "string.min": "Enter your name.", "any.required": "Enter your name." }),
     phone: Joi.string().trim().pattern(/^\+?[0-9][0-9 -]{6,18}$/).required().messages({ "string.pattern.base": "Enter a valid mobile number.", "string.empty": "Enter your mobile number.", "any.required": "Enter your mobile number." }),
@@ -113,7 +128,8 @@ export const roomBlockSchema = Joi.object({
   roomTypeId: guid.required().messages({ "any.required": "Choose the room type." }),
   from: date.required(),
   to: date.required(),
-  rooms: Joi.number().integer().min(1).max(1000).required().messages({ "number.min": "Block at least one room.", "any.required": "Enter how many rooms to block." }),
+  rooms: Joi.number().integer().min(1).max(1000).messages({ "number.min": "Block at least one room." }),
+  roomIds: Joi.array().items(guid).max(1000),
   reason: Joi.string().trim().max(200).allow("", null),
 });
 
@@ -146,6 +162,7 @@ export const roomDeskBookingSchema = Joi.object({
   checkOut: date.required(),
   ...guests,
   lines: lineList,
+  ...priceChoices,
   guest: deskGuest.required(),
   payment: Joi.alternatives()
     .try(
@@ -164,6 +181,54 @@ export const roomDeskBookingSchema = Joi.object({
 
 export const roomBookingEditSchema = Joi.object({
   guest: deskGuest,
-  stay: Joi.object({ checkIn: date.required(), checkOut: date.required(), ...guests, lines: lineList }),
+  stay: Joi.object({ checkIn: date.required(), checkOut: date.required(), ...guests, lines: lineList, extraIds: Joi.array().items(guid).max(50), code: priceChoices.code }),
   notifyGuest: Joi.boolean().default(false),
 }).or("guest", "stay");
+
+export const roomAssignSchema = Joi.object({ roomIds: Joi.array().items(guid).max(100).required() });
+
+export const roomQuoteSchema = Joi.object({ checkIn: date.required(), checkOut: date.required(), ...guests, lines: lineList, ...priceChoices });
+
+export const roomPricingParamsSchema = Joi.object({ id: guid.required(), itemId: guid.required() });
+
+const name = (what: string) => Joi.string().trim().min(1).max(120).required().messages({ "string.empty": `Enter a name for the ${what}.`, "any.required": `Enter a name for the ${what}.` });
+const typeIds = Joi.array().items(guid).max(50).default([]);
+
+export const roomRateSchema = Joi.object({
+  name: name("date price"),
+  roomTypeIds: typeIds,
+  from: date.required(),
+  to: date.required(),
+  weekdays: Joi.array().items(Joi.number().integer().min(0).max(6)).max(7).default([]),
+  singlePaise: price("single"),
+  doublePaise: price("double"),
+  active: Joi.boolean().default(true),
+});
+
+export const roomPromotionSchema = Joi.object({
+  name: name("offer"),
+  code: Joi.string()
+    .trim()
+    .pattern(/^[A-Za-z0-9_-]{3,30}$/)
+    .allow("", null)
+    .messages({ "string.pattern.base": "A code is 3 to 30 letters or numbers, no spaces." }),
+  kind: Joi.string().valid(...PROMOTION_KINDS).required(),
+  value: Joi.number().integer().min(1).max(MAX_RATE_PAISE).required().messages({ "number.min": "Enter the discount.", "any.required": "Enter the discount." }),
+  minNights: Joi.number().integer().min(1).max(365).default(1),
+  roomTypeIds: typeIds,
+  stayFrom: date.allow(null, ""),
+  stayTo: date.allow(null, ""),
+  maxUses: Joi.number().integer().min(1).max(1_000_000).allow(null).default(null),
+  active: Joi.boolean().default(true),
+});
+
+export const roomExtraSchema = Joi.object({
+  name: name("extra charge"),
+  description: Joi.string().trim().max(300).allow("", null),
+  pricePaise: Joi.number().integer().min(100).max(MAX_RATE_PAISE).required().messages({ "number.min": "Enter the price.", "any.required": "Enter the price." }),
+  per: Joi.string().valid(...EXTRA_UNITS).required(),
+  optional: Joi.boolean().default(true),
+  active: Joi.boolean().default(true),
+});
+
+export const roomDeskQuoteSchema = roomQuoteSchema.keys({ exceptBookingId: guid });

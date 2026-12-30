@@ -1,5 +1,8 @@
 import { env } from "../../../config/env.js";
-import type { RoomBooking, RoomBookingLine, RoomPayment, RoomRefund, RoomType } from "../../../generated/prisma/client.js";
+import { prisma } from "../../../config/prisma.js";
+import type { Room, RoomAssignment, RoomBooking, RoomBookingExtra, RoomBookingLine, RoomPayment, RoomRefund, RoomType } from "../../../generated/prisma/client.js";
+import type { NightRate } from "../types/room-prices.types.js";
+import type { AssignedRoom } from "../types/room-numbers.types.js";
 import {
   isStaying,
   type BookingLineView,
@@ -19,7 +22,7 @@ import {
 import { moneyOf } from "./room-money.js";
 import { dayString } from "../utils/room-dates.js";
 
-export function roomTypeView(row: RoomType): RoomTypeView {
+export function roomTypeView(row: RoomType & { rooms: Room[] }): RoomTypeView {
   return {
     id: row.id,
     name: row.name,
@@ -27,7 +30,8 @@ export function roomTypeView(row: RoomType): RoomTypeView {
     description: row.description,
     facilities: row.facilities,
     images: row.images,
-    roomCount: row.roomCount,
+    roomCount: row.rooms.length,
+    rooms: row.rooms.map((room) => ({ id: room.id, number: room.number })),
     singlePaise: row.singlePaise,
     doublePaise: row.doublePaise,
     maxChildren: row.maxChildren,
@@ -46,11 +50,24 @@ export function lineView(line: RoomBookingLine): BookingLineView {
     rooms: line.rooms,
     ratePaise: line.ratePaise,
     amountPaise: line.amountPaise,
+    // Bookings made before date prices: one price for every night.
+    nightRates: Array.isArray(line.nightRates) ? (line.nightRates as unknown as NightRate[]) : [{ ratePaise: line.ratePaise, nights: line.rooms ? Math.round(line.amountPaise / line.ratePaise / line.rooms) || 0 : 0 }],
   };
 }
 
 /** What every booking read loads: its rooms and its payments, oldest first. */
-export const BOOKING_INCLUDE = { lines: true, payments: { orderBy: { paidAt: "asc" } }, refunds: { orderBy: { createdAt: "asc" } } } as const;
+export const BOOKING_INCLUDE = {
+  lines: true,
+  payments: { orderBy: { paidAt: "asc" } },
+  refunds: { orderBy: { createdAt: "asc" } },
+  extras: true,
+  assignments: { include: { room: { select: { number: true, sortOrder: true } } }, orderBy: { number: "asc" } },
+} as const;
+
+type AssignmentRow = RoomAssignment & { room: { number: string; sortOrder: number } | null };
+
+/** Today's number of the room (it may have been renamed), else the number it had. */
+const assignedView = (row: AssignmentRow): AssignedRoom => ({ roomId: row.roomId, roomTypeId: row.roomTypeId, number: row.room?.number ?? row.number });
 
 export function refundView(row: RoomRefund): RoomRefundView {
   return {
@@ -89,8 +106,21 @@ export function paymentView(row: RoomPayment): RoomPaymentView {
 /** The guest's "pay balance" page (served by the API, so it works for any site). */
 export const payLinkOf = (websiteId: string, token: string) => `${env.API_PUBLIC_URL}/api/shop/${websiteId}/rooms/pay/${token}`;
 
-export function bookingView(row: RoomBooking & { lines: RoomBookingLine[]; payments?: RoomPayment[]; refunds?: RoomRefund[] }): RoomBookingView {
+/** Unpaid attempts that never went through have nothing to give a receipt for. */
+export const hasReceipt = (status: string): boolean => status !== "PAYMENT_PENDING" && status !== "EXPIRED";
+
+/** The guest's receipt PDF (the booking's secret pay token is the key). */
+export const receiptLinkOf = (websiteId: string, token: string) => `${env.API_PUBLIC_URL}/api/shop/${websiteId}/rooms/receipt/${token}`;
+
+export function bookingView(
+  row: RoomBooking & { lines: RoomBookingLine[]; payments?: RoomPayment[]; refunds?: RoomRefund[]; assignments?: AssignmentRow[]; extras?: RoomBookingExtra[] },
+): RoomBookingView {
   const refunds = row.refunds ?? [];
+  const assigned = [...(row.assignments ?? [])]
+    .sort((a, b) => (a.room?.sortOrder ?? 0) - (b.room?.sortOrder ?? 0) || assignedView(a).number.localeCompare(assignedView(b).number, undefined, { numeric: true }))
+    .map(assignedView);
+  const booked = row.lines.reduce((sum, line) => sum + line.rooms, 0);
+  const getsRooms = row.status === "CONFIRMED" || row.status === "CHECKED_IN";
   const money = moneyOf({ status: row.status, totalPaise: row.totalPaise, payments: row.payments ?? [], refunds });
   return {
     id: row.id,
@@ -109,7 +139,14 @@ export function bookingView(row: RoomBooking & { lines: RoomBookingLine[]; payme
     guestAddress: row.guestAddress,
     requests: row.requests,
     lines: row.lines.map(lineView),
+    assignedRooms: assigned,
+    roomsToAssign: getsRooms ? Math.max(0, booked - assigned.length) : 0,
     roomsPaise: row.roomsPaise,
+    extras: (row.extras ?? []).map((extra) => ({ extraId: extra.extraId, name: extra.name, per: extra.per, pricePaise: extra.pricePaise, units: extra.units, amountPaise: extra.amountPaise })),
+    extrasPaise: row.extrasPaise,
+    discountPaise: row.discountPaise,
+    promotionName: row.promotionName,
+    promotionCode: row.promotionCode,
     taxBps: row.taxBps,
     taxPaise: row.taxPaise,
     totalPaise: row.totalPaise,
@@ -125,6 +162,7 @@ export function bookingView(row: RoomBooking & { lines: RoomBookingLine[]; payme
     checkedInAt: row.checkedInAt?.toISOString() ?? null,
     checkedOutAt: row.checkedOutAt?.toISOString() ?? null,
     payLink: isStaying(row.status) && row.balancePaise > 0 && row.payToken ? payLinkOf(row.websiteId, row.payToken) : null,
+    receiptLink: hasReceipt(row.status) && row.payToken ? receiptLinkOf(row.websiteId, row.payToken) : null,
     razorpayPaymentId: row.razorpayPaymentId,
     paidAt: row.paidAt?.toISOString() ?? null,
     cancelledAt: row.cancelledAt?.toISOString() ?? null,
@@ -133,6 +171,11 @@ export function bookingView(row: RoomBooking & { lines: RoomBookingLine[]; payme
     staffNote: row.staffNote,
     createdAt: row.createdAt.toISOString(),
   };
+}
+
+/** One booking as the dashboard shows it. */
+export async function readBooking(bookingId: string): Promise<RoomBookingView> {
+  return bookingView(await prisma.roomBooking.findUniqueOrThrow({ where: { id: bookingId }, include: BOOKING_INCLUDE }));
 }
 
 /** ₹2,000 or ₹2,000.50. */

@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import { roomGuestService } from "../services/room-guest.service.js";
-import type { PaymentProof, StartBookingInput, StayQuery } from "../types/room-booking.types.js";
+import type { PaymentProof, QuoteRequest, StartBookingInput, StayQuery } from "../types/room-booking.types.js";
 
 type GuestParams = { websiteId: string };
 
@@ -13,6 +13,10 @@ export const roomGuestController = {
   availability: async (req: Request<GuestParams>, res: Response) => {
     res.setHeader("Cache-Control", "no-store");
     res.json(await roomGuestService.availability(req.params.websiteId, req.query as unknown as StayQuery));
+  },
+  quote: async (req: Request<GuestParams>, res: Response) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ quote: await roomGuestService.quote(req.params.websiteId, req.body as QuoteRequest) });
   },
   start: async (req: Request<GuestParams>, res: Response) => {
     res.json({ checkout: await roomGuestService.start(req.params.websiteId, req.body as StartBookingInput) });
