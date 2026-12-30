@@ -16,6 +16,7 @@ import {
   generateAiSuggestionSchema,
   generatePageSeoSchema,
   importHtmlWebsiteSchema,
+  mapLinkSchema,
   reviewPageSeoContentSchema,
   listTemplatesQuerySchema,
   listWebsitesQuerySchema,
@@ -125,6 +126,13 @@ websitesRouter.post(
   receiveImportFile,
   validate(importHtmlWebsiteSchema),
   websiteController.importHtml,
+);
+/** Editor map box: the full address behind a Google Maps "Share" link. */
+websitesRouter.post(
+  "/map-link",
+  rateLimit({ name: "website-map-link", max: 60, windowSeconds: 60 * 60, perUser: true }),
+  validate(mapLinkSchema),
+  websiteController.openMapLink,
 );
 websitesRouter.get("/:id", byId, websiteController.get);
 websitesRouter.get("/:id/generation", byId, websiteController.generationStatus);

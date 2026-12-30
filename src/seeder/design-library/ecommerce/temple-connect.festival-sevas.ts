@@ -1,6 +1,6 @@
 /**
  * Temple Connect: one "Festival sevas" product per starting festival, so each festival's Sponsor button opens
- * puts that sponsorship straight into the cart (Shop → Festivals → Sponsor product). One price, no star choice.
+ * a small name and star box, then puts that sponsorship into the cart (Shop → Festivals → Sponsor product). One price.
  */
 import type { TemplateSampleProduct } from "../templates.js";
 export type FestivalSeva = { festival: string; product: string; price: number; description: string };
