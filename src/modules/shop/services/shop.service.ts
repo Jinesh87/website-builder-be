@@ -11,6 +11,7 @@ import { scopeFor } from "../../websites/services/website.service.js";
 import { removeProduct } from "./shop-product-remove.js";
 import { purgeShopPages } from "./shop-cache.js";
 import { CATEGORY_SITE_ORDER, categoryDisplayData, toCategoryView } from "../utils/shop-category-display.js";
+import { startingStock } from "../utils/shop-starting-stock.js";
 import { NO_SALE, productSale, salePricePaise, type SalePricing } from "../../offers/offer-sale.js";
 import { effectiveGst, payableUnitPaise } from "../utils/shop-gst.js";
 import { effectiveReturnDays } from "../utils/shop-order-return.js";
@@ -471,7 +472,7 @@ export class ShopService {
   async createProduct(websiteId: string, input: ShopProductInput, actor: AuthUser): Promise<ShopProductView> {
     const website = await this.openShop(websiteId, actor);
     const categoryId = emptyToNull(input.categoryId ?? undefined);
-    if (categoryId) await this.findCategory(websiteId, categoryId);
+    const category = categoryId ? await this.findCategory(websiteId, categoryId) : null;
     const count = await prisma.product.count({ where: { websiteId } });
     if (count >= MAX_PRODUCTS) {
       throw new AppError(409, `A shop can have up to ${MAX_PRODUCTS} products.`, "PRODUCT_LIMIT");
@@ -504,7 +505,7 @@ export class ShopService {
           ...(input.diet !== undefined ? { diet: input.diet || null } : {}),
           optionSets: expanded.stored as Prisma.InputJsonValue,
           images: images as Prisma.InputJsonValue,
-          variants: { create: variantRows(expanded.variants) },
+          variants: { create: variantRows(expanded.variants, startingStock(category?.name)) },
         },
         include: productInclude,
       });
@@ -523,7 +524,7 @@ export class ShopService {
     await this.openShop(websiteId, actor);
     const current = await this.findProduct(websiteId, productId);
     const categoryId = emptyToNull(input.categoryId ?? undefined);
-    if (categoryId) await this.findCategory(websiteId, categoryId);
+    const category = categoryId ? await this.findCategory(websiteId, categoryId) : null;
     const expanded = expandOptionSets(input.optionSets);
     await assertBarcodesFree(websiteId, expanded.variants, productId);
     const images = await this.resolveImages(current.clientId, input.images ?? []);
@@ -578,7 +579,7 @@ export class ShopService {
           ...(input.priceMode !== undefined ? { priceMode: readPriceMode(input.priceMode) } : {}),
           optionSets: expanded.stored as Prisma.InputJsonValue,
           images: images as Prisma.InputJsonValue,
-          variants: { create: variantRows(expanded.variants, quantities) },
+          variants: { create: variantRows(expanded.variants, startingStock(category?.name), quantities) },
         },
         include: productInclude,
       });
@@ -779,6 +780,7 @@ export function expandOptionSets(sets: ShopOptionSetInput[]): { stored: ShopOpti
 
 function variantRows(
   variants: ExpandedVariant[],
+  newStock: number,
   quantities = new Map<string, number>(),
 ): Prisma.ProductVariantCreateWithoutProductInput[] {
   return variants.map((variant, index) => ({
@@ -788,7 +790,7 @@ function variantRows(
     barcode: variant.barcode,
     pricePaise: variant.pricePaise,
     costPaise: variant.costPaise,
-    quantity: quantities.get(variant.name.toLowerCase()) ?? 0,
+    quantity: quantities.get(variant.name.toLowerCase()) ?? newStock,
     images: variant.images as Prisma.InputJsonValue,
     sortOrder: index,
   }));
