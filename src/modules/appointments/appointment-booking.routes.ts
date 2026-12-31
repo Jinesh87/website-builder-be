@@ -22,6 +22,8 @@ import {
   siteBookingParamsSchema,
   siteParamsSchema,
 } from "./appointment-booking.validator.js";
+import { APPOINTMENT_RULES } from "../team/rules/booking-rules.js";
+import { staffGate } from "../team/staff-gate.js";
 
 type Handler = (req: Request, res: Response) => Promise<void>;
 const handle = (fn: Handler) => (req: Request, res: Response, next: NextFunction) => fn(req, res).catch(next);
@@ -89,7 +91,7 @@ siteAppointmentsRouter.post(
 
 /** Website owner: /api/websites/:id/appointments (bookings and rules; slots have their own router). */
 export const adminAppointmentsRouter = Router({ mergeParams: true });
-adminAppointmentsRouter.use(authenticate, authorize(UserRole.SUPER_ADMIN, UserRole.CLIENT, UserRole.PARTNER));
+adminAppointmentsRouter.use(authenticate, authorize(UserRole.SUPER_ADMIN, UserRole.CLIENT, UserRole.PARTNER, UserRole.STAFF), staffGate(APPOINTMENT_RULES));
 const websiteId = (req: Request) => String(req.params.id);
 
 adminAppointmentsRouter.get(

@@ -57,6 +57,8 @@ import {
   shopWebhookParamsSchema,
   shopWebsiteParamsSchema,
 } from "./validators/shop.validator.js";
+import { SALES_RULES } from "../team/rules/sales-rules.js";
+import { staffGate } from "../team/staff-gate.js";
 
 const shopRouter = Router({ mergeParams: true });
 
@@ -64,7 +66,8 @@ const websiteParams = validate(shopWebsiteParamsSchema, "params");
 
 shopRouter.use(
   authenticate,
-  authorize(UserRole.SUPER_ADMIN, UserRole.CLIENT, UserRole.PARTNER),
+  authorize(UserRole.SUPER_ADMIN, UserRole.CLIENT, UserRole.PARTNER, UserRole.STAFF),
+  staffGate(SALES_RULES),
 );
 
 shopRouter.get("/categories", websiteParams, shopController.listCategories);

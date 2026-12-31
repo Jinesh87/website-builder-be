@@ -1,3 +1,4 @@
+import { NO_ACCESS } from "../../../common/constants/staff-permissions.js";
 import { AppError } from "../../../common/errors/AppError.js";
 import type { AuthUser } from "../../../common/middleware/authenticate.js";
 import { prisma } from "../../../config/prisma.js";
@@ -6,11 +7,13 @@ import { dayText } from "../../accounts/utils/payment-methods.js";
 import { shopToday } from "../../shop/utils/shop-day.js";
 import type { ProjectDetail, ProjectDetailsInput, ProjectInput, ProjectPage } from "../types/project-run.types.js";
 import { moduleActive, moduleStateSelect } from "../../client-modules/utils/module-state.js";
+import { mayDo } from "../../team/services/staff-access.js";
+import { myStagesWhere } from "../utils/project-mine.js";
 import { projectRecords } from "../utils/project-records.js";
 import { projectInclude, toProjectDetail, toProjectRow } from "../utils/project-view.js";
 import { advanceProject } from "./project-advance.js";
 import { createProject } from "./project-create.js";
-import { checkDeadline, projectDetails } from "./project-details.js";
+import { checkDeadline, projectDetails, withoutMoney } from "./project-details.js";
 import { openProjects } from "./projects-access.js";
 
 const PAGE_SIZE = 20;
@@ -34,6 +37,8 @@ export class ProjectsService {
     const statuses = STATUSES[query.filter ?? "open"];
     const where: Prisma.ProjectWhereInput = {
       websiteId,
+      // Staff without "all projects" get the ones with a stage of theirs or their team's.
+      ...(mayDo(actor, "projects.view") ? {} : { stages: { some: myStagesWhere(actor) } }),
       ...(statuses ? { status: { in: statuses } } : {}),
       ...(search ? { OR: [{ name: contains }, { customerName: contains }, { customerPhone: contains }] } : {}),
     };
@@ -60,6 +65,10 @@ export class ProjectsService {
   /** Copies the stages, as set up for this job, into the project and starts the first ones. */
   async create(websiteId: string, input: ProjectInput, actor: AuthUser): Promise<ProjectDetail> {
     checkDeadline(input.deadline, input.startDate);
+    if (!mayDo(actor, "projects.money")) {
+      if (input.quotationId || input.orderId) throw NO_ACCESS();
+      input = { ...input, valuePaise: null, budgetPaise: null };
+    }
     return this.detail(websiteId, await createProject(websiteId, input, actor));
   }
 
@@ -68,7 +77,7 @@ export class ProjectsService {
     const project = await prisma.project.findFirst({ where: { id: projectId, websiteId }, select: { startDate: true } });
     if (!project) throw PROJECT_NOT_FOUND();
     checkDeadline(input.deadline, dayText(project.startDate));
-    await prisma.project.update({ where: { id: projectId }, data: projectDetails(input) });
+    await prisma.project.update({ where: { id: projectId }, data: mayDo(actor, "projects.money") ? projectDetails(input) : withoutMoney(projectDetails(input)) });
     return this.detail(websiteId, projectId);
   }
 

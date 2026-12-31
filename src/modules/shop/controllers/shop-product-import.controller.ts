@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { shopProductImportService } from "../services/shop-product-import.service.js";
+import { UserRole } from "../../../common/constants/roles.js";
 import { shopProductSeoAutoService, type AutoSeoStatus } from "../services/shop-product-seo-auto.service.js";
 
 type WebsiteParams = { id: string };
@@ -19,7 +20,8 @@ export class ShopProductImportController {
   apply = async (req: Request<WebsiteParams>, res: Response, next: NextFunction) => {
     try {
       const { productIds, ...result } = await shopProductImportService.apply(req.params.id, req.file, req.user!);
-      const wantsSeo = String((req.body as { aiSeo?: unknown } | undefined)?.aiSeo ?? "") === "true";
+      // AI spends the owner's connects, so staff imports never start it.
+      const wantsSeo = req.user!.role !== UserRole.STAFF && String((req.body as { aiSeo?: unknown } | undefined)?.aiSeo ?? "") === "true";
       let seo: AutoSeoStatus | null = null;
       let seoError: string | null = null;
       if (wantsSeo && result.applied) {

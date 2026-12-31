@@ -12,6 +12,8 @@ import { AppError } from "../../common/errors/AppError.js";
 import { sendTicketFile } from "../support/services/support-attachments.js";
 import { enquiryFiles } from "./enquiry-attachments.js";
 import type { EnquiryListQuery, EnquiryReplyInput, UpdateEnquiryInput } from "./website-enquiry.types.js";
+import { ENQUIRY_RULES } from "../team/rules/website-rules.js";
+import { staffGate } from "../team/staff-gate.js";
 
 type Handler = (req: Request, res: Response) => Promise<void>;
 const handle = (fn: Handler) => (req: Request, res: Response, next: NextFunction) => fn(req, res).catch(next);
@@ -28,7 +30,7 @@ async function siteFor(req: Request): Promise<string> {
 
 /** Website owner: /api/websites/:id/enquiries — messages from the website's contact forms. */
 const websiteEnquiriesRouter = Router({ mergeParams: true });
-websiteEnquiriesRouter.use(authenticate, authorize(UserRole.SUPER_ADMIN, UserRole.CLIENT, UserRole.PARTNER));
+websiteEnquiriesRouter.use(authenticate, authorize(UserRole.SUPER_ADMIN, UserRole.CLIENT, UserRole.PARTNER, UserRole.STAFF), staffGate(ENQUIRY_RULES));
 
 websiteEnquiriesRouter.get(
   "/",
@@ -118,7 +120,8 @@ export const websiteEnquiriesSummaryRouter = Router();
 websiteEnquiriesSummaryRouter.get(
   "/summary",
   authenticate,
-  authorize(UserRole.SUPER_ADMIN, UserRole.CLIENT, UserRole.PARTNER),
+  authorize(UserRole.SUPER_ADMIN, UserRole.CLIENT, UserRole.PARTNER, UserRole.STAFF),
+  staffGate(ENQUIRY_RULES),
   handle(async (req, res) => {
     res.json(await websiteEnquiryService.newCounts(scopeFor(req.user!)));
   }),

@@ -3,6 +3,7 @@
  * ticket or only the ones assigned to them (Team page). Nothing works while the Super Admin switch is off.
  */
 import { UserRole, UserStatus } from "../../../common/constants/roles.js";
+import { NO_ACCESS } from "../../../common/constants/staff-permissions.js";
 import { AppError } from "../../../common/errors/AppError.js";
 import type { AuthUser } from "../../../common/middleware/authenticate.js";
 import { prisma } from "../../../config/prisma.js";
@@ -24,12 +25,13 @@ export async function supportActor(user: AuthUser): Promise<SupportActor> {
       fullName: true,
       status: true,
       client: { select: { supportTicketsFeatureEnabled: true } },
-      staffMember: { select: { ticketAccess: true } },
+      staffMember: { select: { ticketAccess: true, permissions: true } },
     },
   });
   if (!row || row.status !== UserStatus.ACTIVE) throw new AppError(401, "Authentication required", "UNAUTHORIZED");
   if (!row.client?.supportTicketsFeatureEnabled) throw SUPPORT_OFF();
   const isOwner = user.role === UserRole.CLIENT;
+  if (!isOwner && !row.staffMember?.permissions.includes("support.tickets")) throw NO_ACCESS();
   return {
     userId: user.id,
     clientId: user.clientId,
@@ -60,7 +62,7 @@ export async function assignablePeople(clientId: string): Promise<{ id: string; 
   const rows = await prisma.user.findMany({
     where: {
       clientId,
-      role: { in: [UserRole.CLIENT, UserRole.STAFF] },
+      OR: [{ role: UserRole.CLIENT }, { role: UserRole.STAFF, staffMember: { permissions: { has: "support.tickets" } } }],
       status: { not: UserStatus.SUSPENDED },
     },
     select: { id: true, fullName: true, role: true },

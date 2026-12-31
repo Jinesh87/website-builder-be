@@ -4,7 +4,8 @@ import type { AuthUser } from "../../../common/middleware/authenticate.js";
 import { prisma } from "../../../config/prisma.js";
 import type { Prisma } from "../../../generated/prisma/client.js";
 import { dayDate } from "../../accounts/utils/payment-methods.js";
-import { mediaUrl } from "../../media/services/media.service.js";
+import type { DiskUpload } from "../../media/types/media.types.js";
+import { mediaService, mediaUrl } from "../../media/services/media.service.js";
 import type { ProjectDetail, StageAttachment, StageChangeInput, StageTask } from "../types/project-run.types.js";
 import { advanceProject } from "./project-advance.js";
 import { openProjects } from "./projects-access.js";
@@ -47,6 +48,15 @@ export class ProjectStagesService {
     const next = change.remove ? tasks.filter((task) => task.id !== taskId) : tasks.map((task) => (task.id === taskId ? { ...task, done: Boolean(change.done) } : task));
     await prisma.projectStage.update({ where: { id: stage.id }, data: { tasks: json(next) } });
     return done(ref);
+  }
+
+  /** Saves a new file in the client's library and adds it to the stage. Checked first, so a refused file isn't kept. */
+  async upload(ref: Ref, file: DiskUpload, actor: AuthUser): Promise<ProjectDetail> {
+    const { stage, attachments } = await openStage(ref, actor);
+    if (stage.files === "off") throw conflict("Files are turned off for this stage.", "FILES_OFF");
+    if (attachments.length >= 30) throw conflict("A stage can have up to 30 files.", "TOO_MANY_FILES");
+    const saved = await mediaService.uploadFromDisk(file, { websiteId: ref.websiteId }, actor, { office: true });
+    return this.attach(ref, saved.id, actor);
   }
 
   /** Adds a file from the media library (uploaded there first). */

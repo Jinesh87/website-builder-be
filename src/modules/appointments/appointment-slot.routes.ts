@@ -5,6 +5,8 @@ import { authenticate, authorize } from "../../common/middleware/authenticate.js
 import { validate } from "../../common/middleware/validate.js";
 import { appointmentSlotService, type CreateSlotsInput } from "./appointment-slot.service.js";
 import { createSlotsSchema, deleteSlotsSchema, listSlotsQuerySchema, slotParamsSchema, updateSlotSchema } from "./appointment-slot.validator.js";
+import { SLOT_RULES } from "../team/rules/booking-rules.js";
+import { staffGate } from "../team/staff-gate.js";
 
 type Handler = (req: Request, res: Response) => Promise<void>;
 const handle = (fn: Handler) => (req: Request, res: Response, next: NextFunction) => fn(req, res).catch(next);
@@ -13,7 +15,7 @@ const websiteParams = validate(Joi.object({ id: Joi.string().guid().required() }
 
 /** Website owner: /api/websites/:id/appointments/slots — the times visitors can book. */
 const appointmentSlotsRouter = Router({ mergeParams: true });
-appointmentSlotsRouter.use(authenticate, authorize(UserRole.SUPER_ADMIN, UserRole.CLIENT, UserRole.PARTNER));
+appointmentSlotsRouter.use(authenticate, authorize(UserRole.SUPER_ADMIN, UserRole.CLIENT, UserRole.PARTNER, UserRole.STAFF), staffGate(SLOT_RULES));
 
 appointmentSlotsRouter.get(
   "/",

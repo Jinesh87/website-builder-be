@@ -30,6 +30,14 @@ const details = {
   deadline: day.allow(null).default(null),
 };
 
+export const projectReportFileSchema = Joi.object({ id, format: Joi.string().valid("csv", "pdf").required() });
+/** Projects started between two days (each optional). */
+export const projectReportQuerySchema = Joi.object({
+  show: Joi.string().valid("all", "open", "completed").default("all"),
+  from: day.optional(),
+  to: day.optional(),
+});
+
 export const projectDetailsSchema = Joi.object(details);
 export const projectCreateSchema = Joi.object({
   ...details,

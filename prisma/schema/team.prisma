@@ -15,6 +15,10 @@ model StaffMember {
   ticketAccess StaffTicketAccess @default(ASSIGNED)
   /// Leads (CRM app): NONE, STAFF (only leads they own) or MANAGER (every lead; can assign and delete).
   crmAccess    StaffCrmAccess    @default(NONE)
+  /// What they may do, module by module, e.g. "projects.own" (see staff-permissions.ts). Nothing listed = nothing allowed.
+  permissions  String[]          @default([])
+  /// Their team or department, e.g. "Design": project stages given to that team are theirs too.
+  team         String?           @db.VarChar(60)
   createdAt    DateTime          @default(now()) @db.Timestamptz(6)
   updatedAt    DateTime          @updatedAt @db.Timestamptz(6)
 

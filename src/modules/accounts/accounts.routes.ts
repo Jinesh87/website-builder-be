@@ -23,6 +23,8 @@ import {
   purchaseReturnSchema,
   purchasesQuerySchema,
 } from "./validators/accounts.validator.js";
+import { ACCOUNTS_RULES } from "../team/rules/accounts-rules.js";
+import { staffGate } from "../team/staff-gate.js";
 
 const bySite = validate(accountsSiteParamsSchema, "params");
 const byRecord = validate(accountsRecordParamsSchema, "params");
@@ -31,7 +33,7 @@ const pdfLimit = rateLimit({ name: "accounts-invoice-pdf", max: 60, windowSecond
 
 /** Website owner: /api/websites/:id/accounts — invoices, items and purchases, with or without a shop. */
 export const accountsRouter = Router({ mergeParams: true });
-accountsRouter.use(authenticate, authorize(UserRole.SUPER_ADMIN, UserRole.CLIENT, UserRole.PARTNER));
+accountsRouter.use(authenticate, authorize(UserRole.SUPER_ADMIN, UserRole.CLIENT, UserRole.PARTNER, UserRole.STAFF), staffGate(ACCOUNTS_RULES));
 
 // Parts of Accounts the client can turn off under Apps.
 accountsRouter.use("/quotations", bySite, requireModule("accounts.quotations"));

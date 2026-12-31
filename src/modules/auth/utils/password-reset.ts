@@ -27,9 +27,17 @@ export async function createPasswordResetToken(
   return token;
 }
 
+/** Reads a value and deletes it in one step, so a link works once. GETDEL needs Redis 6.2; this works on older ones too. */
+async function readAndDelete(key: string): Promise<string | null> {
+  const results = await redis.multi().get(key).del(key).exec();
+  const [error, value] = results?.[0] ?? [];
+  if (error) throw error;
+  return (value as string | null | undefined) ?? null;
+}
+
 /** Invalidates the user's outstanding reset/invite link, if any. */
 export async function revokePasswordResetToken(userId: string): Promise<void> {
-  const tokenHash = await redis.getdel(userKey(userId));
+  const tokenHash = await readAndDelete(userKey(userId));
   if (tokenHash) await redis.del(tokenKey(tokenHash));
 }
 
@@ -39,7 +47,7 @@ export async function getPasswordResetUserId(token: string): Promise<string | nu
 
 export async function consumePasswordResetToken(token: string): Promise<string | null> {
   const tokenHash = sha256(token);
-  const userId = await redis.getdel(tokenKey(tokenHash));
+  const userId = await readAndDelete(tokenKey(tokenHash));
   if (userId) {
     await redis.del(userKey(userId));
   }

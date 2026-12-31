@@ -56,6 +56,7 @@ import productionRouter, { productionConnectRouter } from "./modules/production-
 import stockAlertsRouter from "./modules/shop-requests/stock-alerts.routes.js";
 import { loyaltyAdminRouter, loyaltyPublicRouter } from "./modules/shop-loyalty/shop-loyalty.routes.js";
 import { giftCardAdminRouter, giftCardShopRouter } from "./modules/shop-gift-cards/shop-gift-cards.routes.js";
+import { myWorkRouter } from "./modules/projects/my-work.routes.js";
 import { projectsRouter } from "./modules/projects/projects.routes.js";
 import { roomAdminRouter, roomGuestRouter } from "./modules/room-booking/room-booking.routes.js";
 import { accountsRouter } from "./modules/accounts/accounts.routes.js";
@@ -152,6 +153,7 @@ app.use("/api/account/email", clientEmailRouter);
 app.use("/api/account/modules", accountModulesRouter);
 app.use("/api/account/wallet", walletRouter);
 app.use("/api/account/team", teamRouter);
+app.use("/api/account/my-work", myWorkRouter);
 app.use("/api/admin/settings/payments", paymentSettingsRouter);
 app.use("/api/admin/settings/billing", billingSettingsRouter);
 app.use("/api/admin/settings/hosting", hostingSettingsRouter);

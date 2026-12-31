@@ -24,6 +24,8 @@ import {
   updateMediaSchema,
   uploadMediaSchema,
 } from "./validators/media.validator.js";
+import { MEDIA_RULES } from "../team/rules/website-rules.js";
+import { staffGate } from "../team/staff-gate.js";
 
 const tooLarge = (mb: number) => ({ message: `This file is too large. The limit is ${mb} MB.`, code: "FILE_TOO_LARGE" });
 // Library uploads go to a temp file: videos can be 50 MB, and several at once would fill the server's memory.
@@ -39,7 +41,7 @@ const byFolderId = validate(folderIdParamsSchema, "params");
 mediaRouter.get("/files/:id", byId, mediaController.serve);
 
 /** Shared by Super Admin and clients; the service limits clients to their own media. */
-mediaRouter.use(authenticate, authorize(UserRole.SUPER_ADMIN, UserRole.CLIENT, UserRole.PARTNER));
+mediaRouter.use(authenticate, authorize(UserRole.SUPER_ADMIN, UserRole.CLIENT, UserRole.PARTNER, UserRole.STAFF), staffGate(MEDIA_RULES));
 
 mediaRouter.get("/", validate(listMediaQuerySchema, "query"), mediaController.list);
 // Super Admin: each client's file count and storage, to open one client's library at a time.

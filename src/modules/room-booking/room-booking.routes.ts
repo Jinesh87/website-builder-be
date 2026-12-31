@@ -43,12 +43,14 @@ import {
   roomTypeParamsSchema,
   roomTypeSchema,
 } from "./validators/room-booking.validator.js";
+import { ROOM_RULES } from "../team/rules/booking-rules.js";
+import { staffGate } from "../team/staff-gate.js";
 
 const MINUTE = 60;
 
 /** Website owner: /api/websites/:id/rooms — Rooms page (room types, settings, bookings). */
 export const roomAdminRouter = Router({ mergeParams: true });
-roomAdminRouter.use(authenticate, authorize(UserRole.SUPER_ADMIN, UserRole.CLIENT, UserRole.PARTNER));
+roomAdminRouter.use(authenticate, authorize(UserRole.SUPER_ADMIN, UserRole.CLIENT, UserRole.PARTNER, UserRole.STAFF), staffGate(ROOM_RULES));
 roomAdminRouter.use(validate(roomSiteParamsSchema.unknown(true), "params"), requireModule(ROOMS_MODULE));
 roomAdminRouter.get("/", admin.overview);
 roomAdminRouter.post("/types", validate(roomTypeSchema), admin.createType);

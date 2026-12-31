@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { companyTeams } from "../services/team-names.service.js";
 import { teamService } from "../services/team.service.js";
 import type { AddStaffInput, UpdateStaffInput } from "../types/team.types.js";
 
@@ -9,7 +10,8 @@ const clientIdOf = (req: Request) => req.user!.clientId!;
 /** Client owner: the staff logins of their company. Errors reach the error handler (Express 5). */
 export class TeamController {
   list = async (req: Request, res: Response) => {
-    res.json({ members: await teamService.list(clientIdOf(req)) });
+    const [members, teams] = await Promise.all([teamService.list(clientIdOf(req)), companyTeams(clientIdOf(req))]);
+    res.json({ members, teams });
   };
 
   add = async (req: Request, res: Response) => {

@@ -11,7 +11,7 @@ export const projectWorkflowsController = {
     res.json({ workflows: await workflows.list(req.params.id, req.user!) });
   },
   people: async (req: Request<SiteParams>, res: Response) => {
-    res.json({ people: await workflows.people(req.params.id, req.user!) });
+    res.json(await workflows.people(req.params.id, req.user!));
   },
   get: async (req: Request<RecordParams>, res: Response) => {
     res.json({ workflow: await workflows.get(req.params.id, req.params.recordId, req.user!) });

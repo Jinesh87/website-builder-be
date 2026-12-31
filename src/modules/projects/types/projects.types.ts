@@ -48,4 +48,5 @@ export type WorkflowRow = {
 };
 
 /** Someone who can be made responsible for a stage: the owner or a staff login. */
-export type ProjectPerson = { id: string; fullName: string };
+/** canOpen: false for staff who weren't given access to Projects (Team page), so they can't see a stage given to them. */
+export type ProjectPerson = { id: string; fullName: string; canOpen: boolean };

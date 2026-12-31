@@ -19,6 +19,8 @@ import {
   type UpdateShopCouponInput,
 } from "../services/shop-coupon.service.js";
 import { shopPaymentService, type UpdateShopPaymentInput } from "../services/shop-payment.service.js";
+import { mayDo } from "../../team/services/staff-access.js";
+import { withoutCosts } from "../utils/product-costs.js";
 import { shopService } from "../services/shop.service.js";
 import { setCategoryGroupVisible } from "../services/shop-category-groups.service.js";
 import { listHomeProducts, saveHomeProducts } from "../services/shop-product-order.service.js";
@@ -96,7 +98,9 @@ export class ShopController {
 
   listProducts = async (req: Request<WebsiteParams>, res: Response, next: NextFunction) => {
     try {
-      res.json(await shopService.listProducts(req.params.id, req.query as unknown as ShopProductQuery, req.user!));
+      const page = await shopService.listProducts(req.params.id, req.query as unknown as ShopProductQuery, req.user!);
+      // The website editor shows products too, but only shop staff see what they cost.
+      res.json(mayDo(req.user!, "sales.view") ? page : { ...page, products: page.products.map(withoutCosts) });
     } catch (error) {
       next(error);
     }
