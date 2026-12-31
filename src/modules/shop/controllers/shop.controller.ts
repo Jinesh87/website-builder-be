@@ -21,6 +21,7 @@ import {
 import { shopPaymentService, type UpdateShopPaymentInput } from "../services/shop-payment.service.js";
 import { shopService } from "../services/shop.service.js";
 import { setCategoryGroupVisible } from "../services/shop-category-groups.service.js";
+import { listHomeProducts, saveHomeProducts } from "../services/shop-product-order.service.js";
 import type { ShopCategoryInput, ShopProductInput, ShopProductQuery } from "../types/shop.types.js";
 import type { ShopOrderEmailStatusLabel } from "../utils/shop-order-email-defaults.js";
 
@@ -62,6 +63,23 @@ export class ShopController {
     try {
       const { group, visible } = req.body as { group: string; visible: boolean };
       res.json(await setCategoryGroupVisible(req.params.id, group, visible, req.user!));
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  homeProducts = async (req: Request<WebsiteParams>, res: Response, next: NextFunction) => {
+    try {
+      res.json({ products: await listHomeProducts(req.params.id, req.user!) });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  saveHomeProducts = async (req: Request<WebsiteParams>, res: Response, next: NextFunction) => {
+    try {
+      const { productIds } = req.body as { productIds: string[] };
+      res.json({ products: await saveHomeProducts(req.params.id, productIds, req.user!) });
     } catch (error) {
       next(error);
     }
