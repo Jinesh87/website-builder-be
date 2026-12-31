@@ -2,6 +2,7 @@ import { AppError } from "../../../common/errors/AppError.js";
 import { prisma } from "../../../config/prisma.js";
 import { mediaUrl } from "../../media/services/media.service.js";
 import { CATEGORY_SITE_ORDER } from "../utils/shop-category-display.js";
+import { NOT_A_SPONSORSHIP } from "../utils/shop-sponsorships.js";
 
 export type PublicShopCategory = {
   name: string;
@@ -41,12 +42,12 @@ export async function listPublicCategories(websiteId: string): Promise<PublicSho
       note: true,
       imageMediaId: true,
       products: {
-        where: { listed: true },
+        where: { listed: true, ...NOT_A_SPONSORSHIP },
         orderBy: { createdAt: "asc" },
         select: { images: true },
         take: 5,
       },
-      _count: { select: { products: { where: { listed: true } } } },
+      _count: { select: { products: { where: { listed: true, ...NOT_A_SPONSORSHIP } } } },
     },
   });
   return categories.map((category) => ({

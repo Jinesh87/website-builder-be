@@ -1,5 +1,5 @@
-/** Temple sites: the category whose products are festival sponsorships (Shop → Festivals → Sponsor product). */
-const SPONSORSHIP_CATEGORY = "festival sevas";
+import { isSponsorshipCategory } from "./shop-sponsorships.js";
+
 const PLENTY = 9999;
 
 /**
@@ -7,5 +7,5 @@ const PLENTY = 9999;
  * sponsorship is not a thing that runs out, so a new one (or a new amount of one) can be sponsored right away.
  */
 export function startingStock(categoryName: string | null | undefined): number {
-  return categoryName?.trim().toLowerCase() === SPONSORSHIP_CATEGORY ? PLENTY : 0;
+  return isSponsorshipCategory(categoryName) ? PLENTY : 0;
 }
