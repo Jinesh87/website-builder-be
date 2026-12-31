@@ -73,6 +73,8 @@ model Product {
   optionSets  Json     @default("[]")
   /// Product photos, in display order. Each item is `{ mediaId, alt }`.
   images      Json     @default("[]")
+  /// Place among the poojas picked for the Home page (Shop → Products → Arrange order). Null = not picked: listed after them.
+  sortOrder   Int?
   createdAt   DateTime @default(now()) @db.Timestamptz(6)
   updatedAt   DateTime @updatedAt @db.Timestamptz(6)
 

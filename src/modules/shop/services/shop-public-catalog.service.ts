@@ -4,6 +4,7 @@ import type { PublicShopList, PublicShopListQuery, PublicShopProduct } from "../
 import { parseDeliverySlots, type DeliverySlotsConfig } from "../utils/shop-delivery-slots.js";
 import { liveSale, type SalePricing } from "../../offers/offer-sale.js";
 import { pagePublicCatalog, productInclude, toPublicProduct, type ProductRow } from "./shop.service.js";
+import { SITE_PRODUCT_ORDER } from "./shop-product-order.service.js";
 
 /** Shop-wide settings every public product needs (GST defaults, return window). */
 export type PublicShopSettings = {
@@ -92,7 +93,7 @@ export class ShopPublicCatalogService {
     row: { group?: string; categories?: string[]; ids?: string[] },
     limit: number,
     shop: PublicShopSettings,
-    /** "name" (default) A–Z; "added": by category order, then in the order the products were added. */
+    /** "name" (default) A–Z; "added": the owner's picks, then by category (SITE_PRODUCT_ORDER). */
     order: "name" | "added" = "name",
   ): Promise<PublicShopProduct[]> {
     const group = row.group?.trim() ?? "";
@@ -120,10 +121,7 @@ export class ShopPublicCatalogService {
             }),
       },
       include: productInclude,
-      orderBy:
-        order === "added"
-          ? [{ category: { sortOrder: "asc" } }, { createdAt: "asc" }, { id: "asc" }]
-          : [{ name: "asc" }, { id: "asc" }],
+      orderBy: order === "added" ? SITE_PRODUCT_ORDER : [{ name: "asc" }, { id: "asc" }],
       take: Math.min(Math.max(limit, 1), 60),
     });
     return rows.map((product) => toPublicProduct(product, shop));

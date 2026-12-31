@@ -20,6 +20,7 @@ import { shopDeliverySettingsSchema } from "./validators/shop-delivery.validator
 import {
   shopCategoryParamsSchema,
   shopCategoryGroupVisibilitySchema,
+  shopHomeProductsSchema,
   shopCategorySchema,
   shopCouponParamsSchema,
   shopCreateCouponSchema,
@@ -85,6 +86,11 @@ shopRouter.patch(
   validate(shopCategoryGroupVisibilitySchema),
   shopController.setCategoryGroupVisibility,
 );
+shopRouter
+  .route("/home-products")
+  .all(websiteParams)
+  .get(shopController.homeProducts)
+  .put(validate(shopHomeProductsSchema), shopController.saveHomeProducts);
 shopRouter.delete(
   "/categories/:categoryId",
   validate(shopCategoryParamsSchema, "params"),
