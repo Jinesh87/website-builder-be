@@ -426,6 +426,12 @@ function toDetail(website: WebsiteWithPages, billingEnabled = false, reminderDay
   };
 }
 
+/** What staff get of a website: no hosting, and its unpublished pages only if they may edit it. */
+function forStaff(detail: WebsiteDetail, actor: AuthUser): WebsiteDetail {
+  const mine = { ...detail, hostingAttention: null };
+  return actor.permissions?.has("website.edit") ? mine : { ...mine, draft: { ...detail.draft, pages: [] }, generation: null };
+}
+
 export function toGenerationView(generation: WebsiteGeneration): GenerationView {
   return {
     status: generation.status,
@@ -765,7 +771,11 @@ export class WebsiteService {
     ]);
 
     return {
-      items: websites.map((website) => toSummary(website, rules.enabled, rules.reminderDays)),
+      items: websites.map((website) => {
+        const summary = toSummary(website, rules.enabled, rules.reminderDays);
+        // Plan and hosting are between the owner and the platform.
+        return actor.role === UserRole.STAFF ? { ...summary, hostingAttention: null } : summary;
+      }),
       total,
       page: query.page,
       pageSize: query.pageSize,
@@ -778,7 +788,8 @@ export class WebsiteService {
       loadHostingRules(),
     ]);
     if (!website) throw NOT_FOUND();
-    return withAppReady(toDetail(website, rules.enabled, rules.reminderDays));
+    const detail = await withAppReady(toDetail(website, rules.enabled, rules.reminderDays));
+    return actor.role === UserRole.STAFF ? forStaff(detail, actor) : detail;
   }
 
   /** `templateStudio` puts the website in the internal Template Studio; only the admin template API sets it. */

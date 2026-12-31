@@ -2,6 +2,7 @@ import { prisma } from "../../../config/prisma.js";
 import type { Prisma } from "../../../generated/prisma/client.js";
 import type { PublicShopList, PublicShopListQuery, PublicShopProduct } from "../types/shop.types.js";
 import { parseDeliverySlots, type DeliverySlotsConfig } from "../utils/shop-delivery-slots.js";
+import { isSponsorshipCategory, NOT_A_SPONSORSHIP } from "../utils/shop-sponsorships.js";
 import { liveSale, type SalePricing } from "../../offers/offer-sale.js";
 import { pagePublicCatalog, productInclude, toPublicProduct, type ProductRow } from "./shop.service.js";
 import { SITE_PRODUCT_ORDER } from "./shop-product-order.service.js";
@@ -107,9 +108,12 @@ export class ShopPublicCatalogService {
       group.length > 0 &&
       (await prisma.shopCategory.count({ where: { websiteId, group: { equals: group, mode: "insensitive" } } })) > 0;
     if (!all && !grouped && names.length === 0 && ids.length === 0) return [];
+    // The Festivals page asks for the sponsorships by category (or product); no other list shows them.
+    const wantsSponsorships = ids.length > 0 || (!all && !grouped && names.some(isSponsorshipCategory));
     const rows = await prisma.product.findMany({
       where: {
         ...listedWhere(websiteId),
+        ...(wantsSponsorships ? {} : { AND: NOT_A_SPONSORSHIP }),
         ...(all
           ? {}
           : ids.length > 0
@@ -147,6 +151,7 @@ export class ShopPublicCatalogService {
     // (any variant matching keeps the product), and pagePublicCatalog then trims to exact cards.
     const where: Prisma.ProductWhereInput = {
       ...listedWhere(websiteId),
+      AND: NOT_A_SPONSORSHIP,
       ...(category || group
         ? {
             category: {
@@ -191,7 +196,7 @@ export class ShopPublicCatalogService {
         },
       }),
       prisma.shopCategory.findMany({
-        where: { websiteId, visible: true, products: { some: { listed: true } } },
+        where: { websiteId, visible: true, products: { some: { listed: true, ...NOT_A_SPONSORSHIP } } },
         orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
         select: { name: true, group: true, note: true },
       }),

@@ -1,10 +1,10 @@
 /**
- * A client owner's Team page: staff logins (role STAFF) that see only the support desk.
+ * A client owner's Team page: staff logins (role STAFF) that see only the modules the owner allows.
  * Disabling a staff member suspends the login and signs them out everywhere.
  */
-import { moduleActive, moduleStateSelect } from "../../client-modules/utils/module-state.js";
 import { randomUUID } from "node:crypto";
 import { UserRole, UserStatus } from "../../../common/constants/roles.js";
+import { cleanPermissions } from "../../../common/constants/staff-permissions.js";
 import { AppError } from "../../../common/errors/AppError.js";
 import { hashPassword } from "../../../common/utils/hash.js";
 import { logger } from "../../../config/logger.js";
@@ -24,7 +24,7 @@ const staffSelect = {
   status: true,
   lastSignedInAt: true,
   createdAt: true,
-  staffMember: { select: { ticketAccess: true, crmAccess: true } },
+  staffMember: { select: { ticketAccess: true, permissions: true, team: true, crmAccess: true } },
 } as const satisfies Prisma.UserSelect;
 
 type StaffRow = Prisma.UserGetPayload<{ select: typeof staffSelect }>;
@@ -44,21 +44,20 @@ function toView(row: StaffRow): StaffMemberView {
     phone: row.phone,
     ticketAccess: row.staffMember?.ticketAccess ?? "ASSIGNED",
     crmAccess: row.staffMember?.crmAccess ?? "NONE",
+    permissions: cleanPermissions(row.staffMember?.permissions ?? []),
+    team: row.staffMember?.team ?? null,
     status: statusOf(row),
     lastSignedInAt: row.lastSignedInAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
   };
 }
 
-async function assertFeatureOn(clientId: string): Promise<{ businessName: string }> {
+async function companyOf(clientId: string): Promise<{ businessName: string }> {
   const client = await prisma.client.findUnique({
     where: { id: clientId },
-    select: { businessName: true, supportTicketsFeatureEnabled: true, ...moduleStateSelect },
+    select: { businessName: true },
   });
-  // Staff work on support tickets and on leads (CRM app), so either one opens the Team page.
-  if (!client || (!client.supportTicketsFeatureEnabled && !moduleActive(client, "crm"))) {
-    throw new AppError(403, "Install Support tickets or CRM under Apps to add staff.", "SUPPORT_TICKETS_OFF");
-  }
+  if (!client) throw new AppError(404, "Company not found", "CLIENT_NOT_FOUND");
   return client;
 }
 
@@ -79,7 +78,7 @@ export const teamService = {
   },
 
   async add(clientId: string, input: AddStaffInput, actorId: string): Promise<{ member: StaffMemberView; inviteSent: boolean }> {
-    const client = await assertFeatureOn(clientId);
+    const client = await companyOf(clientId);
     const email = input.email.toLowerCase();
     if (await emailTaken(email)) {
       throw new AppError(409, "This email already has an account. Use a different email for this staff member.", "EMAIL_TAKEN");
@@ -94,7 +93,7 @@ export const teamService = {
         role: UserRole.STAFF,
         status: UserStatus.PENDING_VERIFICATION,
         clientId,
-        staffMember: { create: { clientId, ticketAccess: input.ticketAccess, crmAccess: input.crmAccess ?? "NONE" } },
+        staffMember: { create: { clientId, ticketAccess: input.ticketAccess, permissions: cleanPermissions(input.permissions), team: input.team?.trim() || null, crmAccess: input.crmAccess ?? "NONE" } },
       },
       select: staffSelect,
     });
@@ -110,8 +109,17 @@ export const teamService = {
       data: {
         ...(input.fullName !== undefined ? { fullName: input.fullName.trim() } : {}),
         ...(input.phone !== undefined ? { phone: input.phone.trim() || null } : {}),
-        ...(input.ticketAccess || input.crmAccess
-          ? { staffMember: { update: { ...(input.ticketAccess ? { ticketAccess: input.ticketAccess } : {}), ...(input.crmAccess ? { crmAccess: input.crmAccess } : {}) } } }
+        ...(input.ticketAccess || input.permissions || input.team !== undefined || input.crmAccess
+          ? {
+              staffMember: {
+                update: {
+                  ...(input.ticketAccess ? { ticketAccess: input.ticketAccess } : {}),
+                  ...(input.team !== undefined ? { team: input.team.trim() || null } : {}),
+                  ...(input.crmAccess ? { crmAccess: input.crmAccess } : {}),
+                  ...(input.permissions ? { permissions: cleanPermissions(input.permissions) } : {}),
+                },
+              },
+            }
           : {}),
       },
       select: staffSelect,
@@ -138,7 +146,7 @@ export const teamService = {
   },
 
   async resendInvite(clientId: string, userId: string): Promise<{ inviteSent: boolean }> {
-    const client = await assertFeatureOn(clientId);
+    const client = await companyOf(clientId);
     const row = await findStaff(clientId, userId);
     if (statusOf(row) !== "INVITED" || !row.email) {
       throw new AppError(400, "Only staff who haven't set their password yet can be sent a new invite.", "STAFF_NOT_INVITED");

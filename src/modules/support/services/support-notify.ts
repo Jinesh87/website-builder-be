@@ -86,11 +86,17 @@ async function companyRecipients(ticket: TicketMailInfo, event: CompanyEvent, ex
   if (assigneeOnly && !ticket.assigneeId) return [];
   const rows = await prisma.user.findMany({
     where: assigneeOnly
-      ? { id: ticket.assigneeId!, clientId: ticket.clientId, status: UserStatus.ACTIVE }
+      ? {
+          id: ticket.assigneeId!,
+          clientId: ticket.clientId,
+          status: UserStatus.ACTIVE,
+          // Not to staff who lost access to tickets since it was assigned.
+          NOT: { role: UserRole.STAFF, staffMember: { NOT: { permissions: { has: "support.tickets" } } } },
+        }
       : {
           clientId: ticket.clientId,
           status: UserStatus.ACTIVE,
-          OR: [{ role: { in: [UserRole.CLIENT] } }, { role: UserRole.STAFF, staffMember: { ticketAccess: "ALL" } }],
+          OR: [{ role: { in: [UserRole.CLIENT] } }, { role: UserRole.STAFF, staffMember: { ticketAccess: "ALL", permissions: { has: "support.tickets" } } }],
         },
     select: { id: true, email: true, fullName: true },
   });

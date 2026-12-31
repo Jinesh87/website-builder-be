@@ -1,7 +1,10 @@
+import { UserRole } from "../../../common/constants/roles.js";
+import { cleanPermissions } from "../../../common/constants/staff-permissions.js";
 import { AppError } from "../../../common/errors/AppError.js";
 import type { AuthUser } from "../../../common/middleware/authenticate.js";
 import { prisma } from "../../../config/prisma.js";
 import { Prisma } from "../../../generated/prisma/client.js";
+import { companyTeams } from "../../team/services/team-names.service.js";
 import type { ProjectPerson, WorkflowInput, WorkflowRow, WorkflowStage } from "../types/projects.types.js";
 import { billPercent, cleanStages, totalDays } from "../utils/workflow-stages.js";
 import { openProjects } from "./projects-access.js";
@@ -29,11 +32,16 @@ function toRow(workflow: Workflow): WorkflowRow {
 
 /** The client's own logins (owner and staff) that can be made responsible for a stage. */
 async function clientPeople(clientId: string): Promise<ProjectPerson[]> {
-  return prisma.user.findMany({
+  const rows = await prisma.user.findMany({
     where: { clientId, status: { not: "SUSPENDED" } },
-    select: { id: true, fullName: true },
+    select: { id: true, fullName: true, role: true, staffMember: { select: { permissions: true } } },
     orderBy: { fullName: "asc" },
   });
+  return rows.map(({ id, fullName, role, staffMember }) => ({
+    id,
+    fullName,
+    canOpen: role !== UserRole.STAFF || cleanPermissions(staffMember?.permissions ?? []).includes("projects.own"),
+  }));
 }
 
 async function toData(input: WorkflowInput, clientId: string) {
@@ -53,9 +61,10 @@ export class ProjectWorkflowsService {
     return rows.map(toRow);
   }
 
-  async people(websiteId: string, actor: AuthUser): Promise<ProjectPerson[]> {
-    const website = await openProjects(websiteId, actor);
-    return clientPeople(website.clientId);
+  async people(websiteId: string, actor: AuthUser): Promise<{ people: ProjectPerson[]; teams: string[] }> {
+    const { clientId } = await openProjects(websiteId, actor);
+    const [people, teams] = await Promise.all([clientPeople(clientId), companyTeams(clientId)]);
+    return { people, teams };
   }
 
   async get(websiteId: string, workflowId: string, actor: AuthUser): Promise<WorkflowRow> {

@@ -2,6 +2,7 @@ import { AppError } from "../../../common/errors/AppError.js";
 import type { AuthUser } from "../../../common/middleware/authenticate.js";
 import { prisma } from "../../../config/prisma.js";
 import type { Prisma } from "../../../generated/prisma/client.js";
+import { NOT_A_SPONSORSHIP } from "../utils/shop-sponsorships.js";
 import { openShopForAdmin } from "./shop-admin-access.js";
 import { purgeShopPages } from "./shop-cache.js";
 
@@ -42,7 +43,7 @@ export async function saveHomeProducts(websiteId: string, productIds: string[], 
 
 async function onSite(websiteId: string): Promise<HomeProduct[]> {
   const rows = await prisma.product.findMany({
-    where: { websiteId, isService: false, listed: true, category: { visible: true, group: { equals: HOME_GROUP, mode: "insensitive" } } },
+    where: { websiteId, isService: false, listed: true, ...NOT_A_SPONSORSHIP, category: { visible: true, group: { equals: HOME_GROUP, mode: "insensitive" } } },
     orderBy: SITE_PRODUCT_ORDER,
     select: { id: true, name: true, sortOrder: true, category: { select: { name: true } } },
   });

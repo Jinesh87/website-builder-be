@@ -97,20 +97,23 @@ tr { break-inside: avoid; }
 .note { margin-top: 5px; color: #6b7280; font-size: 10.5px; }
 `;
 
+/** Days and numbers such as P-12 stay on one line. */
+const ONE_LINE = /^(\d{4}-\d{2}-\d{2}|[A-Z]+-\d+)$/;
+
 /** The report as a printable A4 page. */
-export function accountsReportHtml(business: string, period: string, tables: ReportTable[]): string {
+export function accountsReportHtml(business: string, period: string, tables: ReportTable[], name = "Business report"): string {
   const cell = (value: Cell) =>
     typeof value === "object"
       ? `<td class="num">${value.paise < 0 ? "−" : ""}${esc(rupees(Math.abs(value.paise)))}</td>`
-      : `<td${typeof value === "number" ? ' class="num"' : ""}>${esc(value)}</td>`;
+      : `<td${typeof value === "number" ? ' class="num"' : ONE_LINE.test(value) ? ' style="white-space:nowrap"' : ""}>${esc(value)}</td>`;
   const sections = tables.map((table) => {
     const numeric = (index: number) => typeof table.rows[0]?.cells[index] !== "string";
     const head = table.columns.map((column, index) => `<th${numeric(index) ? ' class="num"' : ""}>${esc(column)}</th>`).join("");
     const rows = table.rows.map((row) => `<tr${row.strong ? ' class="strong"' : ""}>${row.cells.map(cell).join("")}</tr>`).join("");
     return `<section${table.rows.length > 15 ? ' class="long"' : ""}><h2>${esc(table.title)}</h2><table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>${table.note ? `<div class="note">${esc(table.note)}</div>` : ""}</section>`;
   });
-  return `<!doctype html><html><head><meta charset="utf-8"/><title>Business report ${esc(period)}</title><style>${STYLE}</style></head><body>
-  <div class="head"><div><h1>Business report</h1><div class="muted">${esc(business)}</div></div><div class="muted">${esc(period)}, India time</div></div>
+  return `<!doctype html><html><head><meta charset="utf-8"/><title>${esc(name)} ${esc(period)}</title><style>${STYLE}</style></head><body>
+  <div class="head"><div><h1>${esc(name)}</h1><div class="muted">${esc(business)}</div></div><div class="muted">${esc(period)}, India time</div></div>
   ${sections.join("\n")}
 </body></html>`;
 }

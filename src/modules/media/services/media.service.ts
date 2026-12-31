@@ -32,6 +32,7 @@ import { MEDIA_FONT_FILTER } from "../types/media.types.js";
 import { usedMediaIdsForClient } from "./media-usage.js";
 import { aiSettingsService } from "../../admin-settings/services/ai-settings.service.js";
 import { detectFile, detectFont, detectIcon, type DetectedFile } from "./file-signature.js";
+import { detectOffice, looksLikeOffice } from "./office-file.js";
 import { putMediaPayload, readHead, type MediaPayload } from "./media-payload.js";
 import { generateImageVariations } from "./openai-image-variations.client.js";
 
@@ -267,8 +268,10 @@ export class MediaService {
    * A library upload that arrived as a temp file. Videos are streamed from disk to storage; everything else
    * (images, PDFs, SVG) is small enough to read in and goes through upload() as before.
    */
-  async uploadFromDisk(file: DiskUpload, input: UploadMediaInput, actor: AuthUser): Promise<MediaFileView> {
-    const detected = detectFile(await readHead(file.path));
+  async uploadFromDisk(file: DiskUpload, input: UploadMediaInput, actor: AuthUser, options: { office?: boolean } = {}): Promise<MediaFileView> {
+    const head = await readHead(file.path);
+    if (options.office && looksLikeOffice(head)) return this.uploadOffice(file, input, actor);
+    const detected = detectFile(head);
     if (detected?.kind === MediaKind.VIDEO) return this.uploadDetected(file, detected, input, actor);
     const limit = detected ? MAX_BYTES_BY_KIND[detected.kind] : MAX_SVG_BYTES;
     // Don't read a big file in only to refuse it: same answers upload() would give.
@@ -281,6 +284,18 @@ export class MediaService {
       );
     }
     return this.upload({ buffer: await readFile(file.path), originalName: file.originalName, size: file.size }, input, actor);
+  }
+
+  /** Word and Excel, for a project's stage. The media library and websites don't take them. */
+  private async uploadOffice(file: DiskUpload, input: UploadMediaInput, actor: AuthUser): Promise<MediaFileView> {
+    if (file.size > MAX_BYTES_BY_KIND[MediaKind.DOCUMENT]) {
+      throw new AppError(413, `This file is too large. The limit is ${MAX_BYTES_BY_KIND[MediaKind.DOCUMENT] / MB} MB.`, "FILE_TOO_LARGE");
+    }
+    const buffer = await readFile(file.path);
+    const detected = detectOffice(buffer);
+    if (detected === "macros") throw new AppError(415, "This file has macros, which can carry viruses. Save it as a normal .docx or .xlsx file and try again.", "FILE_HAS_MACROS");
+    if (!detected) throw new AppError(415, "This file type isn't supported. Upload pictures, MP4 or WebM videos, PDF, Word or Excel files.", "UNSUPPORTED_FILE_TYPE");
+    return this.uploadDetected({ buffer, originalName: file.originalName, size: file.size }, detected, input, actor);
   }
 
   private async uploadDetected(file: MediaPayload, detected: DetectedFile, input: UploadMediaInput, actor: AuthUser): Promise<MediaFileView> {

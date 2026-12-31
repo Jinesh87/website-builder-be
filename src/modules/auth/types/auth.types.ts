@@ -1,3 +1,5 @@
+import type { StaffCrmAccess } from "../../../generated/prisma/enums.js";
+import type { StaffPermission } from "../../../common/constants/staff-permissions.js";
 import type { AuthTokens } from "../../../common/utils/cookies.js";
 import type { UserRole, UserStatus } from "../../../common/constants/roles.js";
 
@@ -12,6 +14,12 @@ export type PublicUser = {
   role: UserRole;
   status: UserStatus;
   emailVerified: boolean;
+  /** Staff only: what they may do, e.g. "projects.own". Empty for everyone else. */
+  permissions: StaffPermission[];
+  /** Staff only: their team or department. */
+  team: string | null;
+  /** Staff only: which leads (CRM app) they see. */
+  crmAccess: StaffCrmAccess;
   /** shopFeatureEnabled: the Super Admin turned the shop on for this client (shows the Shop menu). */
   /** posEnabled: at least one of the client's shops has the POS till on (shows POS in the Shop menu). */
   client: {

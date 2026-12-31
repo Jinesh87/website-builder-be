@@ -20,6 +20,8 @@ import {
   subscriberListQuerySchema,
   templateSchema,
 } from "./newsletter.validator.js";
+import { NEWSLETTER_RULES } from "../team/rules/booking-rules.js";
+import { staffGate } from "../team/staff-gate.js";
 
 type Handler = (req: Request, res: Response) => Promise<void>;
 const handle = (fn: Handler) => (req: Request, res: Response, next: NextFunction) => fn(req, res).catch(next);
@@ -43,7 +45,7 @@ async function siteFor(req: Request): Promise<{ id: string; clientId: string }> 
 
 /** Website owner: /api/websites/:id/newsletter — subscribers and newsletters of one website. */
 const newsletterRouter = Router({ mergeParams: true });
-newsletterRouter.use(authenticate, authorize(UserRole.SUPER_ADMIN, UserRole.CLIENT, UserRole.PARTNER));
+newsletterRouter.use(authenticate, authorize(UserRole.SUPER_ADMIN, UserRole.CLIENT, UserRole.PARTNER, UserRole.STAFF), staffGate(NEWSLETTER_RULES));
 
 newsletterRouter.get(
   "/",

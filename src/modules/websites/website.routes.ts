@@ -34,6 +34,8 @@ import {
   websiteVersionParamsSchema,
 } from "./validators/website.validator.js";
 import { rebuildImportedHtmlSchema } from "./validators/imported-html-code.validator.js";
+import { WEBSITE_RULES } from "../team/rules/website-rules.js";
+import { staffGate } from "../team/staff-gate.js";
 
 const IMPORT_MAX_BYTES = 50 * 1024 * 1024;
 
@@ -68,7 +70,8 @@ websitesRouter.get(
 
 websitesRouter.use(
   authenticate,
-  authorize(UserRole.SUPER_ADMIN, UserRole.CLIENT, UserRole.PARTNER),
+  authorize(UserRole.SUPER_ADMIN, UserRole.CLIENT, UserRole.PARTNER, UserRole.STAFF),
+  staffGate(WEBSITE_RULES),
 );
 
 /**

@@ -1,11 +1,16 @@
 import { Router } from "express";
 import { UserRole } from "../../common/constants/roles.js";
 import { authenticate, authorize } from "../../common/middleware/authenticate.js";
+import { rateLimit } from "../../common/middleware/rate-limit.js";
+import { receiveFile } from "../../common/middleware/receive-file.js";
 import { validate } from "../../common/middleware/validate.js";
 import { projectAccountsController as accounts } from "./controllers/project-accounts.controller.js";
+import { projectReportController as reports } from "./controllers/project-report.controller.js";
 import { projectStockController as stock } from "./controllers/project-stock.controller.js";
 import { projectsController as projects } from "./controllers/projects.controller.js";
 import { projectWorkflowsController as workflows } from "./controllers/project-workflows.controller.js";
+import { MAX_UPLOAD_BYTES } from "../media/services/media.service.js";
+import { projectStaffGate } from "./project-staff-gate.js";
 import { projectsRecordParamsSchema, projectsSiteParamsSchema, workflowSchema } from "./validators/project-workflows.validator.js";
 import {
   claimAddSchema,
@@ -14,6 +19,8 @@ import {
   fileParamsSchema,
   ordersQuerySchema,
   projectCreateSchema,
+  projectReportFileSchema,
+  projectReportQuerySchema,
   projectDetailsSchema,
   projectParamsSchema,
   projectsQuerySchema,
@@ -34,12 +41,21 @@ import {
   taskSetSchema,
 } from "./validators/projects.validator.js";
 
+const uploadLimit = rateLimit({ name: "project-upload", max: 200, windowSeconds: 60 * 60 });
+const fileLimit = rateLimit({ name: "project-report-file", max: 60, windowSeconds: 60 * 60 });
+const receiveUpload = receiveFile({
+  maxBytes: MAX_UPLOAD_BYTES,
+  tooLarge: (mb) => ({ message: `This file is too large. The limit is ${mb} MB.`, code: "FILE_TOO_LARGE" }),
+  toDisk: true,
+});
 const bySite = validate(projectsSiteParamsSchema, "params");
 const byRecord = validate(projectsRecordParamsSchema, "params");
 
 /** Website owner: /api/websites/:id/projects. Needs the Projects app (checked in the services). */
 export const projectsRouter = Router({ mergeParams: true });
-projectsRouter.use(authenticate, authorize(UserRole.SUPER_ADMIN, UserRole.CLIENT, UserRole.PARTNER));
+projectsRouter.use(authenticate, authorize(UserRole.SUPER_ADMIN, UserRole.CLIENT, UserRole.PARTNER, UserRole.STAFF));
+// Staff: only what the owner allowed them (project-staff-rules.ts).
+projectsRouter.use(projectStaffGate);
 
 projectsRouter.get("/people", bySite, workflows.people);
 projectsRouter.get("/workflows", bySite, workflows.list);
@@ -69,10 +85,15 @@ projectsRouter.post(`${stage}/tasks`, byStage, validate(taskAddSchema), projects
 projectsRouter.patch(`${stage}/tasks/:taskId`, byTask, validate(taskSetSchema), projects.setTask);
 projectsRouter.delete(`${stage}/tasks/:taskId`, byTask, projects.removeTask);
 projectsRouter.post(`${stage}/files`, byStage, validate(fileAddSchema), projects.attach);
+projectsRouter.post(`${stage}/upload`, uploadLimit, byStage, receiveUpload, projects.upload);
 projectsRouter.delete(`${stage}/files/:mediaId`, validate(fileParamsSchema, "params"), projects.detach);
 projectsRouter.post(`${stage}/complete`, byStage, projects.complete);
 projectsRouter.post(`${stage}/approve`, byStage, projects.approve);
 projectsRouter.post(`${stage}/send-back`, byStage, validate(sendBackSchema), projects.sendBack);
+
+// All projects together: figures on screen, and as a PDF or spreadsheet.
+projectsRouter.get("/report", bySite, validate(projectReportQuerySchema, "query"), reports.report);
+projectsRouter.get("/report/file/:format", validate(projectReportFileSchema, "params"), validate(projectReportQuerySchema, "query"), fileLimit, reports.file);
 
 // Accounts side: start from a quotation, bill stages, count purchases.
 projectsRouter.get("/quotations", bySite, accounts.quotations);

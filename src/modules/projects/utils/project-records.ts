@@ -27,6 +27,18 @@ export function orderMoney<T extends OrderMoney>(order: T): T {
   return { ...order, status: gone ? "CANCELLED" : order.status, accountsPaidPaise: order.paidAt && !gone ? order.totalPaise : 0 };
 }
 
+/** A project's money in five figures. Cancelled bills are left out. Used by the project page and the report, so they always agree. */
+export function recordTotals(bills: OrderMoney[], purchases: { totalPaise: number }[], stock: { quantity: number; costPaise: number | null }[]): ProjectRecords["totals"] {
+  const live = bills.filter((bill) => bill.status !== "CANCELLED");
+  return {
+    billedPaise: live.reduce((sum, bill) => sum + bill.totalPaise, 0),
+    receivedPaise: live.reduce((sum, bill) => sum + bill.accountsPaidPaise, 0),
+    duePaise: live.reduce((sum, bill) => sum + Math.max(0, invoiceDue(bill)), 0),
+    costPaise: purchases.reduce((sum, purchase) => sum + purchase.totalPaise, 0),
+    stockCostPaise: stock.reduce((sum, line) => sum + line.quantity * (line.costPaise ?? 0), 0),
+  };
+}
+
 /** The project's quotation, bills and purchases from Accounts. */
 export async function projectRecords(projectId: string, { accountsOn, shopOn }: { accountsOn: boolean; shopOn: boolean }): Promise<ProjectRecords> {
   const project = await prisma.project.findUniqueOrThrow({
@@ -57,7 +69,6 @@ export async function projectRecords(projectId: string, { accountsOn, shopOn }: 
     status: invoiceStatus(invoice),
     date: invoice.createdAt.toISOString(),
   }));
-  const live = links.map((link) => link.invoice).filter((invoice) => invoice.status !== "CANCELLED");
   const purchases = project.purchases.map(({ purchase }) => ({
     id: purchase.id,
     label: purchaseLabel(purchase.number),
@@ -84,12 +95,6 @@ export async function projectRecords(projectId: string, { accountsOn, shopOn }: 
     quotation: project.quotation ? { id: project.quotation.id, label: quotationLabel(project.quotation.number, project.quotation.revision), totalPaise: project.quotation.totalPaise } : null,
     invoices,
     purchases,
-    totals: {
-      billedPaise: live.reduce((sum, invoice) => sum + invoice.totalPaise, 0),
-      receivedPaise: live.reduce((sum, invoice) => sum + invoice.accountsPaidPaise, 0),
-      duePaise: live.reduce((sum, invoice) => sum + Math.max(0, invoiceDue(invoice)), 0),
-      costPaise: purchases.reduce((sum, purchase) => sum + purchase.totalPaise, 0),
-      stockCostPaise: stock.reduce((sum, line) => sum + line.quantity * (line.costPaise ?? 0), 0),
-    },
+    totals: recordTotals(links.map((link) => link.invoice), purchases, stock),
   };
 }

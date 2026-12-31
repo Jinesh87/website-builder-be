@@ -5,6 +5,8 @@ import { authenticate, authorize } from "../../common/middleware/authenticate.js
 import { validate } from "../../common/middleware/validate.js";
 import { offerService, type OfferInput, type OfferPreviewInput } from "./offer.service.js";
 import { createOfferSchema, offerParamsSchema, pauseOfferSchema, previewOfferSchema, updateOfferSchema } from "./offer.validator.js";
+import { OFFERS_RULES } from "../team/rules/sales-rules.js";
+import { staffGate } from "../team/staff-gate.js";
 
 type Handler = (req: Request, res: Response) => Promise<void>;
 const handle = (fn: Handler) => (req: Request, res: Response, next: NextFunction) => fn(req, res).catch(next);
@@ -14,7 +16,7 @@ const offerParams = validate(offerParamsSchema, "params");
 
 /** Website owner: /api/websites/:id/offers — offers that go live and come down on their own schedule. */
 const offersRouter = Router({ mergeParams: true });
-offersRouter.use(authenticate, authorize(UserRole.SUPER_ADMIN, UserRole.CLIENT, UserRole.PARTNER));
+offersRouter.use(authenticate, authorize(UserRole.SUPER_ADMIN, UserRole.CLIENT, UserRole.PARTNER, UserRole.STAFF), staffGate(OFFERS_RULES));
 
 offersRouter.get(
   "/",

@@ -1,7 +1,8 @@
 /**
- * Every hour: reminds the person responsible for a running stage when it is due soon or late (bell + email),
+ * Every hour: reminds the person or team responsible for a running stage when it is due soon or late (bell + email),
  * at most once a day per stage. The Redis lock keeps two API instances from sending twice.
  */
+import { UserStatus } from "../../common/constants/roles.js";
 import { env } from "../../config/env.js";
 import { logger } from "../../config/logger.js";
 import { prisma } from "../../config/prisma.js";
@@ -12,6 +13,7 @@ import { escapeHtml } from "../email/templates/email.templates.js";
 import { notificationService } from "../notifications/services/notification.service.js";
 import { dayDate } from "../accounts/utils/payment-methods.js";
 import { shopToday } from "../shop/utils/shop-day.js";
+import { remindWho, type TeamMember } from "./utils/project-mine.js";
 import { reminderFor, reminderText } from "./utils/project-reminders.js";
 import { projectCode } from "./utils/project-view.js";
 
@@ -20,6 +22,15 @@ const FIRST_RUN_DELAY_MS = 90 * 1000;
 const LOCK_KEY = "project-reminders:lock";
 const LOCK_TTL_MS = 50 * 60 * 1000;
 const BATCH = 300;
+
+/** The company's staff who can sign in and open Projects, with their teams. */
+async function teamMembers(clientId: string): Promise<TeamMember[]> {
+  const rows = await prisma.staffMember.findMany({
+    where: { clientId, team: { not: null }, permissions: { has: "projects.own" }, user: { status: UserStatus.ACTIVE } },
+    select: { team: true, user: { select: { email: true, fullName: true } } },
+  });
+  return rows.map(({ team, user }) => ({ team, ...user }));
+}
 
 /** Sends today's reminders; returns how many stages were reminded. */
 export async function sendProjectReminders(today = shopToday()): Promise<number> {
@@ -50,15 +61,15 @@ export async function sendProjectReminders(today = shopToday()): Promise<number>
     await notificationService
       .notifyClient(project.clientId, { kind: `project_${kind}`, title: text.title, body: who ? `${who}: ${text.body}` : text.body, link })
       .catch((error) => logger.warn({ err: error }, "Project reminder notice failed"));
-    const to = stage.owner?.email;
-    if (to) {
-      const url = `${env.FRONTEND_URL}${link}`;
+    const url = `${env.FRONTEND_URL}${link}`;
+    const members = stage.owner || !stage.ownerTeam ? [] : await teamMembers(project.clientId);
+    for (const { email: to, fullName } of remindWho(stage, members)) {
       await emailService
         .sendRendered({
           to,
           subject: text.title,
-          text: `Hi ${stage.owner!.fullName},\n\n${text.body}\n\n${url}\n\n${project.website.name}`,
-          html: `<p>Hi ${escapeHtml(stage.owner!.fullName)},</p><p>${escapeHtml(text.body)}</p><p><a href="${escapeHtml(url)}">Open the project</a></p><p style="color:#666">${escapeHtml(project.website.name)}</p>`,
+          text: `Hi ${fullName},\n\n${text.body}\n\n${url}\n\n${project.website.name}`,
+          html: `<p>Hi ${escapeHtml(fullName)},</p><p>${escapeHtml(text.body)}</p><p><a href="${escapeHtml(url)}">Open the project</a></p><p style="color:#666">${escapeHtml(project.website.name)}</p>`,
         })
         .catch((error) => logger.warn({ err: error }, "Project reminder email failed"));
     }

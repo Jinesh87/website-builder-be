@@ -14,7 +14,7 @@ export async function sendStaffInvite(staff: { id: string; email: string; fullNa
       subject: `${businessName} added you to their team`,
       heading: "You've been added to a team",
       lines: [
-        `${businessName} added you as a staff member, so you can answer their customers' support tickets.`,
+        `${businessName} added you as a staff member. You'll have your own login and see only the work they give you.`,
         `Set your password to sign in. This link works for ${INVITE_TOKEN_TTL_SECONDS / 3600} hours.`,
       ],
       actionLabel: "Set your password",

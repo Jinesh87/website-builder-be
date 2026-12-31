@@ -16,6 +16,11 @@ export const projectDetails = (input: ProjectDetailsInput) => ({
   deadline: input.deadline ? dayDate(input.deadline) : null,
 });
 
+/** For someone who can't see the money: the saved price and budget stay as they are. */
+export function withoutMoney({ valuePaise: _value, budgetPaise: _budget, ...rest }: ReturnType<typeof projectDetails>) {
+  return rest;
+}
+
 export function checkDeadline(deadline: string | null | undefined, startDate: string): void {
   if (deadline && deadline < startDate) throw new AppError(400, "The deadline is before the start date.", "DEADLINE_BEFORE_START");
 }

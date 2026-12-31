@@ -2,6 +2,8 @@ import { newAccountConsent, selfConsent } from "../../whatsapp/services/whatsapp
 import { randomUUID } from "node:crypto";
 import { AppError } from "../../../common/errors/AppError.js";
 import { ClientSource, UserRole, UserStatus } from "../../../common/constants/roles.js";
+import type { StaffCrmAccess } from "../../../generated/prisma/enums.js";
+import { cleanPermissions } from "../../../common/constants/staff-permissions.js";
 import type { AuthTokens } from "../../../common/utils/cookies.js";
 import { parseDurationMs } from "../../../common/utils/duration.js";
 import { activeModules, moduleActive, moduleStateSelect } from "../../client-modules/utils/module-state.js";
@@ -54,6 +56,7 @@ import {
 } from "../utils/verification-code.js";
 
 type UserWithClient = User & {
+  staffMember: { permissions: string[]; team: string | null; crmAccess: StaffCrmAccess } | null;
   client: { id: string; businessName: string; shopFeatureEnabled: boolean; supportTicketsFeatureEnabled: boolean; appointmentsFeatureEnabled: boolean; chatbotFeatureEnabled: boolean; newsletterFeatureEnabled: boolean; accountsFeatureEnabled: boolean; installedModules: string[]; blockedModules: string[]; grantedModules: string[]; websites: { id: string }[] } | null;
 };
 
@@ -72,6 +75,9 @@ const clientSelect = {
     websites: { where: { shopEnabled: true, shopPosEnabled: true }, select: { id: true }, take: 1 },
   },
 } as const;
+
+/** What a signed-in session shows: the company's modules and, for staff, what they may do. */
+const sessionInclude = { client: clientSelect, staffMember: { select: { permissions: true, team: true, crmAccess: true } } } as const;
 
 /** Compared against when the email is unknown so response time doesn't reveal which accounts exist. */
 const dummyPasswordHash = hashPassword(randomUUID());
@@ -94,6 +100,9 @@ function toPublicUser(user: UserWithClient): PublicUser {
     role: user.role,
     status: user.status,
     emailVerified: user.emailVerifiedAt !== null,
+    permissions: cleanPermissions(user.staffMember?.permissions ?? []),
+    team: user.staffMember?.team ?? null,
+    crmAccess: user.staffMember?.crmAccess ?? "NONE",
     client: user.client
       ? {
           id: user.client.id,
@@ -160,7 +169,7 @@ export class AuthService {
             create: { businessName: input.businessName.trim(), source: ClientSource.SELF_SIGNUP },
           },
         },
-        include: { client: clientSelect },
+        include: sessionInclude,
       });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
@@ -192,7 +201,7 @@ export class AuthService {
     const email = rawEmail.toLowerCase();
     const user = await prisma.user.findUnique({
       where: { id: (await loginUserIdByEmail(email)) ?? NO_USER_ID },
-      include: { client: clientSelect },
+      include: sessionInclude,
     });
 
     // Unknown or already-verified addresses get the same response, without sending anything.
@@ -213,7 +222,7 @@ export class AuthService {
     const email = rawEmail.toLowerCase();
     const user = await prisma.user.findUnique({
       where: { id: (await loginUserIdByEmail(email)) ?? NO_USER_ID },
-      include: { client: clientSelect },
+      include: sessionInclude,
     });
 
     if (!user) {
@@ -228,7 +237,7 @@ export class AuthService {
     const verified = await prisma.user.update({
       where: { id: user.id },
       data: { status: UserStatus.ACTIVE, emailVerifiedAt: new Date(), lastSignedInAt: new Date() },
-      include: { client: clientSelect },
+      include: sessionInclude,
     });
     logger.info({ userId: user.id }, "Email verified");
 
@@ -240,7 +249,7 @@ export class AuthService {
     const identifier = input.identifier.trim().toLowerCase();
     const user = await prisma.user.findUnique({
       where: await identifierWhere(identifier),
-      include: { client: clientSelect },
+      include: sessionInclude,
     });
     const lockKey = lockoutKey(user, identifier);
 
@@ -301,7 +310,7 @@ export class AuthService {
     const updated = await prisma.user.update({
       where: { id: existing.id },
       data: { lastSignedInAt: new Date() },
-      include: { client: clientSelect },
+      include: sessionInclude,
     });
     return this.createSession(updated, remember);
   }
@@ -330,7 +339,7 @@ export class AuthService {
 
     const user = await prisma.user.findUnique({
       where: { id: stored.userId },
-      include: { client: clientSelect },
+      include: sessionInclude,
     });
     if (!user || user.status !== UserStatus.ACTIVE) {
       await this.revokeAllSessions(stored.userId);
@@ -363,7 +372,7 @@ export class AuthService {
   }
 
   async me(userId: string): Promise<PublicUser> {
-    const user = await prisma.user.findUnique({ where: { id: userId }, include: { client: clientSelect } });
+    const user = await prisma.user.findUnique({ where: { id: userId }, include: sessionInclude });
     if (!user || user.status !== UserStatus.ACTIVE) {
       throw new AppError(401, "Authentication required", "UNAUTHORIZED");
     }
@@ -423,7 +432,7 @@ export class AuthService {
         lastSignedInAt: new Date(),
         ...(activating ? { status: UserStatus.ACTIVE, emailVerifiedAt: new Date() } : {}),
       },
-      include: { client: clientSelect },
+      include: sessionInclude,
     });
     await this.revokeAllSessions(user.id);
     await clearLoginLockout(userLockoutKey(user.id));
@@ -445,7 +454,7 @@ export class AuthService {
     const user = await prisma.user.update({
       where: { id: userId },
       data: { passwordHash: await hashPassword(input.newPassword) },
-      include: { client: clientSelect },
+      include: sessionInclude,
     });
     await this.revokeAllSessions(user.id);
     logger.info({ userId: user.id }, "Password changed");
@@ -470,7 +479,7 @@ export class AuthService {
     const user = await prisma.user.update({
       where: { id: userId },
       data: { phone, ...selfConsent(current, { phone, whatsappNotices: input.whatsappNotices }) },
-      include: { client: clientSelect },
+      include: sessionInclude,
     });
     return toPublicUser(user);
   }
@@ -535,7 +544,7 @@ export class AuthService {
       user = await prisma.user.update({
         where: { id: userId },
         data: { email, emailVerifiedAt: new Date() },
-        include: { client: clientSelect },
+        include: sessionInclude,
       });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
@@ -559,7 +568,7 @@ export class AuthService {
     const user = await prisma.user.update({
       where: { id: userId },
       data: { email: null, emailVerifiedAt: null },
-      include: { client: clientSelect },
+      include: sessionInclude,
     });
     await Promise.all([
       revokePasswordResetToken(userId),
@@ -638,7 +647,7 @@ export class AuthService {
       user = await prisma.user.update({
         where: { id: user.id },
         data: { clientId: newClient.id },
-        include: { client: clientSelect },
+        include: sessionInclude,
       });
     }
     const tokens = await this.issueTokens(user, remember);
