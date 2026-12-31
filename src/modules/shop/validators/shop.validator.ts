@@ -1,5 +1,6 @@
 import { PRICE_MODES } from "../utils/shop-price-request.js";
 import Joi from "joi";
+import { HOME_PRODUCTS_MAX } from "../services/shop-product-order.service.js";
 import { PAYMENT_LOG_KINDS } from "../utils/shop-payment-log.js";
 import { PRODUCT_DETAIL_LABEL_MAX, PRODUCT_DETAIL_VALUE_MAX, PRODUCT_DETAILS_MAX } from "../utils/product-details.js";
 import {
@@ -200,6 +201,11 @@ export const shopProductQuerySchema = Joi.object({
 export const shopCategoryParamsSchema = Joi.object({
   id: Joi.string().guid().required(),
   categoryId: Joi.string().guid().required(),
+});
+
+/** Shop → Products → Arrange order: the poojas on the Home page, first to last. */
+export const shopHomeProductsSchema = Joi.object({
+  productIds: Joi.array().items(Joi.string().guid()).unique().max(HOME_PRODUCTS_MAX).required(),
 });
 
 export const shopProductParamsSchema = Joi.object({
