@@ -19,19 +19,60 @@ export function isValidSignature(rawBody: Buffer, header: string | undefined, ap
 }
 
 type StatusUpdate = { id: string; status: string; errors?: { code?: number; title?: string; message?: string; error_data?: { details?: string } }[] };
-type InboundMessage = { from: string; type: string; text?: { body?: string }; button?: { text?: string } };
+type InboundMessage = {
+  id?: string;
+  from: string;
+  type: string;
+  text?: { body?: string };
+  button?: { text?: string };
+  interactive?: { button_reply?: { title?: string }; list_reply?: { title?: string } };
+  image?: { caption?: string };
+  video?: { caption?: string };
+  document?: { caption?: string; filename?: string };
+};
+type Contact = { wa_id?: string; profile?: { name?: string } };
 type WebhookPayload = {
   object?: string;
-  entry?: { changes?: { field?: string; value?: { statuses?: StatusUpdate[]; messages?: InboundMessage[] } }[] }[];
+  entry?: { changes?: { field?: string; value?: { statuses?: StatusUpdate[]; messages?: InboundMessage[]; contacts?: Contact[] } }[] }[];
 };
+
+/** A message someone sent to the business number (not an opt-out). */
+export type InboundWhatsApp = { waMessageId: string; from: string; name: string | null; text: string };
 
 export type ParsedWebhook = {
   statuses: { waMessageId: string; status: string; error: string | null }[];
   optOuts: string[];
+  inbound: InboundWhatsApp[];
 };
 
+const MEDIA_WORDS: Record<string, string> = {
+  image: "a photo",
+  video: "a video",
+  audio: "a voice message",
+  voice: "a voice message",
+  document: "a document",
+  sticker: "a sticker",
+  location: "a location",
+  contacts: "a contact",
+};
+
+/** What the message says, or "(Sent a photo)" and the like for media. */
+function messageText(message: InboundMessage): string {
+  const said =
+    message.text?.body ??
+    message.button?.text ??
+    message.interactive?.button_reply?.title ??
+    message.interactive?.list_reply?.title ??
+    message.image?.caption ??
+    message.video?.caption ??
+    message.document?.caption;
+  if (said?.trim()) return said.trim();
+  const media = MEDIA_WORDS[message.type];
+  return media ? `(Sent ${media}${message.document?.filename ? `: ${message.document.filename}` : ""})` : "(Sent a message)";
+}
+
 export function parseWebhook(payload: unknown): ParsedWebhook {
-  const parsed: ParsedWebhook = { statuses: [], optOuts: [] };
+  const parsed: ParsedWebhook = { statuses: [], optOuts: [], inbound: [] };
   const body = payload as WebhookPayload | null;
   if (body?.object !== "whatsapp_business_account") return parsed;
   for (const entry of body.entry ?? []) {
@@ -42,9 +83,16 @@ export function parseWebhook(payload: unknown): ParsedWebhook {
         const errorText = error ? [error.title ?? error.message, error.error_data?.details].filter(Boolean).join(": ") : null;
         parsed.statuses.push({ waMessageId: status.id, status: status.status, error: errorText || null });
       }
+      const names = new Map((change.value?.contacts ?? []).map((contact) => [contact.wa_id, contact.profile?.name?.trim() || null]));
       for (const message of change.value?.messages ?? []) {
         const text = (message.text?.body ?? message.button?.text ?? "").trim().toLowerCase();
-        if (OPT_OUT_WORDS.has(text)) parsed.optOuts.push(message.from);
+        if (OPT_OUT_WORDS.has(text)) {
+          parsed.optOuts.push(message.from);
+          continue;
+        }
+        if (message.id && message.from) {
+          parsed.inbound.push({ waMessageId: message.id, from: message.from, name: names.get(message.from) ?? null, text: messageText(message) });
+        }
       }
     }
   }

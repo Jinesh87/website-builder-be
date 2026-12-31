@@ -136,8 +136,10 @@ test("webhook payloads give statuses and STOP replies", () => {
               ],
               messages: [
                 { from: "919876543210", type: "text", text: { body: " STOP " } },
-                { from: "919876543211", type: "text", text: { body: "Thanks" } },
+                { id: "wamid.in1", from: "919876543211", type: "text", text: { body: "Thanks" } },
+                { id: "wamid.in2", from: "919876543212", type: "image", image: {} },
               ],
+              contacts: [{ wa_id: "919876543211", profile: { name: "Anu" } }],
             },
           },
         ],
@@ -149,7 +151,11 @@ test("webhook payloads give statuses and STOP replies", () => {
     { waMessageId: "wamid.2", status: "failed", error: "Message undeliverable: Not on WhatsApp" },
   ]);
   assert.deepEqual(parsed.optOuts, ["919876543210"]);
-  assert.deepEqual(parseWebhook({ object: "page" }), { statuses: [], optOuts: [] });
+  assert.deepEqual(parsed.inbound, [
+    { waMessageId: "wamid.in1", from: "919876543211", name: "Anu", text: "Thanks" },
+    { waMessageId: "wamid.in2", from: "919876543212", name: null, text: "(Sent a photo)" },
+  ]);
+  assert.deepEqual(parseWebhook({ object: "page" }), { statuses: [], optOuts: [], inbound: [] });
 });
 
 test("message statuses only move forward", () => {

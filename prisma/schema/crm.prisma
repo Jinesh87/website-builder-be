@@ -26,6 +26,8 @@ enum LeadOrigin {
   QUOTE_REQUEST
   PRICE_REQUEST
   MANUAL
+  /// A message to the shop's WhatsApp number.
+  WHATSAPP
 }
 
 enum LeadPriority {
@@ -38,4 +40,59 @@ enum StaffCrmAccess {
   NONE
   STAFF
   MANAGER
+}
+
+/// CRM: a planned next step on a lead ("call back Monday 10am"). Open until marked done; overdue once dueAt passes.
+model LeadFollowUp {
+  id          String    @id @default(uuid()) @db.Uuid
+  clientId    String    @db.Uuid
+  enquiryId   String    @db.Uuid
+  dueAt       DateTime  @db.Timestamptz(6)
+  note        String    @db.VarChar(500)
+  /// Who should do it; null if that person was removed.
+  assigneeId  String?   @db.Uuid
+  createdById String?   @db.Uuid
+  doneAt      DateTime? @db.Timestamptz(6)
+  /// What came of it, written when marking it done.
+  outcome     String?   @db.VarChar(1000)
+  /// When the "follow-up due" alert went out; cleared when it is moved or opened again.
+  remindedAt  DateTime? @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(6)
+
+  enquiry   WebsiteEnquiry @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+  assignee  User?          @relation("LeadFollowUpAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  createdBy User?          @relation("LeadFollowUpCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([clientId, doneAt, dueAt])
+  @@index([assigneeId, doneAt, dueAt])
+  @@index([enquiryId, doneAt])
+  @@index([doneAt, remindedAt, dueAt])
+  @@map("lead_follow_ups")
+}
+
+/// CRM: a sales team, e.g. "Interiors team". Leads can be given to a team; every member sees them.
+model CrmTeam {
+  id        String   @id @default(uuid()) @db.Uuid
+  clientId  String   @db.Uuid
+  name      String   @db.VarChar(80)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  client  Client           @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  members CrmTeamMember[]
+  leads   WebsiteEnquiry[]
+
+  @@unique([clientId, name])
+  @@map("crm_teams")
+}
+
+model CrmTeamMember {
+  teamId String @db.Uuid
+  userId String @db.Uuid
+
+  team CrmTeam @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([teamId, userId])
+  @@index([userId])
+  @@map("crm_team_members")
 }

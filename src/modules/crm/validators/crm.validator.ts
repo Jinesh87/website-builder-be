@@ -17,7 +17,9 @@ export const leadListSchema = Joi.object({
   origin: Joi.string().valid(...LEAD_ORIGINS),
   priority: Joi.string().valid(...LEAD_PRIORITIES),
   tag: Joi.string().trim().max(40),
+  followUp: Joi.string().valid("OVERDUE", "TODAY", "NONE"),
   owner: Joi.alternatives(guid, Joi.string().valid("me", "none")),
+  team: Joi.alternatives(guid, Joi.string().valid("none")),
   websiteId: guid,
   from: day,
   to: day,
@@ -40,6 +42,7 @@ export const leadCreateSchema = Joi.object({
   priority: Joi.string().valid(...LEAD_PRIORITIES),
   tags,
   ownerId: guid.allow(null),
+  teamId: guid.allow(null),
 }).or("email", "phone").messages({ "object.missing": "Add a phone number or an email so you can contact them." });
 
 export const leadUpdateSchema = Joi.object({
@@ -61,4 +64,38 @@ export const leadAssignSchema = Joi.object({ ownerId: guid.allow(null).required(
 export const leadActivitySchema = Joi.object({
   kind: Joi.string().valid(...LOGGED_KINDS).required(),
   body: Joi.string().trim().min(1).max(5000).required().messages({ "string.empty": "Write what happened first.", "any.required": "Write what happened first." }),
+});
+
+export const followUpParamsSchema = Joi.object({ followUpId: guid.required() });
+
+const dueAt = Joi.date().iso().messages({ "date.base": "Pick a date and time.", "date.format": "Pick a date and time." });
+const followUpNote = Joi.string().trim().min(1).max(500).messages({ "string.empty": "Write what to do.", "any.required": "Write what to do." });
+
+export const followUpCreateSchema = Joi.object({
+  dueAt: dueAt.required().messages({ "any.required": "Pick a date and time." }),
+  note: followUpNote.required(),
+  assigneeId: guid.allow(null),
+});
+
+export const followUpUpdateSchema = Joi.object({
+  dueAt,
+  note: followUpNote,
+  assigneeId: guid.allow(null),
+  done: Joi.boolean(),
+  outcome: text(1000),
+}).min(1);
+
+export const followUpRangeSchema = Joi.object({
+  from: day.required(),
+  to: day.required(),
+  assignee: Joi.alternatives(guid, Joi.string().valid("me")),
+});
+
+export const followUpDueSchema = Joi.object({ assignee: Joi.alternatives(guid, Joi.string().valid("me")) });
+
+export const leadTeamSchema = Joi.object({ teamId: guid.allow(null).required() });
+export const teamParamsSchema = Joi.object({ teamId: guid.required() });
+export const teamSchema = Joi.object({
+  name: Joi.string().trim().min(1).max(80).required().messages({ "string.empty": "Give the team a name.", "any.required": "Give the team a name." }),
+  memberIds: Joi.array().items(guid).max(200).default([]),
 });

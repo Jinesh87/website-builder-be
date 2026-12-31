@@ -5,15 +5,30 @@
 import { prisma } from "../../../config/prisma.js";
 import type { Prisma } from "../../../generated/prisma/client.js";
 import { enquiryFiles } from "../../website-enquiries/enquiry-attachments.js";
-import type { CrmActor, CrmMeta, LeadDetail, LeadListQuery, LeadListResult, LeadStage } from "../types/crm.types.js";
-import { LEAD_STAGES } from "../utils/lead-stage.js";
+import type { CrmActor, CrmMeta, LeadBoard, LeadDetail, LeadListQuery, LeadListResult, LeadStage } from "../types/crm.types.js";
+import { indiaDay, indiaTodayRange } from "../utils/india-day.js";
+import { LEAD_STAGES, OPEN_STAGES } from "../utils/lead-stage.js";
 import { LEAD_NOT_FOUND, leadPeople, visibleLeads } from "./crm-access.js";
+import { listTeams } from "./crm-teams.service.js";
+import { crmFollowUpsService } from "./crm-follow-ups.service.js";
 import { ACTIVITY_INCLUDE, LEAD_INCLUDE, leadActivityView, leadView } from "./crm-lead-view.js";
 
 const MAX_TAGS_LISTED = 200;
+/** Cards shown per Kanban column; the column header still shows the full count. */
+const BOARD_PER_STAGE = 30;
+const BOARD_STAGES: LeadStage[] = ["NEW", "CONTACTED", "QUALIFIED", "PROPOSAL_SENT", "NEGOTIATION", "ON_HOLD", "WON", "LOST"];
 
-/** Start of a day in India, as dates are picked there. */
-const indiaDay = (day: string, plusDays = 0) => new Date(new Date(`${day}T00:00:00+05:30`).getTime() + plusDays * 86_400_000);
+function followUpWhere(followUp: LeadListQuery["followUp"]): Prisma.WebsiteEnquiryWhereInput {
+  if (!followUp) return {};
+  const now = new Date();
+  if (followUp === "OVERDUE") return { followUps: { some: { doneAt: null, dueAt: { lt: now } } } };
+  if (followUp === "TODAY") {
+    const { start, end } = indiaTodayRange(now);
+    return { followUps: { some: { doneAt: null, dueAt: { gte: start, lt: end } } } };
+  }
+  return { stage: { in: OPEN_STAGES }, followUps: { none: { doneAt: null } } };
+}
+
 
 function searchWhere(search: string): Prisma.WebsiteEnquiryWhereInput {
   const number = search.match(/^ENQ-?(\d+)$/i) ?? search.match(/^(\d+)$/);
@@ -50,7 +65,9 @@ function filterWhere(actor: CrmActor, query: LeadListQuery): Prisma.WebsiteEnqui
       query.origin ? { origin: query.origin } : {},
       query.priority ? { priority: query.priority } : {},
       query.tag ? { tags: { has: query.tag } } : {},
+      followUpWhere(query.followUp),
       query.owner !== undefined && query.owner !== "" ? { ownerId: owner } : {},
+      query.team ? { teamId: query.team === "none" ? null : query.team } : {},
       query.from ? { createdAt: { gte: indiaDay(query.from) } } : {},
       query.to ? { createdAt: { lt: indiaDay(query.to, 1) } } : {},
       search ? searchWhere(search) : {},
@@ -76,11 +93,12 @@ function orderOf(sort: LeadListQuery["sort"]): Prisma.WebsiteEnquiryOrderByWithR
 
 export const crmLeadsService = {
   async meta(actor: CrmActor): Promise<CrmMeta> {
-    const [people, websites, tagRows] = await Promise.all([
+    const [people, websites, tagRows, teams] = await Promise.all([
       leadPeople(actor.clientId),
       prisma.website.findMany({ where: { clientId: actor.clientId }, select: { id: true, name: true }, orderBy: { createdAt: "asc" } }),
       prisma.$queryRaw<{ tag: string }[]>`
         SELECT DISTINCT unnest("tags") AS tag FROM "website_enquiries" WHERE "clientId" = ${actor.clientId}::uuid ORDER BY tag LIMIT ${MAX_TAGS_LISTED}`,
+      listTeams(actor.clientId),
     ]);
     return {
       role: actor.role,
@@ -88,13 +106,17 @@ export const crmLeadsService = {
       people,
       websites,
       tags: tagRows.map((row) => row.tag),
+      teams,
     };
   },
 
   async list(actor: CrmActor, query: LeadListQuery): Promise<LeadListResult> {
     const base = filterWhere(actor, query);
     const where: Prisma.WebsiteEnquiryWhereInput = { AND: [base, stageWhere(query.stage)] };
-    const [total, rows, grouped] = await Promise.all([
+    const now = new Date();
+    const today = indiaTodayRange(now);
+    const openFollowUps = { clientId: actor.clientId, enquiry: visibleLeads(actor), doneAt: null };
+    const [total, rows, grouped, overdue, dueToday] = await Promise.all([
       prisma.websiteEnquiry.count({ where }),
       prisma.websiteEnquiry.findMany({
         where,
@@ -104,13 +126,33 @@ export const crmLeadsService = {
         take: query.pageSize,
       }),
       prisma.websiteEnquiry.groupBy({ by: ["stage"], where: base, _count: { _all: true } }),
+      prisma.leadFollowUp.count({ where: { ...openFollowUps, dueAt: { lt: now } } }),
+      prisma.leadFollowUp.count({ where: { ...openFollowUps, dueAt: { gte: today.start, lt: today.end } } }),
     ]);
     const counts = Object.fromEntries([...LEAD_STAGES, "ALL"].map((stage) => [stage, 0])) as Record<LeadStage | "ALL", number>;
     for (const group of grouped) {
       counts[group.stage] = group._count._all;
       if (group.stage !== "SPAM") counts.ALL += group._count._all;
     }
-    return { items: rows.map(leadView), total, page: query.page, pageSize: query.pageSize, counts };
+    return { items: rows.map(leadView), total, page: query.page, pageSize: query.pageSize, counts, followUps: { overdue, today: dueToday } };
+  },
+
+  /** Kanban: each stage's newest-changed leads (Spam left out), with the same filters as the list. */
+  async board(actor: CrmActor, query: LeadListQuery): Promise<LeadBoard> {
+    const base = filterWhere(actor, query);
+    const [grouped, ...columns] = await Promise.all([
+      prisma.websiteEnquiry.groupBy({ by: ["stage"], where: base, _count: { _all: true } }),
+      ...BOARD_STAGES.map((stage) =>
+        prisma.websiteEnquiry.findMany({
+          where: { AND: [base, { stage }] },
+          include: LEAD_INCLUDE,
+          orderBy: [...orderOf(query.sort)],
+          take: BOARD_PER_STAGE,
+        }),
+      ),
+    ]);
+    const totals = new Map(grouped.map((group) => [group.stage, group._count._all]));
+    return { columns: BOARD_STAGES.map((stage, index) => ({ stage, total: totals.get(stage) ?? 0, items: columns[index].map(leadView) })) };
   },
 
   /** Opening a lead marks it read. */
@@ -122,6 +164,7 @@ export const crmLeadsService = {
     if (!row) throw LEAD_NOT_FOUND();
     if (!row.readAt) await prisma.websiteEnquiry.update({ where: { id }, data: { readAt: new Date(), updatedAt: row.updatedAt } });
     const { activity, ...lead } = row;
-    return { lead: { ...leadView(lead), read: true }, activity: activity.map(leadActivityView), files: await enquiryFiles(id) };
+    const [files, followUps] = await Promise.all([enquiryFiles(id), crmFollowUpsService.forLead(id)]);
+    return { lead: { ...leadView(lead), read: true }, activity: activity.map(leadActivityView), files, followUps };
   },
 };

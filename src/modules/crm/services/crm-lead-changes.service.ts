@@ -10,8 +10,9 @@ import { websiteEnquiryService } from "../../website-enquiries/website-enquiry.s
 import type { EnquiryReplyInput } from "../../website-enquiries/website-enquiry.types.js";
 import type { ActivityInput, CrmActor, LeadInput, LeadUpdate, LeadView } from "../types/crm.types.js";
 import { statusForStage } from "../utils/lead-stage.js";
-import { assertCompanyWebsite, assertLeadPerson, assertManager, LEAD_NOT_FOUND, visibleLeads } from "./crm-access.js";
+import { assertCompanyTeam, assertCompanyWebsite, assertLeadPerson, assertManager, findLead } from "./crm-access.js";
 import { LEAD_INCLUDE, leadView } from "./crm-lead-view.js";
+import { notifyLeadGiven, notifyTeamGiven } from "./crm-notify.js";
 
 const NUMBER_RETRIES = 5;
 
@@ -41,12 +42,6 @@ export function cleanTags(tags: string[] | undefined): string[] {
   return [...seen.values()].slice(0, 20);
 }
 
-async function findLead(actor: CrmActor, id: string) {
-  const row = await prisma.websiteEnquiry.findFirst({ where: { AND: [{ id }, visibleLeads(actor)] } });
-  if (!row) throw LEAD_NOT_FOUND();
-  return row;
-}
-
 async function readLead(id: string): Promise<LeadView> {
   return leadView(await prisma.websiteEnquiry.findUniqueOrThrow({ where: { id }, include: LEAD_INCLUDE }));
 }
@@ -59,6 +54,7 @@ export const crmLeadChangesService = {
     await assertCompanyWebsite(actor.clientId, input.websiteId);
     const ownerId = actor.role === "STAFF" ? actor.userId : (input.ownerId ?? null);
     const ownerName = !ownerId ? null : ownerId === actor.userId ? actor.fullName : (await assertLeadPerson(actor.clientId, ownerId)).fullName;
+    const team = actor.role !== "STAFF" && input.teamId ? await assertCompanyTeam(actor.clientId, input.teamId) : null;
     const now = new Date();
     const data = {
       websiteId: input.websiteId,
@@ -75,6 +71,7 @@ export const crmLeadChangesService = {
       priority: input.priority ?? "MEDIUM",
       tags: cleanTags(input.tags),
       ownerId,
+      teamId: team?.id ?? null,
       createdById: actor.userId,
       // Added by hand: nothing to email, and the person adding it has seen it.
       emailStatus: "SKIPPED" as const,
@@ -83,6 +80,7 @@ export const crmLeadChangesService = {
         create: [
           { kind: "CREATED" as const, body: `Added by hand (${input.source.toLowerCase().replace("_", " ")}).`, actorId: actor.userId },
           ...(ownerId ? [{ kind: "ASSIGNED" as const, body: `Given to ${ownerName}.`, meta: { from: null, to: ownerId }, actorId: actor.userId }] : []),
+          ...(team ? [{ kind: "ASSIGNED" as const, body: `Given to team ${team.name}.`, meta: { team: team.id }, actorId: actor.userId }] : []),
         ],
       },
     };
@@ -91,6 +89,8 @@ export const crmLeadChangesService = {
       try {
         const row = await prisma.websiteEnquiry.create({ data: { ...data, enquiryNumber: (_max.enquiryNumber ?? 0) + 1 }, include: LEAD_INCLUDE });
         logger.info({ clientId: actor.clientId, leadId: row.id, actorId: actor.userId }, "Lead added by hand");
+        notifyLeadGiven(actor, ownerId, row);
+        if (!ownerId) notifyTeamGiven(actor, team, row);
         return leadView(row);
       } catch (error) {
         if (!isNumberClash(error) || attempt >= NUMBER_RETRIES) throw error;
@@ -155,6 +155,10 @@ export const crmLeadChangesService = {
     if (existing.ownerId === ownerId) return readLead(id);
     const person = ownerId ? await assertLeadPerson(actor.clientId, ownerId) : null;
     const from = existing.ownerId ? await prisma.user.findUnique({ where: { id: existing.ownerId }, select: { fullName: true } }) : null;
+    // Open follow-ups the old owner had on this lead go with it to the new owner.
+    if (existing.ownerId && ownerId) {
+      await prisma.leadFollowUp.updateMany({ where: { enquiryId: id, doneAt: null, assigneeId: existing.ownerId }, data: { assigneeId: ownerId } });
+    }
     await prisma.websiteEnquiry.update({
       where: { id },
       data: {
@@ -167,6 +171,59 @@ export const crmLeadChangesService = {
             actorId: actor.userId,
           },
         },
+      },
+    });
+    notifyLeadGiven(actor, ownerId, existing);
+    return readLead(id);
+  },
+
+  /** Managers give a lead to a sales team, or take it off the team (null). Its members hear about it. */
+  async setTeam(actor: CrmActor, id: string, teamId: string | null): Promise<LeadView> {
+    assertManager(actor, "give leads to teams");
+    const existing = await findLead(actor, id);
+    if (existing.teamId === teamId) return readLead(id);
+    const team = teamId ? await assertCompanyTeam(actor.clientId, teamId) : null;
+    const from = existing.teamId ? await prisma.crmTeam.findUnique({ where: { id: existing.teamId }, select: { name: true } }) : null;
+    await prisma.websiteEnquiry.update({
+      where: { id },
+      data: {
+        teamId,
+        activity: {
+          create: {
+            kind: "ASSIGNED",
+            body: team ? `Given to team ${team.name}${from ? ` (was ${from.name})` : ""}.` : `Taken off team ${from?.name ?? ""}.`.replace(" .", "."),
+            meta: { fromTeam: existing.teamId, toTeam: teamId },
+            actorId: actor.userId,
+          },
+        },
+      },
+    });
+    notifyTeamGiven(actor, team, existing);
+    return readLead(id);
+  },
+
+  /** Someone in the lead's team makes it theirs. Managers can take any lead. */
+  async take(actor: CrmActor, id: string): Promise<LeadView> {
+    const existing = await findLead(actor, id);
+    if (existing.ownerId === actor.userId) return readLead(id);
+    const inTeam = existing.teamId !== null && actor.teamIds.includes(existing.teamId);
+    if (actor.role === "STAFF" && (!inTeam || existing.ownerId)) {
+      throw new AppError(403, "You can take a lead given to your team that nobody has taken yet.", "CRM_TAKE_NOT_ALLOWED");
+    }
+    const from = existing.ownerId ? await prisma.user.findUnique({ where: { id: existing.ownerId }, select: { fullName: true } }) : null;
+    if (existing.ownerId) {
+      await prisma.leadFollowUp.updateMany({ where: { enquiryId: id, doneAt: null, assigneeId: existing.ownerId }, data: { assigneeId: actor.userId } });
+    }
+    // Only a lead nobody owns can be taken by staff, so two people taking it at once can't both win.
+    const { count } = await prisma.websiteEnquiry.updateMany({ where: { id, ownerId: existing.ownerId }, data: { ownerId: actor.userId, updatedAt: new Date() } });
+    if (!count) throw new AppError(409, "Someone else just took this lead.", "CRM_TAKEN");
+    await prisma.websiteEnquiryActivity.create({
+      data: {
+        enquiryId: id,
+        kind: "ASSIGNED",
+        body: `Taken by ${actor.fullName}${from ? ` (was ${from.fullName})` : ""}.`,
+        meta: { from: existing.ownerId, to: actor.userId },
+        actorId: actor.userId,
       },
     });
     return readLead(id);

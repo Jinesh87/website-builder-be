@@ -9,13 +9,17 @@ model Notification {
   body      String               @db.VarChar(1000)
   /// In-app path, e.g. "/websites/<id>?tab=hosting".
   link      String?              @db.VarChar(300)
+  /// CLIENT only: for this one person (e.g. a staff member's follow-up). Null = the whole workspace (the owner's bell).
+  userId    String?              @db.Uuid
   readAt    DateTime?            @db.Timestamptz(6)
   createdAt DateTime             @default(now()) @db.Timestamptz(6)
 
   client Client? @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  user   User?   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([audience, clientId, createdAt])
   @@index([audience, readAt])
+  @@index([userId, createdAt])
   @@map("notifications")
 }
 

@@ -76,6 +76,7 @@ model Client {
   partnerReferrals     PartnerReferral[]    @relation("PartnerReferralClient")
   staffMembers         StaffMember[]
   supportSavedReplies  SupportSavedReply[]
+  crmTeams             CrmTeam[]
 
   @@map("clients")
 }

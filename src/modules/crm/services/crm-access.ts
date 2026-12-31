@@ -21,7 +21,13 @@ export async function crmActor(user: AuthUser): Promise<CrmActor> {
   }
   const row = await prisma.user.findUnique({
     where: { id: user.id },
-    select: { fullName: true, status: true, client: { select: moduleStateSelect }, staffMember: { select: { crmAccess: true } } },
+    select: {
+      fullName: true,
+      status: true,
+      client: { select: moduleStateSelect },
+      staffMember: { select: { crmAccess: true } },
+      crmTeams: { select: { teamId: true } },
+    },
   });
   if (!row || row.status !== UserStatus.ACTIVE) throw new AppError(401, "Authentication required", "UNAUTHORIZED");
   if (!row.client || !moduleActive(row.client, CRM_MODULE)) throw moduleOff(CRM_MODULE);
@@ -31,12 +37,28 @@ export async function crmActor(user: AuthUser): Promise<CrmActor> {
     if (access === "NONE") throw NO_ACCESS();
     role = access;
   }
-  return { userId: user.id, clientId: user.clientId, fullName: row.fullName, role };
+  return { userId: user.id, clientId: user.clientId, fullName: row.fullName, role, teamIds: row.crmTeams.map((item) => item.teamId) };
 }
 
-/** Leads this person may see: Staff only their own. */
+/** Leads this person may see: Staff only their own and their teams'. */
 export function visibleLeads(actor: CrmActor): Prisma.WebsiteEnquiryWhereInput {
-  return actor.role === "STAFF" ? { clientId: actor.clientId, ownerId: actor.userId } : { clientId: actor.clientId };
+  if (actor.role !== "STAFF") return { clientId: actor.clientId };
+  if (!actor.teamIds.length) return { clientId: actor.clientId, ownerId: actor.userId };
+  return { clientId: actor.clientId, OR: [{ ownerId: actor.userId }, { teamId: { in: actor.teamIds } }] };
+}
+
+/** A sales team of the actor's company, or 400. */
+export async function assertCompanyTeam(clientId: string, teamId: string): Promise<{ id: string; name: string }> {
+  const team = await prisma.crmTeam.findFirst({ where: { id: teamId, clientId }, select: { id: true, name: true } });
+  if (!team) throw new AppError(400, "Choose one of your sales teams.", "CRM_TEAM_INVALID");
+  return team;
+}
+
+/** A lead this person may see, or 404. */
+export async function findLead(actor: CrmActor, id: string) {
+  const row = await prisma.websiteEnquiry.findFirst({ where: { AND: [{ id }, visibleLeads(actor)] } });
+  if (!row) throw LEAD_NOT_FOUND();
+  return row;
 }
 
 export const canManage = (actor: CrmActor) => actor.role !== "STAFF";

@@ -45,16 +45,26 @@ function data(input: NotificationInput) {
   };
 }
 
-/** Client users see their workspace's notifications; Super Admins share the ADMIN feed. */
+/**
+ * Super Admins share the ADMIN feed. The business owner sees the workspace's notifications plus any meant for them;
+ * staff see only the ones meant for them.
+ */
 function scopeFor(actor: AuthUser): Prisma.NotificationWhereInput {
   if (actor.role === UserRole.SUPER_ADMIN) return { audience: NotificationAudience.ADMIN };
   if (!actor.clientId) throw new AppError(403, "No client workspace for this account", "FORBIDDEN");
-  return { audience: NotificationAudience.CLIENT, clientId: actor.clientId };
+  const base = { audience: NotificationAudience.CLIENT, clientId: actor.clientId };
+  if (actor.role === UserRole.STAFF) return { ...base, userId: actor.id };
+  return { ...base, OR: [{ userId: null }, { userId: actor.id }] };
 }
 
 export class NotificationService {
   async notifyClient(clientId: string, input: NotificationInput, db: Db = prisma): Promise<void> {
     await db.notification.create({ data: { audience: NotificationAudience.CLIENT, clientId, ...data(input) } });
+  }
+
+  /** For one person in a client's workspace (the owner or a staff member): only they see it. */
+  async notifyUser(clientId: string, userId: string, input: NotificationInput, db: Db = prisma): Promise<void> {
+    await db.notification.create({ data: { audience: NotificationAudience.CLIENT, clientId, userId, ...data(input) } });
   }
 
   /** `clientId` is the client the notification is about, so it is removed with that client. */

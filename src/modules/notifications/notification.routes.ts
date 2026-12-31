@@ -20,7 +20,7 @@ const idParamsSchema = Joi.object({
 const notificationsRouter = Router();
 notificationsRouter.use(
   authenticate,
-  authorize(UserRole.SUPER_ADMIN, UserRole.CLIENT, UserRole.PARTNER),
+  authorize(UserRole.SUPER_ADMIN, UserRole.CLIENT, UserRole.STAFF, UserRole.PARTNER),
 );
 notificationsRouter.get(
   "/",

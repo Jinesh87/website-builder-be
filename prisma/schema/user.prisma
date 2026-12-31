@@ -56,6 +56,10 @@ model User {
   websiteEnquiryActivity WebsiteEnquiryActivity[] @relation("WebsiteEnquiryActivityActor")
   ownedLeads             WebsiteEnquiry[]         @relation("WebsiteEnquiryOwner")
   createdLeads           WebsiteEnquiry[]         @relation("WebsiteEnquiryCreator")
+  leadFollowUps          LeadFollowUp[]           @relation("LeadFollowUpAssignee")
+  leadFollowUpsAdded     LeadFollowUp[]           @relation("LeadFollowUpCreator")
+  notifications          Notification[]
+  crmTeams               CrmTeamMember[]
   questionnaireActivity QuestionnaireActivity[] @relation("QuestionnaireActivityActor")
   partner              Partner?                 @relation("PartnerUser")
   staffMember          StaffMember?             @relation("StaffMemberUser")

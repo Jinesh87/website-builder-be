@@ -6,7 +6,7 @@ import type { ContactInquiryStatus, LeadStage } from "../../../generated/prisma/
 
 export const LEAD_STAGES = ["NEW", "CONTACTED", "QUALIFIED", "PROPOSAL_SENT", "NEGOTIATION", "WON", "LOST", "ON_HOLD", "SPAM"] as const;
 export const LEAD_SOURCES = ["WEBSITE", "WHATSAPP", "PHONE", "EMAIL", "SOCIAL_MEDIA", "MANUAL"] as const;
-export const LEAD_ORIGINS = ["CONTACT_FORM", "QUOTE_REQUEST", "PRICE_REQUEST", "MANUAL"] as const;
+export const LEAD_ORIGINS = ["CONTACT_FORM", "QUOTE_REQUEST", "PRICE_REQUEST", "MANUAL", "WHATSAPP"] as const;
 export const LEAD_PRIORITIES = ["HIGH", "MEDIUM", "LOW"] as const;
 
 /** Leads still being worked on (not won, lost or spam). */

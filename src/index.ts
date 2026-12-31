@@ -28,6 +28,7 @@ import { stockAlertWorker } from "./modules/shop-requests/services/stock-alert.w
 import { loyaltyExpiryWorker } from "./modules/shop-loyalty/services/loyalty-expiry.worker.js";
 import { giftCardWorker } from "./modules/shop-gift-cards/services/gift-card.worker.js";
 import { projectReminderWorker } from "./modules/projects/project-reminder.worker.js";
+import { followUpReminderWorker } from "./modules/crm/crm-follow-up-reminder.worker.js";
 import { roomBookingWorker } from "./modules/room-booking/services/room-booking.worker.js";
 import { freeConnectsWorker } from "./modules/free-connects/services/free-connects.worker.js";
 
@@ -63,6 +64,7 @@ async function bootstrap() {
   loyaltyExpiryWorker.start();
   giftCardWorker.start();
   projectReminderWorker.start();
+  followUpReminderWorker.start();
   roomBookingWorker.start();
   freeConnectsWorker.start();
   // Temp upload files a crash left behind.
@@ -87,6 +89,7 @@ async function bootstrap() {
     loyaltyExpiryWorker.stop();
     giftCardWorker.stop();
     projectReminderWorker.stop();
+    followUpReminderWorker.stop();
     roomBookingWorker.stop();
     freeConnectsWorker.stop();
     server.close(() => {

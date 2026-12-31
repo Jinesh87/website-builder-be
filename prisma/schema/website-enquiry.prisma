@@ -44,6 +44,8 @@ model WebsiteEnquiry {
   ownerId        String?      @db.Uuid
   /// Who added it by hand; null for website leads.
   createdById    String?      @db.Uuid
+  /// The sales team it was given to; its members see it even before one of them takes it.
+  teamId         String?      @db.Uuid
   /// Why it was lost (Lost stage only).
   lostReason     String?      @db.VarChar(300)
   stageChangedAt DateTime?    @db.Timestamptz(6)
@@ -51,10 +53,13 @@ model WebsiteEnquiry {
 
   owner     User? @relation("WebsiteEnquiryOwner", fields: [ownerId], references: [id], onDelete: SetNull)
   createdBy User? @relation("WebsiteEnquiryCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  followUps LeadFollowUp[]
+  team      CrmTeam?       @relation(fields: [teamId], references: [id], onDelete: SetNull)
 
   @@unique([websiteId, enquiryNumber])
   @@index([clientId, stage, createdAt])
   @@index([clientId, ownerId])
+  @@index([teamId])
   @@index([websiteId, status, createdAt])
   @@index([websiteId, createdAt])
   @@index([clientId])

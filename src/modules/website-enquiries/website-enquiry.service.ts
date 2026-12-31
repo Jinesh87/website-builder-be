@@ -6,7 +6,7 @@ import { prisma } from "../../config/prisma.js";
 import { Prisma } from "../../generated/prisma/client.js";
 import { inquiryEmailFailure } from "../contact/enquiry-email.js";
 import { formatEnquiryReferenceId } from "../contact/enquiry.service.js";
-import type { LeadOrigin } from "../../generated/prisma/enums.js";
+import type { LeadOrigin, LeadSource } from "../../generated/prisma/enums.js";
 import { stageForStatus } from "../crm/utils/lead-stage.js";
 import { emailOwner, emailReply, enquirySiteSelect, type EnquirySite } from "./website-enquiry-mail.js";
 import type {
@@ -101,10 +101,10 @@ export class WebsiteEnquiryService {
   async record(
     websiteId: string,
     input: WebsiteEnquiryInput,
-    options: { spamReason?: string; origin?: LeadOrigin } = {},
+    options: { spamReason?: string; origin?: LeadOrigin; source?: LeadSource } = {},
   ): Promise<{ enquiry: WebsiteEnquiryView; emailed: boolean }> {
     const site = await prisma.website.findUniqueOrThrow({ where: { id: websiteId }, select: enquirySiteSelect });
-    const row = await this.createNumbered(site, input, options.spamReason, options.origin);
+    const row = await this.createNumbered(site, input, options.spamReason, options.origin, options.source);
     logger.info({ websiteId, enquiryId: row.id, enquiryNumber: row.enquiryNumber, spam: Boolean(options.spamReason) }, "Website enquiry received");
     // Likely spam waits in the Spam tab; the owner isn't emailed about it.
     if (options.spamReason) return { enquiry: toView(row), emailed: false };
@@ -239,7 +239,7 @@ export class WebsiteEnquiryService {
   }
 
   /** Numbers count up per website; two enquiries arriving together retry on the unique (websiteId, number). */
-  private async createNumbered(site: EnquirySite, input: WebsiteEnquiryInput, spamReason?: string, origin?: LeadOrigin): Promise<EnquiryRow> {
+  private async createNumbered(site: EnquirySite, input: WebsiteEnquiryInput, spamReason?: string, origin?: LeadOrigin, source?: LeadSource): Promise<EnquiryRow> {
     const data = {
       websiteId: site.id,
       clientId: site.clientId,
@@ -250,6 +250,7 @@ export class WebsiteEnquiryService {
       message: input.message.trim().slice(0, 10_000),
       fields: input.fields,
       ...(origin ? { origin } : {}),
+      ...(source ? { source } : {}),
       ...(spamReason
         ? {
             status: ContactInquiryStatus.SPAM,
