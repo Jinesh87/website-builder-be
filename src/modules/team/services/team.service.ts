@@ -2,6 +2,7 @@
  * A client owner's Team page: staff logins (role STAFF) that see only the support desk.
  * Disabling a staff member suspends the login and signs them out everywhere.
  */
+import { moduleActive, moduleStateSelect } from "../../client-modules/utils/module-state.js";
 import { randomUUID } from "node:crypto";
 import { UserRole, UserStatus } from "../../../common/constants/roles.js";
 import { AppError } from "../../../common/errors/AppError.js";
@@ -23,7 +24,7 @@ const staffSelect = {
   status: true,
   lastSignedInAt: true,
   createdAt: true,
-  staffMember: { select: { ticketAccess: true } },
+  staffMember: { select: { ticketAccess: true, crmAccess: true } },
 } as const satisfies Prisma.UserSelect;
 
 type StaffRow = Prisma.UserGetPayload<{ select: typeof staffSelect }>;
@@ -42,6 +43,7 @@ function toView(row: StaffRow): StaffMemberView {
     email: row.email ?? "",
     phone: row.phone,
     ticketAccess: row.staffMember?.ticketAccess ?? "ASSIGNED",
+    crmAccess: row.staffMember?.crmAccess ?? "NONE",
     status: statusOf(row),
     lastSignedInAt: row.lastSignedInAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
@@ -51,10 +53,11 @@ function toView(row: StaffRow): StaffMemberView {
 async function assertFeatureOn(clientId: string): Promise<{ businessName: string }> {
   const client = await prisma.client.findUnique({
     where: { id: clientId },
-    select: { businessName: true, supportTicketsFeatureEnabled: true },
+    select: { businessName: true, supportTicketsFeatureEnabled: true, ...moduleStateSelect },
   });
-  if (!client?.supportTicketsFeatureEnabled) {
-    throw new AppError(403, "Support tickets aren't turned on for this account. Contact us to have them turned on.", "SUPPORT_TICKETS_OFF");
+  // Staff work on support tickets and on leads (CRM app), so either one opens the Team page.
+  if (!client || (!client.supportTicketsFeatureEnabled && !moduleActive(client, "crm"))) {
+    throw new AppError(403, "Install Support tickets or CRM under Apps to add staff.", "SUPPORT_TICKETS_OFF");
   }
   return client;
 }
@@ -91,7 +94,7 @@ export const teamService = {
         role: UserRole.STAFF,
         status: UserStatus.PENDING_VERIFICATION,
         clientId,
-        staffMember: { create: { clientId, ticketAccess: input.ticketAccess } },
+        staffMember: { create: { clientId, ticketAccess: input.ticketAccess, crmAccess: input.crmAccess ?? "NONE" } },
       },
       select: staffSelect,
     });
@@ -107,7 +110,9 @@ export const teamService = {
       data: {
         ...(input.fullName !== undefined ? { fullName: input.fullName.trim() } : {}),
         ...(input.phone !== undefined ? { phone: input.phone.trim() || null } : {}),
-        ...(input.ticketAccess ? { staffMember: { update: { ticketAccess: input.ticketAccess } } } : {}),
+        ...(input.ticketAccess || input.crmAccess
+          ? { staffMember: { update: { ...(input.ticketAccess ? { ticketAccess: input.ticketAccess } : {}), ...(input.crmAccess ? { crmAccess: input.crmAccess } : {}) } } }
+          : {}),
       },
       select: staffSelect,
     });

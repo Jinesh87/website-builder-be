@@ -29,7 +29,32 @@ model WebsiteEnquiry {
   /// School template sites: the application's or visit's stage and messages.
   schoolRecord SchoolRecord?
 
+  // CRM (the "crm" app). Every enquiry is a lead; these stay at their defaults while the app isn't installed.
+  /// Where the lead is in the sales pipeline. `status` above is kept in step for the simple Enquiries page.
+  stage          LeadStage    @default(NEW)
+  source         LeadSource   @default(WEBSITE)
+  /// Which website form it came from, or MANUAL for leads staff added.
+  origin         LeadOrigin   @default(CONTACT_FORM)
+  priority       LeadPriority @default(MEDIUM)
+  /// The client's own categories, e.g. "Bulk order", "Interior".
+  tags           String[]     @default([])
+  /// The lead's business, when it is one.
+  company        String?      @db.VarChar(160)
+  /// Who looks after it now; null = not assigned.
+  ownerId        String?      @db.Uuid
+  /// Who added it by hand; null for website leads.
+  createdById    String?      @db.Uuid
+  /// Why it was lost (Lost stage only).
+  lostReason     String?      @db.VarChar(300)
+  stageChangedAt DateTime?    @db.Timestamptz(6)
+  updatedAt      DateTime     @default(now()) @updatedAt @db.Timestamptz(6)
+
+  owner     User? @relation("WebsiteEnquiryOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  createdBy User? @relation("WebsiteEnquiryCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
   @@unique([websiteId, enquiryNumber])
+  @@index([clientId, stage, createdAt])
+  @@index([clientId, ownerId])
   @@index([websiteId, status, createdAt])
   @@index([websiteId, createdAt])
   @@index([clientId])
@@ -42,6 +67,8 @@ model WebsiteEnquiryActivity {
   enquiryId String                     @db.Uuid
   kind      ContactInquiryActivityKind
   body      String?                    @db.VarChar(5000)
+  /// CRM details, e.g. `{ from, to }` for a stage change or assignment.
+  meta      Json?
   /// Null for automatic entries.
   actorId   String?                    @db.Uuid
   createdAt DateTime                   @default(now()) @db.Timestamptz(6)

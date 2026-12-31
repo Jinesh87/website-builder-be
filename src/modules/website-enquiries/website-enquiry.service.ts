@@ -6,6 +6,8 @@ import { prisma } from "../../config/prisma.js";
 import { Prisma } from "../../generated/prisma/client.js";
 import { inquiryEmailFailure } from "../contact/enquiry-email.js";
 import { formatEnquiryReferenceId } from "../contact/enquiry.service.js";
+import type { LeadOrigin } from "../../generated/prisma/enums.js";
+import { stageForStatus } from "../crm/utils/lead-stage.js";
 import { emailOwner, emailReply, enquirySiteSelect, type EnquirySite } from "./website-enquiry-mail.js";
 import type {
   EnquiryActivityView,
@@ -99,10 +101,10 @@ export class WebsiteEnquiryService {
   async record(
     websiteId: string,
     input: WebsiteEnquiryInput,
-    options: { spamReason?: string } = {},
+    options: { spamReason?: string; origin?: LeadOrigin } = {},
   ): Promise<{ enquiry: WebsiteEnquiryView; emailed: boolean }> {
     const site = await prisma.website.findUniqueOrThrow({ where: { id: websiteId }, select: enquirySiteSelect });
-    const row = await this.createNumbered(site, input, options.spamReason);
+    const row = await this.createNumbered(site, input, options.spamReason, options.origin);
     logger.info({ websiteId, enquiryId: row.id, enquiryNumber: row.enquiryNumber, spam: Boolean(options.spamReason) }, "Website enquiry received");
     // Likely spam waits in the Spam tab; the owner isn't emailed about it.
     if (options.spamReason) return { enquiry: toView(row), emailed: false };
@@ -166,6 +168,9 @@ export class WebsiteEnquiryService {
     if (read !== undefined) data.readAt = read ? (existing.readAt ?? new Date()) : null;
     if (statusChanged) {
       data.status = input.status;
+      // The CRM stage follows (see crm/utils/lead-stage.ts).
+      const stage = stageForStatus(existing.stage, input.status!);
+      if (stage !== existing.stage) Object.assign(data, { stage, stageChangedAt: new Date() });
       data.activity = { create: { kind: ContactInquiryActivityKind.STATUS_CHANGED, body: input.status, actorId } };
     }
     if (Object.keys(data).length === 0) return toView(existing);
@@ -204,7 +209,7 @@ export class WebsiteEnquiryService {
       where: { id },
       data: {
         readAt: existing.readAt ?? new Date(),
-        ...(startHandling ? { status: ContactInquiryStatus.IN_PROGRESS } : {}),
+        ...(startHandling ? { status: ContactInquiryStatus.IN_PROGRESS, stage: stageForStatus(existing.stage, ContactInquiryStatus.IN_PROGRESS), stageChangedAt: new Date() } : {}),
         activity: {
           create: [
             { kind: ContactInquiryActivityKind.REPLY_SENT, body: message, actorId },
@@ -234,7 +239,7 @@ export class WebsiteEnquiryService {
   }
 
   /** Numbers count up per website; two enquiries arriving together retry on the unique (websiteId, number). */
-  private async createNumbered(site: EnquirySite, input: WebsiteEnquiryInput, spamReason?: string): Promise<EnquiryRow> {
+  private async createNumbered(site: EnquirySite, input: WebsiteEnquiryInput, spamReason?: string, origin?: LeadOrigin): Promise<EnquiryRow> {
     const data = {
       websiteId: site.id,
       clientId: site.clientId,
@@ -244,9 +249,11 @@ export class WebsiteEnquiryService {
       subject: clip(input.subject, 200) ?? subjectOf(input.fields),
       message: input.message.trim().slice(0, 10_000),
       fields: input.fields,
+      ...(origin ? { origin } : {}),
       ...(spamReason
         ? {
             status: ContactInquiryStatus.SPAM,
+            stage: "SPAM" as const,
             emailStatus: InquiryEmailStatus.SKIPPED,
             emailError: "Not emailed: marked as spam automatically",
             activity: { create: { kind: ContactInquiryActivityKind.NOTE, body: `Marked as spam automatically: ${spamReason}.` } },

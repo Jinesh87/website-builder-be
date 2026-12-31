@@ -61,4 +61,13 @@ enum ContactInquiryActivityKind {
   STATUS_CHANGED
   EMAIL_SENT
   EMAIL_NOT_SENT
+  // CRM leads only (website enquiries).
+  CREATED
+  UPDATED
+  STAGE_CHANGED
+  ASSIGNED
+  CALL
+  MEETING
+  EMAIL_LOGGED
+  WHATSAPP_LOGGED
 }

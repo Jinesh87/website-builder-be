@@ -54,6 +54,8 @@ model User {
   shopOrderStatusEvents ShopOrderStatusEvent[]
   enquiryActivity      ContactInquiryActivity[] @relation("ContactInquiryActivityActor")
   websiteEnquiryActivity WebsiteEnquiryActivity[] @relation("WebsiteEnquiryActivityActor")
+  ownedLeads             WebsiteEnquiry[]         @relation("WebsiteEnquiryOwner")
+  createdLeads           WebsiteEnquiry[]         @relation("WebsiteEnquiryCreator")
   questionnaireActivity QuestionnaireActivity[] @relation("QuestionnaireActivityActor")
   partner              Partner?                 @relation("PartnerUser")
   staffMember          StaffMember?             @relation("StaffMemberUser")

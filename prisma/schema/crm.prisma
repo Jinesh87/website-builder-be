@@ -1,0 +1,41 @@
+/// CRM app: a website enquiry is a lead. The lead columns live on WebsiteEnquiry (website-enquiry.prisma).
+
+enum LeadStage {
+  NEW
+  CONTACTED
+  QUALIFIED
+  PROPOSAL_SENT
+  NEGOTIATION
+  WON
+  LOST
+  ON_HOLD
+  SPAM
+}
+
+enum LeadSource {
+  WEBSITE
+  WHATSAPP
+  PHONE
+  EMAIL
+  SOCIAL_MEDIA
+  MANUAL
+}
+
+enum LeadOrigin {
+  CONTACT_FORM
+  QUOTE_REQUEST
+  PRICE_REQUEST
+  MANUAL
+}
+
+enum LeadPriority {
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum StaffCrmAccess {
+  NONE
+  STAFF
+  MANAGER
+}

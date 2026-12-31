@@ -49,7 +49,7 @@ export class PriceRequestService {
         message: [`Asked for the price of ${title}.`, link, ...(note ? ["", note] : [])].join("\n"),
         fields,
       },
-      options,
+      { ...options, origin: "PRICE_REQUEST" },
     );
   }
 }

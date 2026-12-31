@@ -81,6 +81,16 @@ export const MODULES: ModuleDef[] = [
     submodules: [],
   },
   {
+    key: "crm",
+    name: "CRM",
+    summary: "Turn enquiries into sales: pipeline stages, lead owners, priorities, tags and a full history of every lead.",
+    category: "business",
+    onLiveSite: false,
+    installNote: "Every enquiry from your website forms becomes a lead under Leads. Give your staff access to leads on the Team page.",
+    removeNote: "Leads go back to the simple Enquiries page. Stages, owners, tags and history are kept and come back when you install it again.",
+    submodules: [],
+  },
+  {
     key: "rooms",
     name: "Room booking",
     summary: "Guests check free rooms, book and pay online on your website. Set up your room types, prices and bookings under Rooms.",

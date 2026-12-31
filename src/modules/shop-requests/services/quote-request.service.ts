@@ -79,7 +79,7 @@ export class QuoteRequestService {
         message,
         fields,
       },
-      options,
+      { ...options, origin: "QUOTE_REQUEST" },
     );
     return { reference: enquiry.referenceId, id: enquiry.id };
   }

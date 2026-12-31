@@ -13,6 +13,8 @@ model StaffMember {
   userId       String            @unique @db.Uuid
   clientId     String            @db.Uuid
   ticketAccess StaffTicketAccess @default(ASSIGNED)
+  /// Leads (CRM app): NONE, STAFF (only leads they own) or MANAGER (every lead; can assign and delete).
+  crmAccess    StaffCrmAccess    @default(NONE)
   createdAt    DateTime          @default(now()) @db.Timestamptz(6)
   updatedAt    DateTime          @updatedAt @db.Timestamptz(6)
 
