@@ -8,6 +8,7 @@ export const LEAD_INCLUDE = {
   owner: { select: { id: true, fullName: true } },
   team: { select: { id: true, name: true } },
   createdBy: { select: { id: true, fullName: true } },
+  party: { select: { id: true, name: true } },
   // The soonest open follow-up.
   followUps: { where: { doneAt: null }, include: FOLLOW_UP_INCLUDE, orderBy: { dueAt: "asc" }, take: 1 },
 } as const satisfies Prisma.WebsiteEnquiryInclude;
@@ -52,6 +53,7 @@ export function leadView(row: LeadRow): LeadView {
     updatedAt: row.updatedAt.toISOString(),
     stageChangedAt: row.stageChangedAt?.toISOString() ?? null,
     nextFollowUp: row.followUps[0] ? followUpView(row.followUps[0]) : null,
+    customer: row.party,
   };
 }
 

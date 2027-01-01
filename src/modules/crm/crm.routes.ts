@@ -5,6 +5,7 @@ import { rateLimit } from "../../common/middleware/rate-limit.js";
 import { validate } from "../../common/middleware/validate.js";
 import { enquiryReplySchema } from "../contact/contact.validator.js";
 import { crmController as crm } from "./controllers/crm.controller.js";
+import { crmExtrasController as extras, receiveLeadFiles } from "./controllers/crm-extras.controller.js";
 import {
   followUpCreateSchema,
   followUpDueSchema,
@@ -17,10 +18,12 @@ import {
   teamSchema,
   leadAssignSchema,
   leadCreateSchema,
+  leadCustomerSchema,
   leadFileParamsSchema,
   leadListSchema,
   leadParamsSchema,
   leadUpdateSchema,
+  reportSchema,
 } from "./validators/crm.validator.js";
 
 const byLead = validate(leadParamsSchema, "params");
@@ -50,5 +53,10 @@ crmRouter.post("/leads/:id/take", byLead, crm.take);
 crmRouter.post("/leads/:id/follow-ups", byLead, validate(followUpCreateSchema), crm.addFollowUp);
 crmRouter.delete("/leads/:id", byLead, crm.remove);
 crmRouter.get("/leads/:id/files/:fileId", validate(leadFileParamsSchema, "params"), crm.file);
+crmRouter.delete("/leads/:id/files/:fileId", validate(leadFileParamsSchema, "params"), extras.removeFile);
+crmRouter.post("/leads/:id/files", rateLimit({ name: "crm-lead-files", max: 120, windowSeconds: 60 * 60 }), byLead, receiveLeadFiles, extras.addFiles);
+crmRouter.get("/leads/:id/customer-matches", byLead, extras.customerMatches);
+crmRouter.post("/leads/:id/customer", byLead, validate(leadCustomerSchema), extras.convert);
+crmRouter.get("/reports", validate(reportSchema, "query"), extras.report);
 
 export default crmRouter;

@@ -5,6 +5,7 @@
 import { prisma } from "../../../config/prisma.js";
 import type { Prisma } from "../../../generated/prisma/client.js";
 import { enquiryFiles } from "../../website-enquiries/enquiry-attachments.js";
+import { leadQuotations } from "./crm-lead-quotations.js";
 import type { CrmActor, CrmMeta, LeadBoard, LeadDetail, LeadListQuery, LeadListResult, LeadStage } from "../types/crm.types.js";
 import { indiaDay, indiaTodayRange } from "../utils/india-day.js";
 import { LEAD_STAGES, OPEN_STAGES } from "../utils/lead-stage.js";
@@ -164,7 +165,13 @@ export const crmLeadsService = {
     if (!row) throw LEAD_NOT_FOUND();
     if (!row.readAt) await prisma.websiteEnquiry.update({ where: { id }, data: { readAt: new Date(), updatedAt: row.updatedAt } });
     const { activity, ...lead } = row;
-    const [files, followUps] = await Promise.all([enquiryFiles(id), crmFollowUpsService.forLead(id)]);
-    return { lead: { ...leadView(lead), read: true }, activity: activity.map(leadActivityView), files, followUps };
+    const [files, followUps, quotations] = await Promise.all([enquiryFiles(id), crmFollowUpsService.forLead(id), leadQuotations(id)]);
+    return {
+      lead: { ...leadView(lead), read: true },
+      activity: activity.map(leadActivityView),
+      files: files.map(({ createdAt, uploadedBy, ...file }) => ({ ...file, addedAt: createdAt.toISOString(), addedBy: uploadedBy })),
+      followUps,
+      quotations,
+    };
   },
 };

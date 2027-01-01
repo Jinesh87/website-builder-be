@@ -49,17 +49,22 @@ model WebsiteEnquiry {
   /// Why it was lost (Lost stage only).
   lostReason     String?      @db.VarChar(300)
   stageChangedAt DateTime?    @db.Timestamptz(6)
+  /// The Accounts customer this lead became ("Convert to customer"); one customer can have many leads.
+  partyId        String?      @db.Uuid
   updatedAt      DateTime     @default(now()) @updatedAt @db.Timestamptz(6)
 
   owner     User? @relation("WebsiteEnquiryOwner", fields: [ownerId], references: [id], onDelete: SetNull)
   createdBy User? @relation("WebsiteEnquiryCreator", fields: [createdById], references: [id], onDelete: SetNull)
   followUps LeadFollowUp[]
   team      CrmTeam?       @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  party     AccountsParty? @relation(fields: [partyId], references: [id], onDelete: SetNull)
+  quotations AccountsQuotation[]
 
   @@unique([websiteId, enquiryNumber])
   @@index([clientId, stage, createdAt])
   @@index([clientId, ownerId])
   @@index([teamId])
+  @@index([partyId])
   @@index([websiteId, status, createdAt])
   @@index([websiteId, createdAt])
   @@index([clientId])
@@ -96,9 +101,12 @@ model WebsiteEnquiryAttachment {
   mimeType   String   @db.VarChar(120)
   sizeBytes  Int
   storageKey String   @db.VarChar(400)
+  /// Staff who added it from the CRM; null for files the visitor sent with the form.
+  uploadedById String?  @db.Uuid
   createdAt  DateTime @default(now()) @db.Timestamptz(6)
 
-  enquiry WebsiteEnquiry @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+  enquiry    WebsiteEnquiry @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+  uploadedBy User?          @relation("LeadFileUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
 
   @@index([enquiryId])
   @@map("website_enquiry_attachments")

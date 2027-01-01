@@ -28,6 +28,7 @@ import { priceAccountsLines } from "./accounts-sale-lines.js";
 import { ensureAccountsSettings, takeQuotationNumber } from "./accounts-settings.service.js";
 import { currentVariant } from "./stock-movements.js";
 import { userName } from "./user-name.js";
+import { leadForQuotation, noteLeadQuotation } from "../../crm/services/crm-lead-quotations.js";
 
 const PAGE_SIZE = 20;
 const CHANGED = () => new AppError(409, "This quotation has changed meanwhile. Open it again.", "QUOTATION_CHANGED");
@@ -125,11 +126,13 @@ export class AccountsQuotationsService {
     const data = { ...(await priceQuotation(websiteId, input)), terms: chosenTerms(input.terms, settings.quotationTerms) };
     const id = await prisma.$transaction(async (tx) => {
       const partyId = await partyForBill(tx, website, "customer", { partyId: input.customerId, save: input.saveCustomer, details: input.customer });
+      const leadId = input.leadId ? await leadForQuotation(tx, websiteId, input.leadId) : null;
       const number = await takeQuotationNumber(tx, websiteId);
       const created = await tx.accountsQuotation.create({
-        data: { websiteId, clientId: website.clientId, number, partyId, createdById: actor.id, ...data },
-        select: { id: true },
+        data: { websiteId, clientId: website.clientId, number, partyId, leadId, createdById: actor.id, ...data },
+        select: { id: true, totalPaise: true },
       });
+      if (leadId) await noteLeadQuotation(tx, { leadId, number, partyId, totalPaise: created.totalPaise }, actor.id);
       return created.id;
     });
     return this.load(website, id);

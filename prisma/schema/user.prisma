@@ -60,6 +60,7 @@ model User {
   leadFollowUpsAdded     LeadFollowUp[]           @relation("LeadFollowUpCreator")
   notifications          Notification[]
   crmTeams               CrmTeamMember[]
+  leadFilesAdded         WebsiteEnquiryAttachment[] @relation("LeadFileUploader")
   questionnaireActivity QuestionnaireActivity[] @relation("QuestionnaireActivityActor")
   partner              Partner?                 @relation("PartnerUser")
   staffMember          StaffMember?             @relation("StaffMemberUser")

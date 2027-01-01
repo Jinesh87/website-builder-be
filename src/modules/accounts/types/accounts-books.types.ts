@@ -99,6 +99,8 @@ export type QuotationAction = "sent" | "accepted" | "declined" | "reopen";
 export type QuotationInput = Pick<InvoiceCreateInput, "customerId" | "saveCustomer" | "customer" | "items" | "discount" | "note" | "terms"> & {
   /** YYYY-MM-DD */
   validUntil?: string | null;
+  /** New quotations only: the CRM lead it is for. */
+  leadId?: string | null;
 };
 
 export type QuotationRow = {

@@ -56,6 +56,7 @@ export const quotationSchema = Joi.object({
   validUntil: day.allow(null).optional(),
   note: optionalText(500),
   terms: optionalText(2000),
+  leadId: id.optional().allow(null),
 });
 
 export const quotationStatusSchema = Joi.object({

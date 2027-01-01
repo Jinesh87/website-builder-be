@@ -99,3 +99,11 @@ export const teamSchema = Joi.object({
   name: Joi.string().trim().min(1).max(80).required().messages({ "string.empty": "Give the team a name.", "any.required": "Give the team a name." }),
   memberIds: Joi.array().items(guid).max(200).default([]),
 });
+
+/** Convert to customer: a matching customer or website shopper, or nothing to add the lead as a new customer. */
+export const leadCustomerSchema = Joi.object({
+  partyId: guid.allow(null),
+  shopCustomerId: guid.allow(null),
+}).oxor("partyId", "shopCustomerId");
+
+export const reportSchema = Joi.object({ from: day, to: day, websiteId: guid });

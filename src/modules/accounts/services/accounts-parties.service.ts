@@ -189,6 +189,16 @@ export class AccountsPartiesService {
   /** The saved entry of a website shopper, made from their account the first time they are used in Accounts. */
   async fromWebsite(websiteId: string, shopCustomerId: string, actor: AuthUser): Promise<Party> {
     await openAccounts(websiteId, actor);
+    return this.customerFromShopper(websiteId, shopCustomerId);
+  }
+
+  /** Customers (saved or website shoppers) with this phone or email. For callers that checked access themselves (CRM). */
+  sameCustomers(websiteId: string, details: { phone?: string | null; email?: string | null }): Promise<PartyRow[]> {
+    return this.findLookalikes(websiteId, "customer", details);
+  }
+
+  /** fromWebsite without the access check, for callers that checked it themselves (CRM). */
+  async customerFromShopper(websiteId: string, shopCustomerId: string): Promise<Party> {
     try {
       return toParty(await this.ensureFromWebsite(prisma, websiteId, shopCustomerId));
     } catch (error) {

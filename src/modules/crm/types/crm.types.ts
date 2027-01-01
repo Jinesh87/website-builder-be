@@ -58,6 +58,8 @@ export type LeadView = {
   stageChangedAt: string | null;
   /** The soonest open follow-up, if one is planned. */
   nextFollowUp: FollowUpView | null;
+  /** The Accounts customer it became, if converted. */
+  customer: { id: string; name: string } | null;
 };
 
 export type LeadActivityView = {
@@ -69,9 +71,26 @@ export type LeadActivityView = {
   createdAt: string;
 };
 
-export type LeadFile = { id: string; label: string; fileName: string; mimeType: string; sizeBytes: number };
+export type LeadFile = {
+  id: string;
+  label: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  addedAt: string;
+  /** Staff who added it; null = the visitor sent it with the form. */
+  addedBy: { id: string; fullName: string } | null;
+};
 
-export type LeadDetail = { lead: LeadView; activity: LeadActivityView[]; files: LeadFile[]; followUps: FollowUpView[] };
+export type LeadQuotation = { id: string; number: string; status: string; totalPaise: number; createdAt: string };
+
+export type LeadDetail = {
+  lead: LeadView;
+  activity: LeadActivityView[];
+  files: LeadFile[];
+  followUps: FollowUpView[];
+  quotations: LeadQuotation[];
+};
 
 export type LeadSort = "newest" | "oldest" | "updated" | "priority" | "name";
 
@@ -157,3 +176,23 @@ export type LeadUpdate = {
 export const LOGGED_KINDS = ["NOTE", "CALL", "MEETING", "EMAIL_LOGGED", "WHATSAPP_LOGGED"] as const;
 export type LoggedKind = (typeof LOGGED_KINDS)[number];
 export type ActivityInput = { kind: LoggedKind; body: string };
+
+/** Convert to customer: one of the matches (saved customer or website shopper), or neither to add the lead as new. */
+export type CustomerChoice = { partyId?: string | null; shopCustomerId?: string | null };
+export type CustomerMatch = { partyId: string | null; shopCustomerId: string | null; name: string; phone: string | null; email: string | null; onWebsite: boolean };
+export type CustomerMatches = { matches: CustomerMatch[] };
+
+export type ReportQuery = { from?: string; to?: string; websiteId?: string };
+export type ReportPerson = { id: string | null; name: string; leads: number; open: number; won: number; lost: number; overdue: number };
+export type CrmReport = {
+  from: string;
+  to: string;
+  /** The trend is per month (long ranges) instead of per day. */
+  byMonth: boolean;
+  totals: { leads: number; open: number; won: number; lost: number; spam: number; converted: number; quotations: number; winRate: number | null };
+  byStage: { stage: LeadStage; count: number }[];
+  bySource: { source: LeadSource; count: number; won: number }[];
+  lostReasons: { reason: string; count: number }[];
+  people: ReportPerson[];
+  trend: { bucket: string; count: number }[];
+};

@@ -63,8 +63,15 @@ export async function attachEnquiryFiles(websiteId: string, pass: unknown, files
   return storeEnquiryFiles(websiteId, enquiryId, files, labels, MAX_ENQUIRY_FILES);
 }
 
-/** Checks and stores files on an enquiry that holds at most `max` of them. */
-export async function storeEnquiryFiles(websiteId: string, enquiryId: string, files: UploadedFile[], labels: string[], max: number): Promise<number> {
+/** Checks and stores files on an enquiry that holds at most `max` of them. `uploadedById`: staff adding them from the CRM. */
+export async function storeEnquiryFiles(
+  websiteId: string,
+  enquiryId: string,
+  files: UploadedFile[],
+  labels: string[],
+  max: number,
+  uploadedById: string | null = null,
+): Promise<number> {
   const enquiry = await prisma.websiteEnquiry.findFirst({
     where: { id: enquiryId, websiteId },
     select: { id: true, _count: { select: { attachments: true } } },
@@ -90,7 +97,7 @@ export async function storeEnquiryFiles(websiteId: string, enquiryId: string, fi
       const label = (labels[index] ?? "").trim().slice(0, 120) || "Attachment";
       stored.push({ label, fileName, mimeType: ALLOWED[ext]!, sizeBytes: file.size, storageKey });
     }
-    await prisma.websiteEnquiryAttachment.createMany({ data: stored.map((file) => ({ ...file, enquiryId: enquiry.id })) });
+    await prisma.websiteEnquiryAttachment.createMany({ data: stored.map((file) => ({ ...file, enquiryId: enquiry.id, uploadedById })) });
   } catch (error) {
     await removeStoredFiles(stored.map((file) => file.storageKey));
     throw error;
@@ -103,7 +110,7 @@ export function enquiryFiles(enquiryId: string) {
   return prisma.websiteEnquiryAttachment.findMany({
     where: { enquiryId },
     orderBy: { createdAt: "asc" },
-    select: { id: true, label: true, fileName: true, mimeType: true, sizeBytes: true },
+    select: { id: true, label: true, fileName: true, mimeType: true, sizeBytes: true, createdAt: true, uploadedBy: { select: { id: true, fullName: true } } },
   });
 }
 

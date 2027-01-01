@@ -29,6 +29,7 @@ model AccountsParty {
   purchases    Purchase[]
   projects     Project[]
   quotations   AccountsQuotation[]
+  leads        WebsiteEnquiry[]
 
   @@index([websiteId, kind, name])
   @@index([clientId])
@@ -104,6 +105,8 @@ model AccountsQuotation {
   discountPaise Int                     @default(0)
   totalPaise    Int
   invoiceId     String?                 @unique @db.Uuid
+  /// The CRM lead it was made for, if any.
+  leadId        String?                 @db.Uuid
   createdById   String?                 @db.Uuid
   createdAt     DateTime                @default(now()) @db.Timestamptz(6)
   updatedAt     DateTime                @updatedAt @db.Timestamptz(6)
@@ -111,6 +114,7 @@ model AccountsQuotation {
   website   Website                 @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
   party     AccountsParty?          @relation(fields: [partyId], references: [id], onDelete: SetNull)
   invoice   ShopOrder?              @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  lead      WebsiteEnquiry?         @relation(fields: [leadId], references: [id], onDelete: SetNull)
   createdBy User?                   @relation(fields: [createdById], references: [id], onDelete: SetNull)
   items     AccountsQuotationItem[]
   versions  AccountsQuotationVersion[]
@@ -119,6 +123,7 @@ model AccountsQuotation {
   @@unique([websiteId, number])
   @@index([websiteId, createdAt])
   @@index([partyId])
+  @@index([leadId])
   @@index([clientId])
   @@map("accounts_quotations")
 }
