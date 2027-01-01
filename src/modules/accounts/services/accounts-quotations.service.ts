@@ -28,6 +28,7 @@ import { priceAccountsLines } from "./accounts-sale-lines.js";
 import { ensureAccountsSettings, takeQuotationNumber } from "./accounts-settings.service.js";
 import { currentVariant } from "./stock-movements.js";
 import { userName } from "./user-name.js";
+import { formatEnquiryReferenceId } from "../../contact/enquiry.service.js";
 import { leadForQuotation, noteLeadQuotation } from "../../crm/services/crm-lead-quotations.js";
 
 const PAGE_SIZE = 20;
@@ -257,6 +258,7 @@ export class AccountsQuotationsService {
         invoice: { select: { id: true, invoiceNumber: true } },
         createdBy: { select: { fullName: true } },
         versions: { orderBy: { revision: "asc" } },
+        lead: { select: { id: true, enquiryNumber: true } },
       },
     });
     if (!quotation) throw new AppError(404, "Quotation not found.", "QUOTATION_NOT_FOUND");
@@ -296,6 +298,7 @@ export class AccountsQuotationsService {
       terms: quotation.terms,
       invoice: quotation.invoice && { id: quotation.invoice.id, number: quotation.invoice.invoiceNumber ?? "" },
       createdBy: quotation.createdBy?.fullName ?? null,
+      lead: quotation.lead && { id: quotation.lead.id, referenceId: formatEnquiryReferenceId(quotation.lead.enquiryNumber) },
       declineReason: quotation.declineReason,
       versions: quotation.versions.map((version) => ({
         revision: version.revision,
