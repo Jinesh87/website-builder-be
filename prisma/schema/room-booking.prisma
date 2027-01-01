@@ -53,6 +53,8 @@ model RoomSettings {
   paymentMode   String   @default("FULL") @db.VarChar(10)
   /// Advance share of the total in basis points: 3000 = 30%.
   advanceBps    Int      @default(3000)
+  /// Booking updates to guests on WhatsApp, from the website's connected number.
+  whatsappEnabled Boolean @default(false)
   updatedAt     DateTime @updatedAt @db.Timestamptz(6)
 
   website Website @relation(fields: [websiteId, clientId], references: [id, clientId], onDelete: Cascade)
@@ -121,6 +123,9 @@ model RoomBooking {
   razorpayRefundId  String?   @db.VarChar(64)
   /// For the hotel: what happened to the money when it needs their attention.
   staffNote         String?   @db.VarChar(500)
+  /// The guest agreed to booking updates on WhatsApp; a STOP reply turns it off.
+  whatsappUpdates   Boolean   @default(false)
+  reminderSentAt    DateTime? @db.Timestamptz(6)
   createdAt         DateTime  @default(now()) @db.Timestamptz(6)
   updatedAt         DateTime  @updatedAt @db.Timestamptz(6)
 
@@ -130,12 +135,14 @@ model RoomBooking {
   refunds     RoomRefund[]
   extras      RoomBookingExtra[]
   assignments RoomAssignment[]
+  whatsappMessages RoomWhatsAppMessage[]
 
   @@unique([websiteId, reference])
   @@index([websiteId, status, checkIn])
   @@index([websiteId, createdAt])
   @@index([razorpayOrderId])
   @@index([balanceOrderId])
+  @@index([status, checkIn])
   @@map("room_bookings")
 }
 
@@ -354,4 +361,26 @@ model RoomBookingExtra {
 
   @@index([bookingId])
   @@map("room_booking_extras")
+}
+
+/// Booking updates sent to the guest on WhatsApp, with Meta's delivery status.
+model RoomWhatsAppMessage {
+  id          String                @id @default(uuid()) @db.Uuid
+  websiteId   String                @db.Uuid
+  bookingId   String                @db.Uuid
+  /// confirmed, balance-paid, updated, cancelled, refund or reminder.
+  kind        String                @db.VarChar(20)
+  /// Digits only, with country code.
+  toPhone     String                @db.VarChar(20)
+  status      WhatsAppMessageStatus
+  waMessageId String?               @unique @db.VarChar(128)
+  error       String?               @db.VarChar(300)
+  createdAt   DateTime              @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime              @updatedAt @db.Timestamptz(6)
+
+  booking RoomBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId, createdAt])
+  @@index([websiteId, createdAt])
+  @@map("room_whatsapp_messages")
 }

@@ -12,6 +12,7 @@ export const DEFAULT_ROOM_SETTINGS: RoomSettingsView = {
   notifyEmail: null,
   paymentMode: "FULL",
   advanceBps: 3000,
+  whatsappEnabled: false,
 };
 
 const modeOf = (value: string): PaymentMode => (value === "ADVANCE" || value === "CHOICE" ? value : "FULL");
@@ -28,6 +29,7 @@ const view = (row: RoomSettings | null): RoomSettingsView =>
         notifyEmail: row.notifyEmail,
         paymentMode: modeOf(row.paymentMode),
         advanceBps: row.advanceBps,
+        whatsappEnabled: row.whatsappEnabled,
       }
     : { ...DEFAULT_ROOM_SETTINGS };
 

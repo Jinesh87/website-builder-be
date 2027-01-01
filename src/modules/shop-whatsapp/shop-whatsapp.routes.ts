@@ -11,6 +11,9 @@ import { prisma } from "../../config/prisma.js";
 import { isValidSignature } from "../whatsapp/services/whatsapp-webhook.js";
 import { authenticateShopCustomer } from "../shop/middleware/authenticate-shop-customer.js";
 import { openShopForAdmin } from "../shop/services/shop-admin-access.js";
+import { moduleActive, moduleStateSelect } from "../client-modules/utils/module-state.js";
+import { ROOMS_MODULE } from "../room-booking/services/room-site.js";
+import { scopeFor } from "../websites/services/website.service.js";
 import { appointmentSlotService } from "../appointments/appointment-slot.service.js";
 import { shopWhatsAppConfigService } from "./services/shop-whatsapp-config.service.js";
 import { shopWhatsAppConsentService } from "./services/shop-whatsapp-consent.service.js";
@@ -63,16 +66,25 @@ async function shopFor(req: Request): Promise<{ websiteId: string; clientId: str
   return { websiteId, clientId };
 }
 
+/** A website of this user whose client has Room booking installed, or null. */
+async function roomsWebsite(req: Request): Promise<{ id: string; clientId: string } | null> {
+  const website = await prisma.website.findFirst({
+    where: { id: String(req.params.id), ...scopeFor(req.user!) },
+    select: { id: true, clientId: true, client: { select: moduleStateSelect } },
+  });
+  return website && moduleActive(website.client, ROOMS_MODULE) ? { id: website.id, clientId: website.clientId } : null;
+}
+
 /**
- * The website's client, for the WhatsApp number itself: shop websites (offers) and booking websites
- * (appointment updates) share this connection. Templates and offers stay shop-only ({@link shopFor}).
+ * The website's client, for the WhatsApp number itself: shop websites (offers), booking websites
+ * (appointment updates) and hotels (room booking updates) share this connection. Templates and offers stay shop-only ({@link shopFor}).
  */
 async function numberFor(req: Request): Promise<{ websiteId: string; clientId: string }> {
   try {
     return await shopFor(req);
   } catch (shopError) {
     if (!(shopError instanceof AppError) || (shopError.code !== "SHOP_OFF" && shopError.code !== "SHOP_NOT_ALLOWED")) throw shopError;
-    const website = await appointmentSlotService.openForAdmin(String(req.params.id), req.user!).catch(() => null);
+    const website = (await appointmentSlotService.openForAdmin(String(req.params.id), req.user!).catch(() => null)) ?? (await roomsWebsite(req));
     if (!website) throw shopError;
     return { websiteId: website.id, clientId: website.clientId };
   }

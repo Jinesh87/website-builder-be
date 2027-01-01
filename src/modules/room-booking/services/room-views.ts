@@ -1,6 +1,8 @@
 import { env } from "../../../config/env.js";
 import { prisma } from "../../../config/prisma.js";
-import type { Room, RoomAssignment, RoomBooking, RoomBookingExtra, RoomBookingLine, RoomPayment, RoomRefund, RoomType } from "../../../generated/prisma/client.js";
+import type { Room, RoomAssignment, RoomBooking, RoomBookingExtra, RoomBookingLine, RoomPayment, RoomRefund, RoomType, WhatsAppMessageStatus } from "../../../generated/prisma/client.js";
+
+type WhatsAppRow = { id: string; kind: string; status: WhatsAppMessageStatus; error: string | null; createdAt: Date };
 import type { NightRate } from "../types/room-prices.types.js";
 import type { AssignedRoom } from "../types/room-numbers.types.js";
 import {
@@ -62,6 +64,7 @@ export const BOOKING_INCLUDE = {
   refunds: { orderBy: { createdAt: "asc" } },
   extras: true,
   assignments: { include: { room: { select: { number: true, sortOrder: true } } }, orderBy: { number: "asc" } },
+  whatsappMessages: { orderBy: { createdAt: "asc" }, select: { id: true, kind: true, status: true, error: true, createdAt: true } },
 } as const;
 
 type AssignmentRow = RoomAssignment & { room: { number: string; sortOrder: number } | null };
@@ -113,7 +116,7 @@ export const hasReceipt = (status: string): boolean => status !== "PAYMENT_PENDI
 export const receiptLinkOf = (websiteId: string, token: string) => `${env.API_PUBLIC_URL}/api/shop/${websiteId}/rooms/receipt/${token}`;
 
 export function bookingView(
-  row: RoomBooking & { lines: RoomBookingLine[]; payments?: RoomPayment[]; refunds?: RoomRefund[]; assignments?: AssignmentRow[]; extras?: RoomBookingExtra[] },
+  row: RoomBooking & { lines: RoomBookingLine[]; payments?: RoomPayment[]; refunds?: RoomRefund[]; assignments?: AssignmentRow[]; extras?: RoomBookingExtra[]; whatsappMessages?: WhatsAppRow[] },
 ): RoomBookingView {
   const refunds = row.refunds ?? [];
   const assigned = [...(row.assignments ?? [])]
@@ -169,6 +172,8 @@ export function bookingView(
     cancelReason: row.cancelReason,
     refundPaise: row.refundPaise,
     staffNote: row.staffNote,
+    whatsappUpdates: row.whatsappUpdates,
+    whatsappMessages: (row.whatsappMessages ?? []).map((message) => ({ id: message.id, kind: message.kind, status: message.status, error: message.error, sentAt: message.createdAt.toISOString() })),
     createdAt: row.createdAt.toISOString(),
   };
 }

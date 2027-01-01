@@ -33,6 +33,7 @@ import { roomPricesService } from "./room-prices.service.js";
 import { assertCodeApplied, quoteColumns, quoteExtras, quoteFor, quoteLines } from "./room-quote.service.js";
 import { roomSettingsService } from "./room-settings.service.js";
 import { openRoomSite } from "./room-site.js";
+import { roomWhatsAppOpen } from "./room-whatsapp.js";
 import { BOOKING_INCLUDE, bookingView, kindOf } from "./room-views.js";
 
 /** How long rooms stay held while the guest pays. */
@@ -85,6 +86,7 @@ export const roomGuestService = {
       roomPricesService.guestExtras(websiteId),
       roomPricesService.hasCodes(websiteId),
     ]);
+    const whatsapp = await roomWhatsAppOpen(websiteId);
     return {
       checkIn: null,
       checkOut: null,
@@ -98,6 +100,7 @@ export const roomGuestService = {
       rooms: types.map((type) => offerOf(type, null)),
       extras,
       hasCodes,
+      whatsapp,
     };
   },
 
@@ -112,6 +115,7 @@ export const roomGuestService = {
       roomPricesService.hasCodes(websiteId),
       roomPricesService.rules(prisma, websiteId, stay.checkIn, stay.checkOut),
     ]);
+    const whatsapp = await roomWhatsAppOpen(websiteId);
     const taken = await takenRooms(prisma, websiteId, types.map((type) => type.id), stay.checkIn, stay.checkOut, new Date());
     return {
       checkIn: dayString(stay.checkIn),
@@ -126,6 +130,7 @@ export const roomGuestService = {
       rooms: types.map((type) => offerOf(type, freeRooms(type.roomCount, taken.get(type.id) ?? [], stay.checkIn, stay.checkOut), stay, rules.rates)),
       extras,
       hasCodes,
+      whatsapp,
     };
   },
 
@@ -169,6 +174,7 @@ export const roomGuestService = {
     const now = new Date();
     const holdExpiresAt = new Date(now.getTime() + HOLD_MINUTES * 60 * 1000);
     const guest = input.guest;
+    const whatsappUpdates = Boolean(guest.whatsappUpdates) && (await roomWhatsAppOpen(websiteId));
 
     const booking = await prisma.$transaction(async (tx) => {
       await assertRoomsFree(tx, websiteId, wanted, types, stay.checkIn, stay.checkOut, now);
@@ -185,6 +191,7 @@ export const roomGuestService = {
         guestEmail: guest.email.trim().toLowerCase(),
         guestAddress: guest.address?.trim() || null,
         requests: guest.requests?.trim() || null,
+        whatsappUpdates,
         ...quoteColumns(price),
         payPlan,
         payNowPaise,

@@ -57,6 +57,7 @@ export type RoomSettingsView = {
   notifyEmail: string | null;
   paymentMode: PaymentMode;
   advanceBps: number;
+  whatsappEnabled: boolean;
 };
 
 export type RoomSettingsInput = Partial<RoomSettingsView>;
@@ -97,11 +98,13 @@ export type RoomAvailability = {
   extras: GuestExtra[];
   /** Some offer needs a code: the booking form shows a code box. */
   hasCodes: boolean;
+  /** The hotel sends booking updates on WhatsApp: the form offers a tick box. */
+  whatsapp: boolean;
 };
 
 export type BookingLineInput = { roomTypeId: string; occupancy: Occupancy; rooms: number };
 
-export type GuestInput = { name: string; phone: string; email: string; address?: string | null; requests?: string | null };
+export type GuestInput = { name: string; phone: string; email: string; address?: string | null; requests?: string | null; whatsappUpdates?: boolean };
 
 /** extraIds: optional extras the guest ticked; code: an offer code they typed. */
 export type PriceChoices = { extraIds?: string[]; code?: string | null };
@@ -216,6 +219,9 @@ export type RoomBookingView = {
   cancelReason: string | null;
   refundPaise: number | null;
   staffNote: string | null;
+  /** The guest agreed to updates on WhatsApp, and the updates sent so far. */
+  whatsappUpdates: boolean;
+  whatsappMessages: { id: string; kind: string; status: string; error: string | null; sentAt: string }[];
   createdAt: string;
 };
 
@@ -250,7 +256,7 @@ export type DeskPayment =
   | { mode: "LINK"; plan: PayPlan }
   | { mode: "LATER" };
 
-export type DeskGuestInput = { name: string; phone: string; email?: string | null; address?: string | null; requests?: string | null };
+export type DeskGuestInput = { name: string; phone: string; email?: string | null; address?: string | null; requests?: string | null; whatsappUpdates?: boolean };
 export type DeskBookingInput = StayQuery & PriceChoices & { lines: BookingLineInput[]; guest: DeskGuestInput; payment: DeskPayment; notifyGuest?: boolean };
 
 /** Edit: guest details always; dates and rooms only when given. */
@@ -268,6 +274,8 @@ export type DeskAvailability = {
   advanceBps: number;
   rooms: (RoomOffer & { roomCount: number })[];
   extras: GuestExtra[];
+  /** Guest updates on WhatsApp are on: the form offers a tick box. */
+  whatsapp: boolean;
 };
 
 export type HotelPaymentInput = { amountPaise: number; method: (typeof HOTEL_PAYMENT_METHODS)[number]; note?: string | null };

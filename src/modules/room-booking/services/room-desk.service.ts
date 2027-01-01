@@ -20,6 +20,7 @@ import { recomputeMoney } from "./room-money.js";
 import { autoAssignRooms } from "./room-numbers.js";
 import { roomSettingsService } from "./room-settings.service.js";
 import { openRoomSite } from "./room-site.js";
+import { roomWhatsAppOpen } from "./room-whatsapp.js";
 import { BOOKING_INCLUDE, bookingView } from "./room-views.js";
 
 const MAX_DESK_NIGHTS = 365;
@@ -112,6 +113,7 @@ export const roomDeskService = {
         roomCount: type.roomCount,
       })),
       extras,
+      whatsapp: settings.whatsappEnabled,
     };
   },
 
@@ -145,6 +147,7 @@ export const roomDeskService = {
     const plan = payment.mode === "LINK" ? payment.plan : "FULL";
     const now = new Date();
 
+    const whatsappOpen = await roomWhatsAppOpen(websiteId);
     const booking = await prisma.$transaction(async (tx) => {
       await assertRoomsFree(tx, websiteId, wanted, types, stay.checkIn, stay.checkOut, now);
       const row = await createBookingRow(tx, {
@@ -158,6 +161,8 @@ export const roomDeskService = {
         adults: input.adults,
         children: input.children,
         ...cleanGuest(input.guest),
+        // Staff ask the guest at the desk; updates are on unless they untick it.
+        whatsappUpdates: (input.guest.whatsappUpdates ?? true) && whatsappOpen,
         ...quoteColumns(price),
         payPlan: plan,
         payNowPaise: payNowOf(plan, price.totalPaise, settings.advanceBps),
@@ -234,6 +239,7 @@ export const roomDeskService = {
       );
     }
 
+    const whatsappOpen = await roomWhatsAppOpen(websiteId);
     await prisma.$transaction(async (tx) => {
       await lockBooking(tx, bookingId);
       const fresh = await tx.roomBooking.findUniqueOrThrow({ where: { id: bookingId }, select: { status: true } });
@@ -260,7 +266,10 @@ export const roomDeskService = {
         // Rooms that no longer fit the new dates or room types are swapped for free ones.
         await autoAssignRooms(tx, bookingId);
       }
-      if (input.guest) await tx.roomBooking.update({ where: { id: bookingId }, data: cleanGuest(input.guest) });
+      if (input.guest) {
+        const whatsapp = input.guest.whatsappUpdates === undefined ? {} : { whatsappUpdates: input.guest.whatsappUpdates && whatsappOpen };
+        await tx.roomBooking.update({ where: { id: bookingId }, data: { ...cleanGuest(input.guest), ...whatsapp } });
+      }
       await recomputeMoney(tx, bookingId);
     });
 

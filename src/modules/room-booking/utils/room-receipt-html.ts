@@ -18,7 +18,7 @@ export type ReceiptHotel = {
 
 export type ReceiptSettings = { checkInTime: string; checkOutTime: string; policy: string | null };
 
-const STATUS_LABEL: Record<string, string> = {
+export const STATUS_LABEL: Record<string, string> = {
   PAYMENT_PENDING: "Waiting for payment",
   CONFIRMED: "Confirmed",
   CHECKED_IN: "Guest in",

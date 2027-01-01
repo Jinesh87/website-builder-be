@@ -9,6 +9,8 @@ import { roomGuestController as guest } from "./controllers/room-guest.controlle
 import { roomNumbersController as numbers } from "./controllers/room-numbers.controller.js";
 import { roomPayController as pay } from "./controllers/room-pay.controller.js";
 import { roomPricesController as prices } from "./controllers/room-prices.controller.js";
+import { roomReportsController as reports } from "./controllers/room-reports.controller.js";
+import { roomWhatsAppController as whatsapp } from "./controllers/room-whatsapp.controller.js";
 import { ROOMS_MODULE } from "./services/room-site.js";
 import {
   roomAssignSchema,
@@ -17,6 +19,9 @@ import {
   roomPricingParamsSchema,
   roomPromotionSchema,
   roomQuoteSchema,
+  roomReportDownloadSchema,
+  roomReportSchema,
+  roomWhatsAppSchema,
   roomRateSchema,
   roomBalanceConfirmSchema,
   roomBlockParamsSchema,
@@ -93,6 +98,14 @@ roomAdminRouter.delete("/offers/:itemId", item, prices.removePromotion);
 roomAdminRouter.post("/extras", validate(roomExtraSchema), prices.saveExtra);
 roomAdminRouter.put("/extras/:itemId", item, validate(roomExtraSchema), prices.saveExtra);
 roomAdminRouter.delete("/extras/:itemId", item, prices.removeExtra);
+// Reports are the owner's: ROOM_RULES leaves them out, so staff are turned away.
+roomAdminRouter.get("/reports", validate(roomReportSchema, "query"), reports.report);
+// Each PDF is printed by a browser, so downloads are slowed down.
+// Guest updates on WhatsApp are the owner's too.
+roomAdminRouter.get("/whatsapp", whatsapp.get);
+roomAdminRouter.put("/whatsapp", validate(roomWhatsAppSchema), whatsapp.setEnabled);
+roomAdminRouter.post("/whatsapp/templates", rateLimit({ name: "rooms-whatsapp-templates", max: 10, windowSeconds: 60 * MINUTE }), whatsapp.submitTemplates);
+roomAdminRouter.get("/reports/download", rateLimit({ name: "rooms-report-download", max: 10, windowSeconds: MINUTE }), validate(roomReportDownloadSchema, "query"), reports.download);
 
 /** Live site: /api/shop/:websiteId/rooms — guests search, book and pay without an account. */
 export const roomGuestRouter = Router({ mergeParams: true });

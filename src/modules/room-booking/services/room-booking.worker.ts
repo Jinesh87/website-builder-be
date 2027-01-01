@@ -1,11 +1,13 @@
 /**
  * Every 2 minutes: room holds that ran out are checked with Razorpay (a guest may have paid and closed the browser
- * before we heard) and then confirmed or let go. The Redis lock keeps two API servers from sweeping at once.
+ * before we heard) and then confirmed or let go; refunds are settled and the day-before WhatsApp reminders go out.
+ * The Redis lock keeps two API servers from sweeping at once.
  */
 import { logger } from "../../../config/logger.js";
 import { redis } from "../../../config/redis.js";
 import { roomPaymentService } from "./room-payment.service.js";
 import { roomRefundService } from "./room-refund.service.js";
+import { sendCheckInReminders } from "./room-reminders.js";
 
 const INTERVAL_MS = 2 * 60 * 1000;
 const FIRST_RUN_DELAY_MS = 45 * 1000;
@@ -20,6 +22,8 @@ async function runOnce(): Promise<void> {
     if (confirmed || expired) logger.info({ confirmed, expired }, "Room booking holds swept");
     const refunds = await roomRefundService.sweep();
     if (refunds) logger.info({ refunds }, "Room booking refunds settled");
+    const reminders = await sendCheckInReminders();
+    if (reminders) logger.info({ reminders }, "Room check-in reminders sent on WhatsApp");
   } catch (error) {
     logger.error({ err: error }, "Room booking sweep failed");
   } finally {

@@ -1,7 +1,7 @@
 /**
  * A shop's WhatsApp webhook (/api/shop/whatsapp/webhook/:websiteId): delivery statuses for its offers, and
  * Stop offers / STOP replies, which turn offers off for that shopper. Booking websites share the same webhook:
- * their appointment updates get statuses here too, and STOP turns those updates off. New-order alerts to the
+ * their appointment and room booking updates get statuses here too, and STOP turns those updates off. New-order alerts to the
  * shop's own numbers get their statuses here as well. Any other message from a customer becomes a CRM lead.
  */
 import { prisma } from "../../../config/prisma.js";
@@ -9,6 +9,7 @@ import { isStatusAdvance, webhookStatus } from "../../whatsapp/services/whatsapp
 import { toWhatsAppNumber } from "../../whatsapp/services/whatsapp-phone.js";
 import { parseWebhook } from "../../whatsapp/services/whatsapp-webhook.js";
 import { applyBookingMessageStatus, stopBookingUpdates } from "../../appointments/appointment-whatsapp.js";
+import { applyRoomMessageStatus, stopRoomUpdates } from "../../room-booking/services/room-whatsapp.js";
 import { recordWhatsAppLeads } from "../../crm/services/crm-whatsapp-leads.js";
 import { shopOrderAlertsService } from "./shop-order-alerts.service.js";
 
@@ -41,12 +42,14 @@ export async function applyShopWebhook(websiteId: string, payload: unknown): Pro
   await prisma.shopWhatsAppConfig.updateMany({ where: { websiteId }, data: { webhookSeenAt: new Date() } });
   for (const update of statuses) {
     if (await applyBookingMessageStatus(websiteId, update.waMessageId, update.status, update.error)) continue;
+    if (await applyRoomMessageStatus(websiteId, update.waMessageId, update.status, update.error)) continue;
     if (await shopOrderAlertsService.applyStatus(websiteId, update.waMessageId, update.status, update.error)) continue;
     await applyStatus(websiteId, update.waMessageId, update.status, update.error);
   }
   for (const number of optOuts) {
     await stopOffers(websiteId, number);
     await stopBookingUpdates(websiteId, number);
+    await stopRoomUpdates(websiteId, number);
   }
   // Other messages from customers become CRM leads (when the CRM app is installed).
   await recordWhatsAppLeads(websiteId, inbound);

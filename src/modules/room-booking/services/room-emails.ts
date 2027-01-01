@@ -11,6 +11,8 @@ import { clockLabel, dayLabel } from "../utils/room-dates.js";
 import { occupancyLabel, rupees } from "./room-views.js";
 import { roomReceiptService } from "./room-receipt.service.js";
 import type { RoomSite } from "./room-site.js";
+import { sendRoomWhatsApp } from "./room-whatsapp.js";
+import type { RoomWhatsAppKind } from "../utils/room-whatsapp-templates.js";
 
 export type GuestEmailKind = "confirmed" | "cancelled" | "refunded" | "balance-due" | "balance-paid" | "refund" | "updated";
 
@@ -128,7 +130,19 @@ ${payButton}${receipt}${policy ? p(`<b>Booking policy:</b> ${escapeHtml(policy)}
   return { subject: fill(copy.subject), html, text };
 }
 
+/** The WhatsApp update that goes with each email, for guests who asked for them. */
+const WHATSAPP_KIND: Partial<Record<GuestEmailKind, RoomWhatsAppKind>> = {
+  confirmed: "confirmed",
+  "balance-paid": "balance-paid",
+  updated: "updated",
+  cancelled: "cancelled",
+  refund: "refund",
+  refunded: "refund",
+};
+
 export async function sendGuestEmail(kind: GuestEmailKind, site: RoomSite, booking: RoomBookingView, settings: RoomSettingsView, note?: string): Promise<boolean> {
+  const whatsapp = WHATSAPP_KIND[kind];
+  if (whatsapp) void sendRoomWhatsApp(whatsapp, site, booking);
   // Walk-in guests may have no email.
   if (!booking.guestEmail) return false;
   const to = booking.guestEmail;

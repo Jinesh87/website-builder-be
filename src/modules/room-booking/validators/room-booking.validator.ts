@@ -94,6 +94,7 @@ export const roomStartSchema = Joi.object({
     email: Joi.string().trim().email({ tlds: { allow: false } }).max(254).required().messages({ "string.email": "Enter a valid email address.", "string.empty": "Enter your email.", "any.required": "Enter your email." }),
     address: Joi.string().trim().max(500).allow("", null),
     requests: Joi.string().trim().max(1000).allow("", null),
+    whatsappUpdates: Joi.boolean(),
   }).required(),
 });
 
@@ -153,6 +154,7 @@ const deskGuest = Joi.object({
   email: Joi.string().trim().email({ tlds: { allow: false } }).max(254).allow("", null).messages({ "string.email": "Enter a valid email address." }),
   address: Joi.string().trim().max(500).allow("", null),
   requests: Joi.string().trim().max(1000).allow("", null),
+  whatsappUpdates: Joi.boolean(),
 });
 
 export const roomDeskAvailabilitySchema = Joi.object({ checkIn: date.required(), checkOut: date.required(), ...guests, exceptBookingId: guid });
@@ -232,3 +234,8 @@ export const roomExtraSchema = Joi.object({
 });
 
 export const roomDeskQuoteSchema = roomQuoteSchema.keys({ exceptBookingId: guid });
+
+export const roomReportSchema = Joi.object({ from: date.optional(), to: date.optional() });
+export const roomReportDownloadSchema = roomReportSchema.keys({ format: Joi.string().valid("xlsx", "pdf").required() });
+
+export const roomWhatsAppSchema = Joi.object({ enabled: Joi.boolean().required() });
